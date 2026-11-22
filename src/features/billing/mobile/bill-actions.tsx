@@ -1,6 +1,5 @@
 "use client";
-import { shareBill } from "@/features/share/bill-share";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Printer, Share2 } from "lucide-react";
 import { toast } from "@/ui/mobile/toast";
 import { Chip } from "@/ui/primitives/chip";
@@ -12,6 +11,15 @@ const COPIES = [["none", "Plain"], ["original", "Original"], ["duplicate", "Dupl
 export function BillActions({ billId, number, gst }: { billId: string; number: string; gst: boolean }) {
   const [copy, setCopy] = useState<(typeof COPIES)[number][0]>(gst ? "original" : "none");
   const [open, setOpen] = useState<null | "print" | "download" | "share">(null);
+  // The PDF is fetched ahead of time. Phones only allow the share sheet straight after a tap, and the PDF can take a few
+  // seconds to make, so waiting for it after the tap would make the share fail.
+  const cache = useRef(new Map<string, Blob>());
+  const [, bump] = useState(0);
+  const prefetch = (c: string) => {
+    if (cache.current.has(c)) return;
+    fetch(`/api/v1/bills/${billId}/pdf?copy=${c}`).then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) { cache.current.set(c, b); bump((n) => n + 1); } }).catch(() => {});
+  };
+  useEffect(() => { prefetch(copy); }, [copy, billId]); // eslint-disable-line react-hooks/exhaustive-deps
   const url = (download = false) => `/api/v1/bills/${billId}/pdf?copy=${copy}${download ? "&download=1" : ""}`;
   const blob = async (download = false) => { const r = await fetch(url(download)); if (!r.ok) throw new Error(); return r.blob(); };
 
@@ -28,10 +36,12 @@ export function BillActions({ billId, number, gst }: { billId: string; number: s
         return;
       }
       if (kind === "share") {
-        const b = await blob();
+        // Sends the PDF itself (WhatsApp, Gmail, Drive…) through the phone's own share sheet.
+        const b = cache.current.get(copy);
+        if (!b) { prefetch(copy); toast("Getting the PDF ready, tap Share again in a moment"); return; }
         const file = new File([b], `${number}.pdf`, { type: "application/pdf" });
         if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: `Bill ${number}` });
-        else toast("Sharing isn't available here", { tone: "error" });
+        else toast("This device can't share files, use Download PDF instead", { tone: "error" });
         return;
       }
       // Print: phones cannot print a hidden frame, so open the PDF in its own tab and print from the viewer.
@@ -56,7 +66,7 @@ export function BillActions({ billId, number, gst }: { billId: string; number: s
     <>
       <div className="grid grid-cols-3 gap-2 px-4">
         {items.map(({ k, label, icon: Icon }) => (
-          <button key={k} onClick={() => (k === "share" ? shareBill({ id: billId, number }) : gst ? setOpen(k) : run(k))} className="flex h-16 flex-col items-center justify-center gap-1 rounded-xl bg-brand-soft text-sm font-semibold text-brand transition active:scale-[0.97]">
+          <button key={k} onClick={() => (gst ? setOpen(k) : run(k))} className="flex h-16 flex-col items-center justify-center gap-1 rounded-xl bg-brand-soft text-sm font-semibold text-brand transition active:scale-[0.97]">
             <Icon size={22} />{label}
           </button>
         ))}
