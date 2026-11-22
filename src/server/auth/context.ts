@@ -53,6 +53,10 @@ export async function loadTenantCtx(): Promise<TenantCtx> {
   let roleName = "Owner";
   let actingAdminId: string | null = null;
 
+  // Each database round trip costs the network latency to Postgres, so independent reads run together.
+  const orgOf = (id: string) => db.organization.findUnique({ relationLoadStrategy: "join", where: { id }, include: { modules: true } });
+  let org: Awaited<ReturnType<typeof orgOf>>;
+
   if (session.impersonationId) {
     const imp = await db.impersonationSession.findUnique({ where: { id: session.impersonationId } });
     if (!imp || imp.endedAt) throw new AppError("UNAUTHENTICATED", "Impersonation ended");
@@ -60,23 +64,21 @@ export async function loadTenantCtx(): Promise<TenantCtx> {
     permissions = [...PERMISSIONS];
     readOnly = imp.readOnly;
     actingAdminId = imp.adminId;
+    org = await orgOf(orgId);
   } else {
     if (!orgId) throw new AppError("UNAUTHENTICATED", "No active organization");
-    const membership = await db.membership.findUnique({
-      where: { orgId_userId: { orgId, userId: session.userId } },
-      include: { role: true },
-    });
+    const [membership, found] = await Promise.all([
+      db.membership.findUnique({ relationLoadStrategy: "join", where: { orgId_userId: { orgId, userId: session.userId } }, include: { role: true } }),
+      orgOf(orgId),
+    ]);
     if (!membership || membership.status !== "ACTIVE") throw forbidden("No access to this organization");
     roleName = membership.role.name;
     permissions = membership.role.permissions.filter((p): p is Permission =>
       (PERMISSIONS as readonly string[]).includes(p),
     );
+    org = found;
   }
 
-  const org = await db.organization.findUnique({
-    where: { id: orgId },
-    include: { modules: true },
-  });
   if (!org) throw new AppError("UNAUTHENTICATED", "Organization not found");
   if (org.status !== "ACTIVE") throw new AppError("ORG_SUSPENDED", "This account is suspended");
 

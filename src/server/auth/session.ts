@@ -48,6 +48,7 @@ export async function readSession(kind: SessionKind) {
   const token = (await cookies()).get(COOKIE[kind])?.value;
   if (!token) return null;
   const session = await db.session.findUnique({
+    relationLoadStrategy: "join", // one round trip instead of two
     where: { tokenHash: sha256(token) },
     include: { user: true },
   });
