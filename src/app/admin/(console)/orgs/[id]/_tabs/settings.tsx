@@ -4,8 +4,8 @@ import { useOrgMutation, type OrgDetail, type OrgSettingsFull } from "@/features
 import { api, ApiError } from "@/shared/api-client";
 import { checkGstin } from "@/shared/gst";
 import { Button } from "@/ui/primitives/button";
-import { DField, DInput, DSelect, DTextarea } from "@/ui/admin/controls";
-import { Panel } from "@/ui/admin/page";
+import { DField, DInput, DSelect, DTextarea } from "@/ui/desktop/controls";
+import { Panel } from "@/ui/desktop/page";
 import { toast } from "@/ui/mobile/toast";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

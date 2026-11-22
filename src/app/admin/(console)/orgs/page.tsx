@@ -6,8 +6,8 @@ import { Plus, Search } from "lucide-react";
 import { useOrgsList } from "@/features/admin/orgs-hooks";
 import { usePlans } from "@/features/admin/hooks";
 import { Button } from "@/ui/primitives/button";
-import { DInput, DSelect } from "@/ui/admin/controls";
-import { DataTable, PageHeader, Panel, StatusPill, relTime } from "@/ui/admin/page";
+import { DInput, DSelect } from "@/ui/desktop/controls";
+import { DataTable, PageHeader, Panel, StatusPill, relTime } from "@/ui/desktop/page";
 
 /** Organizations: every client business on the platform. */
 export default function OrgsPage() {

@@ -5,8 +5,8 @@ import { usePlans } from "@/features/admin/hooks";
 import { useSavePlan, type PlanInput } from "@/features/admin/plans-hooks";
 import { MODULES, type PlanRow } from "@/features/admin/types";
 import { ApiError } from "@/shared/api-client";
-import { DField, DInput, DTextarea, Toggle } from "@/ui/admin/controls";
-import { DataTable, Modal, PageHeader, Panel } from "@/ui/admin/page";
+import { DField, DInput, DTextarea, Toggle } from "@/ui/desktop/controls";
+import { DataTable, Modal, PageHeader, Panel } from "@/ui/desktop/page";
 import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
 

@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
 import { Button } from "../primitives/button";
-import { DField, DInput, Toggle } from "./controls";
-import { Modal } from "./page";
+import { DField, DInput, Toggle } from "@/ui/desktop/controls";
+import { Modal } from "@/ui/desktop/page";
 
 /** Ask for a reason (and optionally a read-only toggle) before a sensitive admin action. */
 export function ReasonModal({ open, onClose, title, description, confirmLabel, danger, minLength = 3, readOnlyOption, busy, onConfirm }: {

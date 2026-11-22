@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/shared/api-client";
 import { Button } from "@/ui/primitives/button";
-import { DField, DInput } from "@/ui/admin/controls";
+import { DField, DInput } from "@/ui/desktop/controls";
 
 export default function AdminLogin() {
   const router = useRouter();

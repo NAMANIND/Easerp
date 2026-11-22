@@ -4,8 +4,8 @@ import { useOrgMutation, type OrgDetail } from "@/features/admin/orgs-hooks";
 import { usePlans } from "@/features/admin/hooks";
 import { api, ApiError } from "@/shared/api-client";
 import { Button } from "@/ui/primitives/button";
-import { DField, DSelect } from "@/ui/admin/controls";
-import { Panel } from "@/ui/admin/page";
+import { DField, DSelect } from "@/ui/desktop/controls";
+import { Panel } from "@/ui/desktop/page";
 import { toast } from "@/ui/mobile/toast";
 
 export function PlanTab({ org }: { org: OrgDetail }) {

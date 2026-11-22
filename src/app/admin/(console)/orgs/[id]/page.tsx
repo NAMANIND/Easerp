@@ -8,7 +8,7 @@ import { Button } from "@/ui/primitives/button";
 import { cn } from "@/ui/cn";
 import { Skeleton } from "@/ui/mobile/list";
 import { toast } from "@/ui/mobile/toast";
-import { StatusPill, relTime } from "@/ui/admin/page";
+import { StatusPill, relTime } from "@/ui/desktop/page";
 import { ReasonModal } from "@/ui/admin/reason-modal";
 import { AuditTab } from "./_tabs/audit";
 import { DangerTab } from "./_tabs/danger";

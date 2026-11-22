@@ -4,9 +4,9 @@ import { UserPlus } from "lucide-react";
 import { useOrgMembers, useOrgMutation, type OrgDetail, type OwnerInvite } from "@/features/admin/orgs-hooks";
 import { api, ApiError } from "@/shared/api-client";
 import { Button } from "@/ui/primitives/button";
-import { DField, DInput } from "@/ui/admin/controls";
+import { DField, DInput } from "@/ui/desktop/controls";
 import { InviteLink } from "@/ui/admin/invite-link";
-import { DataTable, Modal, Panel, StatusPill, relTime } from "@/ui/admin/page";
+import { DataTable, Modal, Panel, StatusPill, relTime } from "@/ui/desktop/page";
 import { toast } from "@/ui/mobile/toast";
 
 export function UsersTab({ org }: { org: OrgDetail }) {

@@ -4,8 +4,8 @@ import { useOrgMutation, type OrgDetail } from "@/features/admin/orgs-hooks";
 import { MODULES } from "@/features/admin/types";
 import { api, ApiError } from "@/shared/api-client";
 import { Button } from "@/ui/primitives/button";
-import { Toggle } from "@/ui/admin/controls";
-import { Panel } from "@/ui/admin/page";
+import { Toggle } from "@/ui/desktop/controls";
+import { Panel } from "@/ui/desktop/page";
 import { toast } from "@/ui/mobile/toast";
 
 /** Turn modules on or off for this client. Turned-off modules disappear from their app and their API refuses. */

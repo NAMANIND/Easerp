@@ -1,7 +1,7 @@
 "use client";
 import type { OrgDetail } from "@/features/admin/orgs-hooks";
 import { Button } from "@/ui/primitives/button";
-import { Panel } from "@/ui/admin/page";
+import { Panel } from "@/ui/desktop/page";
 
 export function DangerTab({ org, onChangeStatus }: { org: OrgDetail; onChangeStatus: () => void }) {
   const active = org.status === "ACTIVE";

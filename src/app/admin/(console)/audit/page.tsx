@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { actionLabel, ENTITY_TYPES, useAuditLog, useOrgOptions, type AuditEntry, type AuditFilters } from "@/features/admin/audit-hooks";
-import { DField, DInput, DSelect } from "@/ui/admin/controls";
-import { DataTable, Modal, PageHeader, Panel, relTime } from "@/ui/admin/page";
+import { DField, DInput, DSelect } from "@/ui/desktop/controls";
+import { DataTable, Modal, PageHeader, Panel, relTime } from "@/ui/desktop/page";
 import { Button } from "@/ui/primitives/button";
 
 const full = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "medium" });

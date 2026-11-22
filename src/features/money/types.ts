@@ -14,7 +14,8 @@ export interface Txn {
   voidedAt: string | null; voidReason: string | null;
   account: { id: string; name: string }; toAccount: { id: string; name: string } | null; category: { id: string; name: string } | null;
   fund: { name: string | null; type: string } | null;
-  derived: { traced: string; tracedStatus: "TRACED" | "PARTLY" | "NOT_TRACED" | "BALANCE_LEFT" | "FULLY_SPENT" | string };
+  /** Null for rows that are not traced money (e.g. transfers). */
+  derived: { traced: string; tracedStatus: "TRACED" | "PARTLY" | "NOT_TRACED" | "BALANCE_LEFT" | "FULLY_SPENT" | string } | null;
 }
 export interface Fund {
   id: string; txnId: string; name: string | null; type: string; finished: boolean; spent: string; remaining: string; spentPct: number;

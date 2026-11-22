@@ -1,7 +1,7 @@
 "use client";
 import { useOrgMembers, type OrgDetail } from "@/features/admin/orgs-hooks";
 import { MODULES } from "@/features/admin/types";
-import { Panel, StatCard, StatusPill } from "@/ui/admin/page";
+import { Panel, StatCard, StatusPill } from "@/ui/desktop/page";
 
 export function OverviewTab({ org }: { org: OrgDetail }) {
   const { data: m } = useOrgMembers(org.id);

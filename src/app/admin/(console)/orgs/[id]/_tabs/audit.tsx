@@ -1,6 +1,6 @@
 "use client";
 import { useOrgAudit } from "@/features/admin/orgs-hooks";
-import { Panel, relTime } from "@/ui/admin/page";
+import { Panel, relTime } from "@/ui/desktop/page";
 import { Skeleton } from "@/ui/mobile/list";
 
 /** This organization's audit trail (newest first). */

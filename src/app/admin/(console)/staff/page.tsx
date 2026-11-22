@@ -4,8 +4,8 @@ import { Plus } from "lucide-react";
 import { useAdminMe } from "@/features/admin/hooks";
 import { useAddStaff, useSetStaffActive, useStaff, type StaffRow } from "@/features/admin/staff-hooks";
 import { ApiError } from "@/shared/api-client";
-import { DField, DInput } from "@/ui/admin/controls";
-import { DataTable, Modal, PageHeader, Panel, relTime } from "@/ui/admin/page";
+import { DField, DInput } from "@/ui/desktop/controls";
+import { DataTable, Modal, PageHeader, Panel, relTime } from "@/ui/desktop/page";
 import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
 

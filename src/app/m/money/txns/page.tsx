@@ -52,7 +52,7 @@ function Txns() {
                   title={<span className={t.voidedAt ? "text-muted line-through" : ""}>{t.counterpartyName ?? t.category?.name ?? (t.direction === "IN" ? "Money in" : t.direction === "OUT" ? "Money out" : "Transfer")}</span>}
                   subtitle={[t.category?.name, t.account.name].filter(Boolean).join(" · ")}
                   trailing={<div className={t.voidedAt ? "opacity-40" : ""}><Amount paise={t.amount} tone={t.direction === "IN" ? "in" : t.direction === "OUT" ? "out" : "none"} className="font-semibold" />
-                    {t.direction === "OUT" && t.derived.tracedStatus === "NOT_TRACED" && !t.voidedAt && <div><Badge tone="warning">Not traced</Badge></div>}</div>} />
+                    {t.direction === "OUT" && t.derived?.tracedStatus === "NOT_TRACED" && !t.voidedAt && <div><Badge tone="warning">Not traced</Badge></div>}</div>} />
               ))}
             </div>
           </section>

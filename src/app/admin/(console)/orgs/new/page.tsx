@@ -8,9 +8,9 @@ import { MODULES } from "@/features/admin/types";
 import { api, ApiError } from "@/shared/api-client";
 import { checkGstin } from "@/shared/gst";
 import { Button } from "@/ui/primitives/button";
-import { DField, DInput, DSelect, DTextarea, Toggle } from "@/ui/admin/controls";
+import { DField, DInput, DSelect, DTextarea, Toggle } from "@/ui/desktop/controls";
 import { InviteLink } from "@/ui/admin/invite-link";
-import { PageHeader, Panel } from "@/ui/admin/page";
+import { PageHeader, Panel } from "@/ui/desktop/page";
 import { toast } from "@/ui/mobile/toast";
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);

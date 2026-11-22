@@ -36,7 +36,7 @@ export function TxnSheet({ txn, onClose }: { txn: Txn | null; onClose: () => voi
   const close = () => { setMode("view"); setReason(""); setFundTxnId(""); setLinkAmount(""); onClose(); };
   const canEdit = !!txn && !txn.voidedAt && txn.source === "MANUAL" && can(txn.direction === "IN" ? "money:receive" : txn.direction === "OUT" ? "money:add" : "money:transfer");
   const paidFrom = (detail?.asChild ?? []).filter((l) => !l.voidedAt && l.linkType.name === "Paid from");
-  const untraced = txn ? BigInt(txn.amount) - BigInt(txn.derived.traced) : 0n;
+  const untraced = txn ? BigInt(txn.amount) - BigInt(txn.derived?.traced ?? "0") : 0n;
   const canLink = txn && txn.direction === "OUT" && !txn.voidedAt && untraced > 0n;
   const err = (e: unknown) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" });
   const pick = (id: string, remaining: string) => { setFundTxnId(id); const take = BigInt(remaining) < untraced ? BigInt(remaining) : untraced; setLinkAmount((Number(take) / 100).toString()); };

@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { actionLabel } from "@/features/admin/audit-hooks";
 import { usePlans, useRecentAudit, useRecentOrgs, useStats } from "@/features/admin/hooks";
 import { Button } from "@/ui/primitives/button";
-import { DataTable, PageHeader, Panel, StatCard, StatusPill, relTime } from "@/ui/admin/page";
+import { DataTable, PageHeader, Panel, StatCard, StatusPill, relTime } from "@/ui/desktop/page";
 import { Skeleton } from "@/ui/mobile/list";
 
 /** Overview: how the platform is doing at a glance. */
