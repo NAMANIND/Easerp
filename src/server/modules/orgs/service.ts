@@ -55,11 +55,12 @@ export async function createOrg(ctx: AdminCtx, input: z.infer<typeof createOrgBo
   if (input.planId && !plan) throw notFound("Plan");
   const modules: ModuleKey[] = input.modules ?? (plan?.modules.length ? plan.modules : ALL_MODULES);
 
+  const profile = input.profile ? normalizeSettingsPatch(input.profile) : undefined; // validates GSTIN, fills state and PAN
   const rawToken = randomBytes(24).toString("base64url");
 
   const org = await db.$transaction(async (tx) => {
     const created = await tx.organization.create({ data: { name: input.name, slug, planId: plan?.id ?? null } });
-    const { ownerRoleId } = await seedOrganization(tx, created.id, modules, input.profile as Prisma.OrgSettingsUncheckedCreateInput);
+    const { ownerRoleId } = await seedOrganization(tx, created.id, modules, profile as Prisma.OrgSettingsUncheckedCreateInput);
     await tx.invite.create({
       data: {
         orgId: created.id,

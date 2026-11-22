@@ -20,7 +20,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     const e = json.error ?? { code: "INTERNAL", message: "Something went wrong" };
-    if (res.status === 401 && typeof window !== "undefined" && !path.includes("/auth/")) window.location.assign("/login");
+    if (res.status === 401 && typeof window !== "undefined" && !path.includes("/auth/")) window.location.assign(path.startsWith("/api/admin") ? "/admin/login" : "/login");
     throw new ApiError(e.code, e.message, res.status, e.fields);
   }
   return json;

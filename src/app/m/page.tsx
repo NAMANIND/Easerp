@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Banknote, ChevronRight, FileText, Settings, Users } from "lucide-react";
+import { api } from "@/shared/api-client";
 import { useMe } from "@/shared/use-me";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Skeleton } from "@/ui/mobile/list";
@@ -20,7 +21,10 @@ export default function MobileHome() {
       <AppBar large title={isLoading ? "Hello" : `Hello, ${me?.user.name.split(" ")[0]}`} subtitle={me?.org.name} action={<Link href="/settings" aria-label="Settings" className="grid size-11 place-items-center rounded-full text-ink active:bg-surface"><Settings size={24} /></Link>} />
       <main className="space-y-3 px-4 pt-2">
         {me?.impersonating && (
-          <p className="rounded-xl bg-brand-soft px-4 py-3 text-sm font-medium text-brand">Viewing as support{me.readOnly ? " (read-only)" : ""}</p>
+          <div className="flex items-center justify-between rounded-xl bg-brand-soft px-4 py-3 text-sm font-medium text-brand">
+            <span>Viewing as support{me.readOnly ? " (read-only)" : ""}</span>
+            <button className="font-semibold underline" onClick={async () => { await api.post("/api/admin/impersonation/end"); window.location.assign("/admin/orgs"); }}>Exit</button>
+          </div>
         )}
         {isLoading && [0, 1, 2].map((i) => <Skeleton key={i} className="h-20 w-full rounded-card" />)}
         {MODULES.filter((m) => me?.modules.includes(m.key)).map(({ href, label, hint, icon: Icon }) => (

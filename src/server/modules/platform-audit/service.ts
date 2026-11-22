@@ -10,8 +10,18 @@ export async function listAudit(query: z.infer<typeof listAuditQuery>) {
     ...(query.action && { action: { startsWith: query.action } }),
     ...(query.entityType && { entityType: query.entityType }),
   };
-  const rows = await db.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, ...pageArgs(query) });
-  return paginate(rows, query.limit);
+  const rows = await db.auditLog.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    include: { org: { select: { id: true, name: true, slug: true } } },
+    ...pageArgs(query),
+  });
+  const page = paginate(rows, query.limit);
+  // actorUserId is a soft reference, so look the names up in one query.
+  const ids = [...new Set(page.items.map((r) => r.actorUserId).filter((x): x is string => !!x))];
+  const users = ids.length ? await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } }) : [];
+  const byId = new Map(users.map((u) => [u.id, u]));
+  return { ...page, items: page.items.map((r) => ({ ...r, actor: r.actorUserId ? byId.get(r.actorUserId) ?? null : null })) };
 }
 
 export async function platformStats() {
