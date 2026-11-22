@@ -7,6 +7,9 @@ const query = z.object({
   download: z.enum(["1"]).optional(),
 });
 
+/** Rendering a PDF takes a moment (and the database may be far away), so allow more than the default. */
+export const maxDuration = 60;
+
 /** GET /api/v1/bills/:id/pdf?copy=none|original|duplicate|triplicate|all&download=1 — the bill as a PDF. */
 export const GET = route({
   auth: "tenant",

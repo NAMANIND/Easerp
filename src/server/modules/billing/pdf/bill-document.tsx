@@ -2,13 +2,15 @@ import path from "node:path";
 import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { formatINR } from "@/shared/money";
 
-const fontDir = (w: string) => path.join(process.cwd(), "node_modules/@expo-google-fonts/noto-sans", w);
+// The fonts live in /assets/fonts (copied from @expo-google-fonts/noto-sans, which has the ₹ glyph) so a deployed
+// build always has them; next.config.ts lists them for the PDF routes' file tracing.
+const font = (file: string) => path.join(process.cwd(), "assets", "fonts", file);
 Font.register({
   family: "Noto",
   fonts: [
-    { src: path.join(fontDir("400Regular"), "NotoSans_400Regular.ttf"), fontWeight: 400 },
-    { src: path.join(fontDir("600SemiBold"), "NotoSans_600SemiBold.ttf"), fontWeight: 600 },
-    { src: path.join(fontDir("700Bold"), "NotoSans_700Bold.ttf"), fontWeight: 700 },
+    { src: font("NotoSans_400Regular.ttf"), fontWeight: 400 },
+    { src: font("NotoSans_600SemiBold.ttf"), fontWeight: 600 },
+    { src: font("NotoSans_700Bold.ttf"), fontWeight: 700 },
   ],
 });
 

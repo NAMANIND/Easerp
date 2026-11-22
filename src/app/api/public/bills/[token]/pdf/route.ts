@@ -5,6 +5,8 @@ import { publicBillPdf } from "@/server/modules/billing/share";
 const query = z.object({ download: z.enum(["1"]).optional() });
 
 /** GET /api/public/bills/:token/pdf?download=1 — the bill as a PDF for a share link. */
+export const maxDuration = 60;
+
 export const GET = route({
   auth: "public",
   query,

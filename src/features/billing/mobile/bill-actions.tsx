@@ -13,20 +13,30 @@ export function BillActions({ billId, number, gst }: { billId: string; number: s
   const [copy, setCopy] = useState<(typeof COPIES)[number][0]>(gst ? "original" : "none");
   const [open, setOpen] = useState<null | "print" | "download" | "share">(null);
   const url = (download = false) => `/api/v1/bills/${billId}/pdf?copy=${copy}${download ? "&download=1" : ""}`;
-  const blob = async () => { const r = await fetch(url()); if (!r.ok) throw new Error(); return r.blob(); };
+  const blob = async (download = false) => { const r = await fetch(url(download)); if (!r.ok) throw new Error(); return r.blob(); };
 
   async function run(kind: "print" | "download" | "share") {
     setOpen(null);
     try {
-      if (kind === "download") { window.location.assign(url(true)); return; }
-      const b = await blob();
-      if (kind === "share") {
-        const file = new File([b], `${number}.pdf`, { type: "application/pdf" });
-        if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: `Bill ${number}` });
-        else { window.location.assign(url(true)); toast("Sharing isn't available here, downloading instead"); }
+      if (kind === "download") {
+        // Fetch first so a failure shows a message instead of a blank page, then save through a link (works on phones).
+        const b = await blob(true);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(b); a.download = `${number}.pdf`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
         return;
       }
-      // print: load the PDF in a hidden frame and open the print dialog
+      if (kind === "share") {
+        const b = await blob();
+        const file = new File([b], `${number}.pdf`, { type: "application/pdf" });
+        if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: `Bill ${number}` });
+        else toast("Sharing isn't available here", { tone: "error" });
+        return;
+      }
+      // Print: phones cannot print a hidden frame, so open the PDF in its own tab and print from the viewer.
+      if (window.matchMedia("(pointer: coarse)").matches) { window.open(url(), "_blank"); return; }
+      const b = await blob();
       const frame = document.createElement("iframe");
       frame.style.cssText = "position:fixed;width:0;height:0;border:0;opacity:0";
       frame.src = URL.createObjectURL(b);
