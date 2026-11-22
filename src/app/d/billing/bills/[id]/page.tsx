@@ -38,7 +38,7 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
   const gst = b.type === "GST_INVOICE";
   const paper: PaperData = {
     type: b.type, number: b.number, date: b.date, dueDate: b.dueDate, templateKey: b.templateKey, accentColor: b.accentColor,
-    supplier: b.supplierSnapshot, buyer: b.buyerSnapshot,
+    supplier: b.supplierSnapshot, buyer: b.buyerSnapshot, shipTo: (b as unknown as { shipToSnapshot?: PaperData["shipTo"] }).shipToSnapshot ?? null,
     lines: b.items.map((i) => ({ description: i.description, hsn: i.hsn ?? "", qty: String(Number(i.qty)), unit: i.unit, rate: Number(i.rate) / 100, discountPct: i.discountPct ? Number(i.discountPct) : 0, gstRate: i.gstRate != null ? Number(i.gstRate) : null })),
     extras: (b.extraCharges ?? []).map((x) => ({ label: x.label, amount: Number(x.amount) / 100 })),
     totals: { taxMode: b.taxMode, discountAmt: b.discountAmt, taxableValue: b.taxableValue, cgst: b.cgst, sgst: b.sgst, igst: b.igst, roundOff: b.roundOff, total: b.total, amountInWords: b.amountInWords },

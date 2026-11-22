@@ -11,6 +11,7 @@ export interface PaperData {
   /** logoId/signatureId: leave out (not null) to use the company's CURRENT ones, e.g. in the editor; saved bills pass their frozen values. */
   supplier: { name: string; address?: string | null; gstin?: string | null; stateCode?: string | null; logoId?: string | null; signatureId?: string | null };
   buyer: { name: string; address?: string | null; gstin?: string | null; stateCode?: string | null } | null;
+  shipTo?: { name: string; address?: string | null; gstin?: string | null; stateCode?: string | null } | null;
   lines: PaperLine[]; extras: { label: string; amount: number }[]; totals: PaperTotals | null; notes?: string; terms?: string; placeOfSupply?: string | null; poNo?: string; vehicleNo?: string; ewayBillNo?: string;
 }
 const inr = (p: string | bigint) => formatINR(p, { decimals: true });
@@ -44,6 +45,7 @@ export function BillPaper({ d }: { d: PaperData }) {
       <div className="grid grid-cols-2 gap-4 px-5 py-3">
         <div><p className="font-bold uppercase" style={{ color: a }}>From</p><p className="font-medium">{d.supplier.name}</p>{d.supplier.address && <p className="text-muted">{d.supplier.address}</p>}{gst && d.supplier.gstin && <p className="text-muted">GSTIN {d.supplier.gstin}</p>}</div>
         <div><p className="font-bold uppercase" style={{ color: a }}>Bill to</p>{d.buyer ? <><p className="font-medium">{d.buyer.name}</p>{d.buyer.address && <p className="text-muted">{d.buyer.address}</p>}{gst && d.buyer.gstin && <p className="text-muted">GSTIN {d.buyer.gstin}</p>}</> : <p className="text-muted">Choose a customer</p>}
+          {gst && d.shipTo && <div className="mt-2 border-t border-border/70 pt-2"><p className="font-bold uppercase" style={{ color: a }}>Ship to</p><p className="font-medium">{d.shipTo.name}</p>{d.shipTo.address && <p className="text-muted">{d.shipTo.address}</p>}{d.shipTo.gstin && <p className="text-muted">GSTIN {d.shipTo.gstin}</p>}</div>}
           {gst && (d.placeOfSupply || d.poNo || d.vehicleNo || d.ewayBillNo) && <p className="text-muted">{[d.placeOfSupply && `Place of supply ${d.placeOfSupply}`, d.poNo && `PO ${d.poNo}`, d.vehicleNo && `Vehicle ${d.vehicleNo}`, d.ewayBillNo && `E-way ${d.ewayBillNo}`].filter(Boolean).join(" · ")}</p>}</div>
       </div>
       <table className="w-full">

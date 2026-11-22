@@ -6,6 +6,7 @@ export interface PreviewBill {
   number: string; type: "GST_INVOICE" | "SIMPLE"; templateKey: string; accentColor: string; taxMode: string;
   supplierSnapshot: { name: string; address?: string | null; gstin?: string | null; logoId?: string | null; signatureId?: string | null };
   buyerSnapshot: { name: string; address?: string | null; gstin?: string | null };
+  shipToSnapshot?: { name: string; address?: string | null; gstin?: string | null } | null;
   date: string; total: string; subtotal: string; cgst: string; sgst: string; igst: string;
   items: { id: string; description: string; qty: string; unit: string; amount: string }[];
 }
@@ -33,6 +34,13 @@ export function BillPreview({ bill }: { bill: PreviewBill }) {
         <div><p className="font-bold uppercase" style={{ color: a }}>From</p><p>{bill.supplierSnapshot.name}</p>{bill.supplierSnapshot.gstin && gst && <p className="text-muted">GSTIN {bill.supplierSnapshot.gstin}</p>}</div>
         <div><p className="font-bold uppercase" style={{ color: a }}>Bill to</p><p>{bill.buyerSnapshot.name}</p>{bill.buyerSnapshot.gstin && gst && <p className="text-muted">GSTIN {bill.buyerSnapshot.gstin}</p>}</div>
       </div>
+      {gst && bill.shipToSnapshot && (
+        <div className={cn("px-4 pb-3", t === "compact" ? "text-[10px]" : "text-xs")}>
+          <p className="font-bold uppercase" style={{ color: a }}>Ship to</p>
+          <p>{bill.shipToSnapshot.name}{bill.shipToSnapshot.address ? ` · ${bill.shipToSnapshot.address}` : ""}</p>
+          {bill.shipToSnapshot.gstin && <p className="text-muted">GSTIN {bill.shipToSnapshot.gstin}</p>}
+        </div>
+      )}
       <div className={cn(t === "compact" ? "text-[10px]" : "text-xs")}>
         <div className="flex px-4 py-1.5 font-bold" style={t === "classic" ? { background: "#f1f5f9" } : { background: a, color: "#fff" }}><span className="flex-1">Item</span><span className="w-24 text-right">Amount</span></div>
         {bill.items.map((i) => (

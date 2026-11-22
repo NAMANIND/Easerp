@@ -125,6 +125,7 @@ export function BillEditor({ bill, presetCustomer, presetMode }: Props) {
     type, number: number || (editing ? bill!.number : "New bill"), date, dueDate: dueDate || undefined, templateKey: template, accentColor: accent,
     supplier: { name: settings?.legalName || me?.org.name || "Your business", address: settings?.address, gstin: settings?.gstin },
     buyer: customer ? { name: cDetail?.name ?? customer.name, address: cDetail?.address, gstin: cDetail?.gstin } : null,
+    shipTo: gst ? shipToPayload(ship) : null,
     lines: lines.filter((l) => l.description || l.rate).map((l) => ({ description: l.description, hsn: l.hsn, qty: l.qty || "0", unit: l.unit, rate: Number(l.rate || 0), discountPct: Number(l.discountPct || 0), gstRate: l.gstRate === "" ? null : Number(l.gstRate) })),
     extras: extras.filter((x) => x.label && Number(x.amount) > 0).map((x) => ({ label: x.label, amount: Number(x.amount) })),
     totals: p ? { taxMode: p.taxMode, discountAmt: p.discountAmt, taxableValue: p.taxableValue, cgst: p.cgst, sgst: p.sgst, igst: p.igst, roundOff: p.roundOff, total: p.total, amountInWords: p.amountInWords } : null,

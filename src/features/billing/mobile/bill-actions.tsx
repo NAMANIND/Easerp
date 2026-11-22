@@ -1,4 +1,5 @@
 "use client";
+import { shareBill } from "@/features/share/bill-share";
 import { useState } from "react";
 import { Download, Printer, Share2 } from "lucide-react";
 import { toast } from "@/ui/mobile/toast";
@@ -45,7 +46,7 @@ export function BillActions({ billId, number, gst }: { billId: string; number: s
     <>
       <div className="grid grid-cols-3 gap-2 px-4">
         {items.map(({ k, label, icon: Icon }) => (
-          <button key={k} onClick={() => (gst ? setOpen(k) : run(k))} className="flex h-16 flex-col items-center justify-center gap-1 rounded-xl bg-brand-soft text-sm font-semibold text-brand transition active:scale-[0.97]">
+          <button key={k} onClick={() => (k === "share" ? shareBill({ id: billId, number }) : gst ? setOpen(k) : run(k))} className="flex h-16 flex-col items-center justify-center gap-1 rounded-xl bg-brand-soft text-sm font-semibold text-brand transition active:scale-[0.97]">
             <Icon size={22} />{label}
           </button>
         ))}

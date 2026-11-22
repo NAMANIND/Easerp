@@ -1,3 +1,4 @@
+import { openShare } from "@/features/share/store";
 import { formatINR } from "@/shared/money";
 import { shortDate } from "@/shared/dates";
 
@@ -36,13 +37,8 @@ export function slipText(s: { business: string; slipNo: string; date: string; wo
   ].join("\n");
 }
 
-/** Use the phone's share sheet; fall back to copying the text. */
-export async function shareText(title: string, text: string): Promise<"shared" | "copied" | "failed"> {
-  try {
-    if (typeof navigator !== "undefined" && navigator.share) { await navigator.share({ title, text }); return "shared"; }
-    await navigator.clipboard.writeText(text);
-    return "copied";
-  } catch (e) {
-    return (e as Error)?.name === "AbortError" ? "shared" : "failed";
-  }
+/** Opens the share menu (WhatsApp, Email, Copy, device share). Kept as a function so existing callers keep working. */
+export async function shareText(title: string, text: string, phone?: string | null): Promise<"shared" | "copied" | "failed"> {
+  openShare({ title, text, phone });
+  return "shared";
 }

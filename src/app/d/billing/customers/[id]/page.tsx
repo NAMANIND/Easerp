@@ -110,7 +110,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
       {tab === "statement" && (
         <Panel title="Statement" action={s && <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={() => printStatement(s)}><Printer size={15} />Print</Button>
-          <Button size="sm" variant="outline" onClick={() => shareText(`Statement · ${s.customer.name}`, `${s.customer.name} statement\n${s.entries.map((e) => `${shortDate(e.date)}  ${e.label}  ${BigInt(e.credit) > 0n ? "-" + rupees(e.credit) : rupees(e.debit)}`).join("\n")}\nBalance due: ₹${rupees(s.balance)}`)}><Share2 size={15} />Share</Button>
+          <Button size="sm" variant="outline" onClick={() => shareText(`Statement · ${s.customer.name}`, `${s.customer.name} statement\n${s.entries.map((e) => `${shortDate(e.date)}  ${e.label}  ${BigInt(e.credit) > 0n ? "-" + rupees(e.credit) : rupees(e.debit)}`).join("\n")}\nBalance due: ₹${rupees(s.balance)}`, s.customer.phone)}><Share2 size={15} />Share</Button>
         </div>}>
           <DataTable rows={s ? [...s.entries].reverse().map((e, i) => ({ ...e, id: String(i) })) : undefined} loading={isLoading} empty="No entries."
             columns={[

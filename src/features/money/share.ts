@@ -1,3 +1,4 @@
+import { openShare } from "@/features/share/store";
 import { shortDate } from "@/shared/dates";
 import { formatINR } from "@/shared/money";
 import type { FundStatement } from "./types";
@@ -19,13 +20,8 @@ export function fundStatementText(s: FundStatement): string {
   return lines.join("\n");
 }
 
-/** Share text through the native share sheet, or copy it when sharing is not available. Returns what happened. */
-export async function shareText(title: string, text: string): Promise<"shared" | "copied" | "failed"> {
-  try {
-    if (typeof navigator !== "undefined" && navigator.share) { await navigator.share({ title, text }); return "shared"; }
-    await navigator.clipboard.writeText(text);
-    return "copied";
-  } catch (e) {
-    return (e as Error)?.name === "AbortError" ? "shared" : "failed";
-  }
+/** Opens the share menu (WhatsApp, Email, Copy, device share). Kept as a function so existing callers keep working. */
+export async function shareText(title: string, text: string, phone?: string | null): Promise<"shared" | "copied" | "failed"> {
+  openShare({ title, text, phone });
+  return "shared";
 }

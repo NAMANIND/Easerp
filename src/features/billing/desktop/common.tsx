@@ -1,3 +1,5 @@
+import { shareBill } from "@/features/share/bill-share";
+import { openShare } from "@/features/share/store";
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Download, Printer, Share2 } from "lucide-react";
@@ -150,7 +152,7 @@ export function DesktopBillActions({ billId, number, gst }: { billId: string; nu
       {gst && <DSelect value={copy} onChange={(e) => setCopy(e.target.value as typeof copy)} className="h-9 w-auto" aria-label="Which copy">{COPIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</DSelect>}
       <Button size="sm" variant="outline" onClick={() => run("download")}><Download size={15} />PDF</Button>
       <Button size="sm" variant="outline" onClick={() => run("print")}><Printer size={15} />Print</Button>
-      <Button size="sm" variant="outline" onClick={() => run("share")}><Share2 size={15} />Share</Button>
+      <Button size="sm" variant="outline" onClick={() => shareBill({ id: billId, number })}><Share2 size={15} />Share</Button>
     </div>
   );
 }
@@ -165,10 +167,7 @@ export function printHtml(title: string, html: string) {
   w.print();
 }
 
-/** Share text through the system share sheet, falling back to the clipboard. */
-export async function shareText(title: string, text: string) {
-  try {
-    if (navigator.share) await navigator.share({ title, text });
-    else { await navigator.clipboard.writeText(text); toast("Copied to the clipboard"); }
-  } catch (e) { if ((e as Error)?.name !== "AbortError") toast("Could not share", { tone: "error" }); }
+/** Opens the share menu (WhatsApp, Email, Copy, device share). */
+export async function shareText(title: string, text: string, phone?: string | null) {
+  openShare({ title, text, phone });
 }

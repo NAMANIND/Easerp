@@ -49,7 +49,7 @@ export default function WorkerProfile({ params }: { params: Promise<{ id: string
 
   async function share() {
     if (!statement || !w) return;
-    const res = await shareText(`${w.name} statement`, statementText({ worker: w.name, range: r.label, rows: statement.entries, balance: statement.summary.balance }));
+    const res = await shareText(`${w.name} statement`, statementText({ worker: w.name, range: r.label, rows: statement.entries, balance: statement.summary.balance }), w.phone);
     if (res === "copied") toast("Statement copied to clipboard");
     if (res === "failed") toast("Could not share", { tone: "error" });
   }

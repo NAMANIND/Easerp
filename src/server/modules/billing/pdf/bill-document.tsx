@@ -25,6 +25,7 @@ export interface PdfBill {
   templateKey: TemplateKey; accentColor: string; placeOfSupply: string | null; reverseCharge: boolean;
   poNo: string | null; vehicleNo: string | null; ewayBillNo: string | null;
   supplier: { name: string; address?: string | null; gstin?: string | null; stateCode?: string | null; pan?: string | null; phone?: string | null; email?: string | null; bankDetails?: string | null; upiId?: string | null };
+  shipTo?: { name: string; address?: string | null; gstin?: string | null; stateCode?: string | null } | null;
   buyer: { name: string; address?: string | null; gstin?: string | null; stateCode?: string | null; phone?: string | null };
   items: { description: string; hsn: string | null; qty: string; unit: string; rate: string; discountPct: string | null; taxable: string; gstRate: string | null; tax: string; amount: string }[];
   hsnSummary: { hsn: string; gstRate: number; taxable: string; cgst: string; sgst: string; igst: string; tax: string }[];
@@ -96,6 +97,14 @@ export function BillDocument({ bill, copies }: { bill: PdfBill; copies: CopyLabe
               {gst && bill.buyer.gstin && <Text>GSTIN: {bill.buyer.gstin}{bill.buyer.stateCode ? ` · State ${bill.buyer.stateCode}` : ""}</Text>}
               {bill.buyer.phone && <Text>Phone: {bill.buyer.phone}</Text>}
               {gst && bill.placeOfSupply && <Text style={s.mutedDark}>Place of supply: {bill.placeOfSupply}{bill.reverseCharge ? " · Reverse charge: Yes" : ""}</Text>}
+              {gst && bill.shipTo && (
+                <View style={{ marginTop: 5, paddingTop: 4, borderTopWidth: 0.5, borderTopColor: "#e2e8f0" }}>
+                  <Text style={s.h}>Ship to</Text>
+                  <Text style={{ fontWeight: 600 }}>{bill.shipTo.name}</Text>
+                  {bill.shipTo.address && <Text>{bill.shipTo.address}</Text>}
+                  {bill.shipTo.gstin && <Text>GSTIN: {bill.shipTo.gstin}{bill.shipTo.stateCode ? ` · State ${bill.shipTo.stateCode}` : ""}</Text>}
+                </View>
+              )}
               {(bill.poNo || bill.vehicleNo || bill.ewayBillNo) && <Text style={s.mutedDark}>{[bill.poNo && `PO ${bill.poNo}`, bill.vehicleNo && `Vehicle ${bill.vehicleNo}`, bill.ewayBillNo && `E-way ${bill.ewayBillNo}`].filter(Boolean).join(" · ")}</Text>}
             </View>
           </View>

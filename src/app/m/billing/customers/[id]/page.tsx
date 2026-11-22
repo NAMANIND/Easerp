@@ -1,3 +1,4 @@
+import { openShare } from "@/features/share/store";
 "use client";
 import { use, useState } from "react";
 import Link from "next/link";
@@ -27,13 +28,8 @@ function statementText(s: Statement) {
   const lines = [...s.entries].map((e) => `${shortDate(e.date)}  ${e.label}  ${BigInt(e.credit) > 0n ? "-" + formatINR(e.credit) : formatINR(e.debit)}  (bal ${formatINR(e.balance)})`);
   return `Statement for ${s.customer.name}\n${lines.join("\n")}\n\nBalance due: ${formatINR(s.balance)}`;
 }
-async function shareText(title: string, text: string) {
-  try {
-    if (navigator.share) await navigator.share({ title, text });
-    else { await navigator.clipboard.writeText(text); toast("Statement copied"); }
-  } catch (e) {
-    if ((e as Error)?.name !== "AbortError") toast("Could not share", { tone: "error" });
-  }
+function shareText(title: string, text: string, phone?: string | null) {
+  openShare({ title, text, phone });
 }
 
 export default function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
@@ -81,7 +77,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
           {tab === "payments" && <PaymentsTab customerId={id} />}
           {tab === "statement" && (
             <>
-              <div className="grid grid-cols-2 gap-2 px-4"><Button variant="soft" onClick={() => printStatement(s)}><Printer size={18} />Print</Button><Button variant="soft" onClick={() => shareText(`Statement ${s.customer.name}`, statementText(s))}><Share2 size={18} />Share</Button></div>
+              <div className="grid grid-cols-2 gap-2 px-4"><Button variant="soft" onClick={() => printStatement(s)}><Printer size={18} />Print</Button><Button variant="soft" onClick={() => shareText(`Statement ${s.customer.name}`, statementText(s), s.customer.phone)}><Share2 size={18} />Share</Button></div>
               <Section>
                 {[...s.entries].reverse().map((e, i) => (
                   <Row key={i} chevron={false} title={e.label} subtitle={shortDate(e.date)}

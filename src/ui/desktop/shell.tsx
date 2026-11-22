@@ -9,6 +9,7 @@ import { useMe } from "@/shared/use-me";
 import { cn } from "../cn";
 import { EntryForm } from "../mobile/entry-form";
 import { ENTRY_NAME } from "../mobile/entry-name";
+import { ShareHost } from "@/features/share/share-host";
 import { Toaster } from "../mobile/toast";
 import { Button } from "../primitives/button";
 import { NAV, type NavItem } from "./nav";
@@ -73,6 +74,7 @@ export function DesktopShell({ children }: { children: React.ReactNode }) {
       <EntryDialog open={entry.open} fundTxnId={entry.request?.fundTxnId} />
       {palette && <CommandPalette onClose={() => setPalette(false)} />}
       <Toaster />
+      <ShareHost />
     </div>
   );
 }

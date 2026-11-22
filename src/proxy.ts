@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * A user can override with the `ease_view` cookie (set by the "Switch view" link).
  * This is only routing and an optimistic sign-in check; real authorization happens in the API.
  */
-const PUBLIC = ["/login", "/accept-invite"];
+const PUBLIC = ["/login", "/accept-invite", "/share"];
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;

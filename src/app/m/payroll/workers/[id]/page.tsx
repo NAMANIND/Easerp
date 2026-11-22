@@ -55,7 +55,7 @@ export default function WorkerPage({ params }: { params: Promise<{ id: string }>
   async function share() {
     if (!statement || !w) return;
     const text = statementText({ worker: w.name, range: r.label, rows: statement.entries, balance: statement.summary.balance });
-    const res = await shareText(`${w.name} statement`, text);
+    const res = await shareText(`${w.name} statement`, text, w.phone);
     if (res === "copied") toast("Statement copied");
     if (res === "failed") toast("Could not share", { tone: "error" });
   }

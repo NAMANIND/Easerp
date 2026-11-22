@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { use, useState } from "react";
-import { ChevronLeft, Copy, Pencil, Printer } from "lucide-react";
+import { ChevronLeft, Pencil, Printer, Share2 } from "lucide-react";
 import { FundEditModal } from "@/features/money/desktop/fund-edit-modal";
 import { openEntry } from "@/features/money/entry-store";
 import { useFundStatement } from "@/features/money/hooks";
@@ -31,7 +31,7 @@ export default function FundPage({ params }: { params: Promise<{ id: string }> }
         actions={s && <div className="no-print flex gap-2">
           {can("money:add") && !finished && <Button size="sm" onClick={() => openEntry({ fundTxnId: s.source.id })}>Spend from this fund</Button>}
           {can("money:add") && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil size={14} />Edit</Button>}
-          <Button size="sm" variant="outline" onClick={async () => { const r = await shareText(title, fundStatementText(s)); toast(r === "copied" ? "Summary copied" : r === "shared" ? "Shared" : "Could not copy", r === "failed" ? { tone: "error" } : {}); }}><Copy size={14} />Copy summary</Button>
+          <Button size="sm" variant="outline" onClick={async () => { const r = await shareText(title, fundStatementText(s)); toast(r === "copied" ? "Summary copied" : r === "shared" ? "Shared" : "Could not copy", r === "failed" ? { tone: "error" } : {}); }}><Share2 size={14} />Share</Button>
           <Button size="sm" variant="outline" onClick={() => window.print()}><Printer size={14} />Print</Button>
         </div>} />
       {s && (
