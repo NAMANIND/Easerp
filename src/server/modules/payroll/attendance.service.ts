@@ -43,6 +43,7 @@ export async function getSiteDay(ctx: TenantCtx, q: z.infer<typeof siteDayQuery>
       cycle: ws.cycle,
       assigned: ws.active,
       ratePerDay: a?.rateSnapshot ?? rate,
+      siteRatePerDay: rate,
       status: a?.status ?? null,
       overtimeHours: a ? Number(a.overtimeHours) : 0,
       note: a?.note ?? null,
@@ -117,7 +118,8 @@ export async function saveSiteDay(ctx: TenantCtx, input: z.infer<typeof saveAtte
       const rate = rateForDay(ws.rates, input.date)?.ratePerDay ?? null;
       const needsRate = e.status === "PRESENT" || e.status === "HALF";
       const existing = await tx.attendance.findFirst({ where: { workerId: e.workerId, siteId: input.siteId, date: input.date } });
-      const snapshot = existing && existing.rateSnapshot > 0n ? existing.rateSnapshot : rate;
+      if (e.dayRate !== undefined && !ctx.can("payroll:rates")) throw forbidden("Changing the pay for a day needs the rates permission");
+      const snapshot = e.dayRate ?? (existing && existing.rateSnapshot > 0n ? existing.rateSnapshot : rate);
       if (!snapshot && needsRate) throw new AppError("VALIDATION", `No rate is set for ${worker.name} on this date`, { [`entries.${i}.workerId`]: "No rate" });
 
       const amount = dayEarning({ status: e.status, ratePerDay: snapshot ?? 0n, overtimeHours: e.overtimeHours, hoursPerDay: settings.hoursPerDay, overtimeMultiplier });

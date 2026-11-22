@@ -19,7 +19,7 @@ export interface LedgerEntry { id: string; type: LedgerType; payoutId: string | 
 export interface Ledger { openingBalance: string; entries: LedgerEntry[]; summary: { balance: string; upcoming: string; toPayNow: string; suggested: { due: string; full: string } } }
 
 export interface AttendanceRow {
-  workerId: string; name: string; phone: string | null; cycle: PayCycle; assigned: boolean; ratePerDay: string | null;
+  workerId: string; name: string; phone: string | null; cycle: PayCycle; assigned: boolean; ratePerDay: string | null; siteRatePerDay: string | null;
   status: AttendanceStatus | null; overtimeHours: number; note: string | null; amount: string | null;
   yesterday: AttendanceStatus | null; doubleSiteWarning: boolean;
 }

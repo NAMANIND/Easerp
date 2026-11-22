@@ -93,6 +93,8 @@ export const saveAttendanceBody = z.object({
         note: z.string().max(200).optional(),
         /** A worker not assigned to this site yet ("+ Worker not listed"). Needs payroll:rates when a rate is given. */
         ratePerDay: paise.optional(),
+        /** Pay for this one day only, instead of the site rate. Needs payroll:rates. */
+        dayRate: paise.optional(),
         cycle: payCycle.optional(),
         /** Keep the worker on this site afterwards (default: only for this day). */
         permanent: z.boolean().optional(),

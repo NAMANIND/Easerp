@@ -7,7 +7,7 @@ import { advanceBody, payoutBody, saveAttendanceBody, siteDayQuery } from "@/ser
 import { createWorker } from "@/server/modules/payroll/workers.service";
 import { createWorkerBody } from "@/server/modules/payroll/schemas";
 import { todayIST } from "@/server/modules/payroll/calc";
-import { errorOf, newAdmin, newOrg, parse } from "./kit";
+import { addMember, errorOf, newAdmin, newOrg, parse } from "./kit";
 import { addSite, addWorker } from "./world";
 
 const big = (v: unknown) => BigInt(String(v));
@@ -96,6 +96,18 @@ describe("worker ledger: earnings, advances, payouts, voids", () => {
 });
 
 describe("attendance", () => {
+  it("a day's pay can differ from the site rate, is shown against it, and needs the rates permission", async () => {
+    const site = await addSite(c);
+    const w = await addWorker(c, site.id, "80000");
+    await saveSiteDay(c, parse(saveAttendanceBody, { siteId: site.id, date: today(), entries: [{ workerId: w.id, status: "PRESENT", dayRate: "95000" }] }));
+    expect(await bal(c, w.id)).toBe(95_000n);
+    const day = await getSiteDay(c, parse(siteDayQuery, { siteId: site.id, date: today() }));
+    const row = (day.workers as unknown as { ratePerDay: unknown; siteRatePerDay: unknown }[])[0]!;
+    expect([big(row.ratePerDay), big(row.siteRatePerDay)]).toEqual([95_000n, 80_000n]);
+    const sup = await addMember(c.orgId, "Supervisor");
+    const err = await errorOf(() => saveSiteDay(sup.ctx, parse(saveAttendanceBody, { siteId: site.id, date: today(), entries: [{ workerId: w.id, status: "PRESENT", dayRate: "10000" }] })));
+    expect(err?.code).toBe("FORBIDDEN");
+  });
   it("marking the same worker at two sites on one day raises the double-site warning", async () => {
     const s1 = await addSite(c);
     const s2 = await addSite(c);

@@ -9,6 +9,8 @@ import type { AttendanceDay, AttendanceRow, AttendanceStatus, PayCycle } from "@
 import { addDays, dayLabel, isoDate } from "@/shared/dates";
 import { api, ApiError } from "@/shared/api-client";
 import { toPaise } from "@/shared/money";
+import { DayPay } from "@/features/payroll/day-pay";
+import { useMe } from "@/shared/use-me";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Avatar, EmptyState, ListSkeleton, Row, Section } from "@/ui/mobile/list";
 import { Amount } from "@/ui/mobile/money";
@@ -35,6 +37,8 @@ export default function MarkAttendance() {
   // Edits made on this screen, layered over what the server already has for this site/day.
   const [edits, setEdits] = useState<Record<string, Mark>>({});
   const [otEdits, setOtEdits] = useState<Record<string, number>>({});
+  const [payEdits, setPayEdits] = useState<Record<string, string>>({});
+  const { can } = useMe();
   const [noteEdits, setNoteEdits] = useState<Record<string, string>>({});
   const [guests, setGuests] = useState<Guest[]>([]);
   const [noteOpen, setNoteOpen] = useState<string | null>(null);
@@ -44,13 +48,13 @@ export default function MarkAttendance() {
   const { data: overview } = useOverview(date);
   const [result, setResult] = useState<AttendanceDay | null>(null);
 
-  const reset = () => { setEdits({}); setOtEdits({}); setNoteEdits({}); setGuests([]); setNoteOpen(null); };
+  const reset = () => { setEdits({}); setPayEdits({}); setOtEdits({}); setNoteEdits({}); setGuests([]); setNoteOpen(null); };
 
   // Everyone on the site plus anyone added for the day.
   const rows: AttendanceRow[] = [
     ...(day?.workers ?? []),
     ...guests.filter((g) => !day?.workers.some((w) => w.workerId === g.workerId)).map((g): AttendanceRow => ({
-      workerId: g.workerId, name: g.name, phone: null, cycle: g.cycle, assigned: false, ratePerDay: null, status: null, overtimeHours: 0, note: null, amount: null, yesterday: null, doubleSiteWarning: false,
+      workerId: g.workerId, name: g.name, phone: null, cycle: g.cycle, assigned: false, ratePerDay: null, siteRatePerDay: null, status: null, overtimeHours: 0, note: null, amount: null, yesterday: null, doubleSiteWarning: false,
     })),
   ];
   const markOf = (w: AttendanceRow): Mark => (w.workerId in edits ? edits[w.workerId]! : w.status === "PENDING" ? null : w.status);
@@ -66,6 +70,7 @@ export default function MarkAttendance() {
           const g = guests.find((x) => x.workerId === w.workerId && !day?.workers.some((d) => d.workerId === x.workerId));
           return {
             workerId: w.workerId, status: markOf(w) ?? "PENDING", overtimeHours: overtimeOf(w) || undefined, note: noteOf(w).trim() || undefined,
+            ...(!g && payEdits[w.workerId] && Number(payEdits[w.workerId]) !== Number(w.ratePerDay ?? 0) / 100 ? { dayRate: toPaise(payEdits[w.workerId]!).toString() } : {}),
             ...(g ? { cycle: g.cycle, permanent: g.permanent, ...(g.rate ? { ratePerDay: toPaise(g.rate).toString() } : {}) } : {}),
           };
         }),
@@ -178,6 +183,9 @@ export default function MarkAttendance() {
                       );
                     })}
                   </div>
+                  {(markOf(w) === "PRESENT" || markOf(w) === "HALF") && !guests.some((g) => g.workerId === w.workerId) && (
+                    <DayPay w={w} edit={payEdits[w.workerId]} canEdit={can("payroll:rates")} siteName={siteName} onEdit={(v) => setPayEdits((m) => { const n = { ...m }; if (v === undefined) delete n[w.workerId]; else n[w.workerId] = v; return n; })} />
+                  )}
                   {noteOpen === w.workerId && (
                     <Input placeholder="Short note (optional)" value={noteOf(w)} onChange={(e) => setNoteEdits((n) => ({ ...n, [w.workerId]: e.target.value }))} autoFocus />
                   )}
@@ -199,7 +207,7 @@ export default function MarkAttendance() {
         </main>
         <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 p-4 backdrop-blur">
           <p className="text-center text-xs text-muted">{count("PRESENT")} present · {count("HALF")} half · {count("ABSENT")} absent{unmarked ? ` · ${unmarked} left` : ""}</p>
-          <Button full size="lg" disabled={!rows.length || unmarked > 0 || save.isPending} onClick={() => submit(false)}>Save attendance</Button>
+          <Button full size="lg" disabled={!rows.length || unmarked > 0 || save.isPending} onClick={() => submit(false)}>{unmarked > 0 ? `Mark ${unmarked} more to save` : "Save attendance"}</Button>
           {unmarked > 0 && rows.length > unmarked && <button className="w-full py-1 text-sm font-semibold text-brand" onClick={() => submit(true)}>Save, finish later</button>}
         </div>
 

@@ -10,6 +10,8 @@ import type { AttendanceRow, AttendanceStatus, PayCycle } from "@/features/payro
 import { api, ApiError } from "@/shared/api-client";
 import { addDays, dayLabel, isoDate } from "@/shared/dates";
 import { toPaise } from "@/shared/money";
+import { DayPay } from "@/features/payroll/day-pay";
+import { useMe } from "@/shared/use-me";
 import { cn } from "@/ui/cn";
 import { Amount } from "@/ui/mobile/money";
 import { toast } from "@/ui/mobile/toast";
@@ -45,17 +47,19 @@ function DayView({ presetSite }: { presetSite: string | null }) {
   const [date, setDate] = useState(isoDate());
   const [edits, setEdits] = useState<Record<string, Mark | null>>({});
   const [ot, setOt] = useState<Record<string, number>>({});
+  const [payEdits, setPayEdits] = useState<Record<string, string>>({});
+  const { can } = useMe();
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [guests, setGuests] = useState<Guest[]>([]);
   const [advance, setAdvance] = useState<{ workerId: string; name: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const { data: day, isFetching } = useAttendanceDay(siteId, date);
   const { data: overview } = useOverview(date);
-  const reset = () => { setEdits({}); setOt({}); setNotes({}); setGuests([]); };
+  const reset = () => { setEdits({}); setPayEdits({}); setOt({}); setNotes({}); setGuests([]); };
 
   const rows: AttendanceRow[] = [
     ...(day?.workers ?? []),
-    ...guests.filter((g) => !day?.workers.some((w) => w.workerId === g.workerId)).map((g): AttendanceRow => ({ workerId: g.workerId, name: g.name, phone: null, cycle: g.cycle, assigned: false, ratePerDay: null, status: null, overtimeHours: 0, note: null, amount: null, yesterday: null, doubleSiteWarning: false })),
+    ...guests.filter((g) => !day?.workers.some((w) => w.workerId === g.workerId)).map((g): AttendanceRow => ({ workerId: g.workerId, name: g.name, phone: null, cycle: g.cycle, assigned: false, ratePerDay: null, siteRatePerDay: null, status: null, overtimeHours: 0, note: null, amount: null, yesterday: null, doubleSiteWarning: false })),
   ];
   const markOf = (w: AttendanceRow): Mark | null => (w.workerId in edits ? edits[w.workerId]! : w.status === "PENDING" ? null : (w.status as Mark | null));
   const otOf = (w: AttendanceRow) => (w.workerId in ot ? ot[w.workerId]! : w.overtimeHours);
@@ -67,7 +71,7 @@ function DayView({ presetSite }: { presetSite: string | null }) {
     siteId, date,
     entries: rows.filter((w) => markOf(w) || finishLater).map((w) => {
       const g = guests.find((x) => x.workerId === w.workerId && !day?.workers.some((d) => d.workerId === x.workerId));
-      return { workerId: w.workerId, status: markOf(w) ?? "PENDING", overtimeHours: otOf(w) || undefined, note: noteOf(w).trim() || undefined, ...(g ? { cycle: g.cycle, permanent: g.permanent, ...(g.rate ? { ratePerDay: toPaise(g.rate).toString() } : {}) } : {}) };
+      return { workerId: w.workerId, ...(!g && payEdits[w.workerId] && Number(payEdits[w.workerId]) !== Number(w.ratePerDay ?? 0) / 100 ? { dayRate: toPaise(payEdits[w.workerId]!).toString() } : {}), status: markOf(w) ?? "PENDING", overtimeHours: otOf(w) || undefined, note: noteOf(w).trim() || undefined, ...(g ? { cycle: g.cycle, permanent: g.permanent, ...(g.rate ? { ratePerDay: toPaise(g.rate).toString() } : {}) } : {}) };
     }),
   }));
   async function submit(finishLater: boolean) {
@@ -75,7 +79,7 @@ function DayView({ presetSite }: { presetSite: string | null }) {
     catch (e) { toast(e instanceof ApiError ? (e.fields ? Object.values(e.fields)[0]! : e.message) : "Could not save", { tone: "error" }); }
   }
   const siteName = sites?.find((s) => s.id === siteId)?.name ?? "";
-  const dirty = Object.keys(edits).length + Object.keys(ot).length + Object.keys(notes).length + guests.length > 0;
+  const dirty = Object.keys(edits).length + Object.keys(ot).length + Object.keys(payEdits).length + Object.keys(notes).length + guests.length > 0;
 
   return (
     <div className="space-y-5">
@@ -104,7 +108,7 @@ function DayView({ presetSite }: { presetSite: string | null }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="border-b border-border bg-surface/60 text-left text-xs font-semibold uppercase tracking-wide text-muted">
-              <tr><th className="px-5 py-3">Worker</th><th className="px-3 py-3">Attendance</th><th className="px-3 py-3">Overtime (h)</th><th className="px-3 py-3">Note</th><th className="px-5 py-3 text-right">Advance</th></tr>
+              <tr><th className="px-5 py-3">Worker</th><th className="px-3 py-3">Attendance</th><th className="px-3 py-3">Overtime (h)</th><th className="px-3 py-3">Pay for the day</th><th className="px-3 py-3">Note</th><th className="px-5 py-3 text-right">Advance</th></tr>
             </thead>
             <tbody className="divide-y divide-border">
               {rows.map((w) => {
@@ -115,6 +119,7 @@ function DayView({ presetSite }: { presetSite: string | null }) {
                       <p className="text-xs text-muted capitalize">{w.cycle.toLowerCase()}{w.ratePerDay ? <> · <Amount paise={w.ratePerDay} /> /day</> : ""}{!w.assigned && guests.some((g) => g.workerId === w.workerId) ? " · for today" : ""}{w.doubleSiteWarning ? " · also marked at another site" : ""}</p></div></div></td>
                     <td className="px-3 py-2.5"><MarkSegment value={m} onChange={(v) => setEdits((e) => ({ ...e, [w.workerId]: v }))} label={`Attendance for ${w.name}`} /></td>
                     <td className="px-3 py-2.5">{m === "PRESENT" || m === "HALF" ? <Stepper value={otOf(w)} onChange={(v) => setOt((o) => ({ ...o, [w.workerId]: v }))} label="overtime" /> : <span className="text-muted">—</span>}</td>
+                    <td className="px-3 py-2.5">{(m === "PRESENT" || m === "HALF") && !guests.some((g) => g.workerId === w.workerId) ? <DayPay compact w={w} edit={payEdits[w.workerId]} canEdit={can("payroll:rates")} siteName={siteName} onEdit={(v) => setPayEdits((x) => { const n = { ...x }; if (v === undefined) delete n[w.workerId]; else n[w.workerId] = v; return n; })} /> : <span className="text-muted">—</span>}</td>
                     <td className="px-3 py-2.5"><DInput value={noteOf(w)} onChange={(e) => setNotes((n) => ({ ...n, [w.workerId]: e.target.value }))} placeholder="Add a note" className="h-8 w-48 text-[13px]" aria-label={`Note for ${w.name}`} /></td>
                     <td className="px-5 py-2.5 text-right"><button aria-label={`Advance for ${w.name}`} title="Give advance" onClick={() => setAdvance({ workerId: w.workerId, name: w.name })} className="grid size-8 place-items-center rounded-md text-muted hover:bg-surface hover:text-brand"><HandCoins size={16} /></button></td>
                   </tr>
@@ -129,7 +134,7 @@ function DayView({ presetSite }: { presetSite: string | null }) {
           <p className="text-sm text-muted"><b className="text-ink">{count("PRESENT")}</b> present · <b className="text-ink">{count("HALF")}</b> half · <b className="text-ink">{count("ABSENT")}</b> absent{unmarked ? <> · <b className="text-warning">{unmarked} not marked</b></> : null}{day && <> · wages saved so far <Amount paise={day.summary.wages} className="font-medium text-ink" /></>}</p>
           <div className="flex items-center gap-2">
             {unmarked > 0 && rows.length > unmarked && <Button size="sm" variant="outline" disabled={save.isPending} onClick={() => submit(true)}>Save, finish later</Button>}
-            <Button size="sm" disabled={!rows.length || unmarked > 0 || save.isPending || !dirty && day?.summary.unmarked === 0} onClick={() => submit(false)}>Save attendance</Button>
+            <Button size="sm" disabled={!rows.length || unmarked > 0 || save.isPending || !dirty && day?.summary.unmarked === 0} onClick={() => submit(false)}>{unmarked > 0 ? `Mark ${unmarked} more to save` : "Save attendance"}</Button>
           </div>
         </div>
       </Panel>
