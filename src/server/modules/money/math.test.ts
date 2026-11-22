@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountBalance, ageDays, fundPosition, payableStatus, todayIST, tracedStatus, wouldCycle } from "./math";
+import { accountBalance, ageDays, canEditAmount, currentMonthRange, fundPosition, payableStatus, rankTotals, todayIST, tracedStatus, wouldCycle } from "./math";
 
 describe("accountBalance", () => {
   const rows = [
@@ -47,4 +47,37 @@ describe("wouldCycle", () => {
   const edges = [{ parent: "a", child: "b" }, { parent: "b", child: "c" }];
   it("detects a cycle", () => expect(wouldCycle(edges, "c", "a")).toBe(true));
   it("allows a new branch", () => expect(wouldCycle(edges, "a", "d")).toBe(false));
+});
+
+describe("rankTotals", () => {
+  it("merges the same key and sorts biggest first", () => {
+    const r = rankTotals([{ key: "a", name: "A", amount: 10n }, { key: "b", name: "B", amount: 50n }, { key: "a", name: "A", amount: 15n }]);
+    expect(r.map((x) => [x.name, x.amount])).toEqual([["B", 50n], ["A", 25n]]);
+  });
+  it("folds the tail into Others", () => {
+    const rows = Array.from({ length: 5 }, (_, i) => ({ key: `k${i}`, name: `K${i}`, amount: BigInt(100 - i) }));
+    const r = rankTotals(rows, 3);
+    expect(r).toHaveLength(4);
+    expect(r[3]).toEqual({ key: "others", name: "Others", amount: 97n + 96n });
+  });
+  it("groups rows without a key by name", () => {
+    expect(rankTotals([{ key: null, name: "No category", amount: 5n }, { key: null, name: "No category", amount: 7n }])).toEqual([{ key: null, name: "No category", amount: 12n }]);
+  });
+});
+
+describe("canEditAmount", () => {
+  it("allows a manual, unlinked entry", () => expect(canEditAmount({ source: "MANUAL", linkCount: 0 })).toBe(true));
+  it("blocks linked, module-made and payable payments", () => {
+    expect(canEditAmount({ source: "MANUAL", linkCount: 1 })).toBe(false);
+    expect(canEditAmount({ source: "PAYROLL", linkCount: 0 })).toBe(false);
+    expect(canEditAmount({ source: "MANUAL", linkCount: 0, payableId: "p" })).toBe(false);
+  });
+});
+
+describe("currentMonthRange", () => {
+  it("runs from the 1st to today", () => {
+    const r = currentMonthRange(new Date("2026-11-22T10:00:00Z"));
+    expect(r.from.toISOString().slice(0, 10)).toBe("2026-11-01");
+    expect(r.to.toISOString().slice(0, 10)).toBe("2026-11-22");
+  });
 });

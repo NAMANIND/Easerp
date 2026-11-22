@@ -4,8 +4,8 @@ import { audit } from "../../audit";
 import type { TenantCtx } from "../../auth/context";
 import { forbidden, invalidState, notFound, AppError } from "../../http/errors";
 import { UNITS, addDays, dayEarning, dueDate, rateOn, todayIST } from "./calc";
-import type { saveAttendanceBody, sheetQuery, siteDayQuery } from "./schemas";
-import { assertSiteAllowed, isAdminActor, lastPayoutDate } from "./shared";
+import type { monthQuery, overviewQuery, saveAttendanceBody, sheetQuery, siteDayQuery } from "./schemas";
+import { allowedSiteIds, assertSiteAllowed, isAdminActor, lastPayoutDate, requireWorker } from "./shared";
 
 const units = (s: AttendanceStatus) => UNITS[s];
 
@@ -180,5 +180,92 @@ export async function getSheet(ctx: TenantCtx, q: z.infer<typeof sheetQuery>) {
     byWorker.set(r.workerId, w);
   }
   if (!(await ctx.db.site.findFirst({ where: { id: q.siteId } }))) throw notFound("Site");
-  return { siteId: q.siteId, month: q.month, daysInMonth: to.getUTCDate(), workers: [...byWorker.values()] };
+  // Everyone assigned to the site gets a row, even with no marks yet, so empty days can be filled in from the sheet.
+  const assigned = await ctx.db.workerSite.findMany({
+    where: { siteId: q.siteId, active: true, worker: { OR: [{ leftOn: null }, { leftOn: { gte: from } }] } },
+    include: { worker: { select: { id: true, name: true } } },
+  });
+  for (const a of assigned) {
+    if (!byWorker.has(a.workerId)) byWorker.set(a.workerId, { workerId: a.workerId, name: a.worker.name, days: {}, daysWorked: 0, earned: 0n });
+  }
+  const workers = [...byWorker.values()].sort((x, y) => x.name.localeCompare(y.name));
+  return { siteId: q.siteId, month: q.month, daysInMonth: to.getUTCDate(), workers };
+}
+
+// ── one worker, one month (the worker's own calendar) ───────────────────────
+/** Every marked day of one worker in a month across sites, the sites they can be marked at, and the last payout date. */
+export async function getWorkerMonth(ctx: TenantCtx, workerId: string, q: z.infer<typeof monthQuery>) {
+  await requireWorker(ctx, workerId);
+  const [y, m] = q.month.split("-").map(Number) as [number, number];
+  const from = new Date(Date.UTC(y, m - 1, 1));
+  const to = new Date(Date.UTC(y, m, 0));
+  if (Number.isNaN(+from)) throw invalidState("Bad month");
+  const allowed = await allowedSiteIds(ctx);
+  const [rows, sites, last] = await Promise.all([
+    ctx.db.attendance.findMany({
+      where: { workerId, date: { gte: from, lte: to }, ...(allowed ? { siteId: { in: allowed } } : {}) },
+      include: { site: { select: { name: true } } },
+      orderBy: [{ date: "asc" }],
+    }),
+    ctx.db.workerSite.findMany({
+      where: { workerId, active: true, ...(allowed ? { siteId: { in: allowed } } : {}) },
+      include: { site: { select: { name: true } } },
+      orderBy: { site: { name: "asc" } },
+    }),
+    lastPayoutDate(ctx, workerId),
+  ]);
+  const days = rows.map((r) => ({
+    date: r.date.toISOString().slice(0, 10),
+    siteId: r.siteId,
+    siteName: r.site.name,
+    status: r.status,
+    overtimeHours: Number(r.overtimeHours),
+    note: r.note,
+    amount: r.amount,
+  }));
+  return {
+    month: q.month,
+    daysInMonth: to.getUTCDate(),
+    days,
+    sites: sites.map((s) => ({ siteId: s.siteId, siteName: s.site.name, cycle: s.cycle })),
+    lastPayoutDate: last ? last.toISOString().slice(0, 10) : null,
+    totals: { daysWorked: days.reduce((s, d) => s + units(d.status), 0), earned: days.reduce((s, d) => s + d.amount, 0n) },
+  };
+}
+
+// ── today across all sites ──────────────────────────────────────────────────
+/** Per site: how many workers, how many are marked for the date, and the day's wages. Drives "N sites marked today". */
+export async function getOverview(ctx: TenantCtx, q: z.infer<typeof overviewQuery>) {
+  const allowed = await allowedSiteIds(ctx);
+  const siteWhere = { active: true, ...(allowed ? { id: { in: allowed } } : {}) };
+  const sites = await ctx.db.site.findMany({ where: siteWhere, orderBy: { name: "asc" }, select: { id: true, name: true } });
+  const ids = sites.map((s) => s.id);
+  const [assigned, att] = await Promise.all([
+    ctx.db.workerSite.groupBy({
+      by: ["siteId"],
+      where: { siteId: { in: ids }, active: true, worker: { OR: [{ leftOn: null }, { leftOn: { gte: q.date } }] } },
+      _count: true,
+    }),
+    ctx.db.attendance.groupBy({ by: ["siteId", "status"], where: { siteId: { in: ids }, date: q.date }, _count: true, _sum: { amount: true } }),
+  ]);
+  const assignedBy = new Map(assigned.map((a) => [a.siteId, a._count]));
+  const rows = sites.map((s) => {
+    const mine = att.filter((a) => a.siteId === s.id);
+    const n = (st: AttendanceStatus) => mine.find((a) => a.status === st)?._count ?? 0;
+    const marked = n("PRESENT") + n("HALF") + n("ABSENT");
+    const total = assignedBy.get(s.id) ?? 0;
+    return {
+      siteId: s.id,
+      siteName: s.name,
+      assigned: total,
+      marked,
+      unmarked: Math.max(0, total - marked),
+      present: n("PRESENT"),
+      half: n("HALF"),
+      absent: n("ABSENT"),
+      wages: mine.reduce((sum, a) => sum + (a._sum.amount ?? 0n), 0n),
+      done: total > 0 && marked >= total,
+    };
+  });
+  return { date: q.date, sites: rows, sitesDone: rows.filter((r) => r.done).length, sitesTotal: rows.length };
 }

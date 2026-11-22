@@ -3,8 +3,10 @@ import type { z } from "zod";
 import { audit } from "../../audit";
 import type { TenantCtx } from "../../auth/context";
 import { AppError, invalidState, notFound } from "../../http/errors";
+import { db } from "../../db/client";
 import { postMoneyOut, voidTxn } from "../money/posting";
 import { payoutLimits, runningBalance, todayIST, toPayNow } from "./calc";
+import { buildSlip } from "./slip";
 import type { advanceBody, bonusBody, cashReturnedBody, correctionBody, ledgerQuery, payoutBody } from "./schemas";
 import { isAdminActor, lastPayoutDate, payrollCategoryId, requireWorker, resolveAccountId } from "./shared";
 
@@ -138,6 +140,30 @@ export async function payOut(ctx: TenantCtx, workerId: string, i: z.infer<typeof
 export async function listPayouts(ctx: TenantCtx, workerId: string) {
   await requireWorker(ctx, workerId);
   return ctx.db.payout.findMany({ where: { workerId }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
+}
+
+/** One pay slip: the lines since the previous payout, balance before, amount paid and balance after. */
+export async function getPayoutSlip(ctx: TenantCtx, payoutId: string) {
+  const payout = await ctx.db.payout.findFirst({ where: { id: payoutId }, include: { worker: { select: { id: true, name: true, phone: true } } } });
+  if (!payout) throw notFound("Pay slip");
+  const rows = await ctx.db.workerLedgerEntry.findMany({
+    where: { workerId: payout.workerId },
+    orderBy: [{ date: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+  });
+  const slip = buildSlip(rows, payoutId);
+  if (!slip) throw notFound("Pay slip");
+  const settings = await ctx.db.orgSettings.findFirst({});
+  const org = await db.organization.findUnique({ where: { id: ctx.orgId }, select: { name: true } });
+  return {
+    id: payout.id,
+    slipNo: payout.slipNo,
+    date: payout.date,
+    mode: payout.mode,
+    note: payout.note,
+    worker: payout.worker,
+    business: { name: settings?.legalName ?? org?.name ?? "", address: settings?.address ?? null, phone: settings?.phone ?? null },
+    ...slip,
+  };
 }
 
 // ── void ────────────────────────────────────────────────────────────────────

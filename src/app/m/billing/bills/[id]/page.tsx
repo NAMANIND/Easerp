@@ -1,5 +1,8 @@
 "use client";
 import { use, useState } from "react";
+import Link from "next/link";
+import { HandCoins, Pencil } from "lucide-react";
+import { PaymentSheet } from "@/features/billing/mobile/payment-sheet";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/shared/api-client";
 import { useBillingMutation } from "@/features/billing/hooks";
@@ -17,7 +20,7 @@ import { Sheet } from "@/ui/primitives/sheet";
 interface BillFull extends PreviewBill {
   id: string; dueDate: string; status: "ACTIVE" | "VOID"; roundOff: string;
   customer: { id: string; name: string }; items: { id: string; description: string; qty: string; unit: string; rate: string; amount: string }[];
-  payment: { paid: string; outstanding: string; status: string }; amountInWords: string; voidReason: string | null;
+  payment: { paid: string; outstanding: string; status: string; daysOverdue: number } | null; amountInWords: string; voidReason: string | null;
 }
 
 const TEMPLATES = [["classic", "Classic"], ["modern", "Modern"], ["compact", "Compact"]] as const;
@@ -27,22 +30,26 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
   const { id } = use(params);
   const { data: b, isLoading } = useQuery({ queryKey: ["bill", id], queryFn: () => api.get<BillFull>(`/api/v1/bills/${id}`) });
   const [voiding, setVoiding] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [reason, setReason] = useState("");
   const m = useBillingMutation(() => api.post(`/api/v1/bills/${id}/void`, { reason }));
   const qc = useQueryClient();
   const style = useMutation({ mutationFn: (body: { templateKey?: string; accentColor?: string }) => api.patch(`/api/v1/bills/${id}`, body), onSuccess: () => qc.invalidateQueries({ queryKey: ["bill", id] }), onError: () => toast("Could not change the look", { tone: "error" }) });
-  const tone = b?.payment.status === "paid" ? "success" : b?.payment.status === "partial" ? "warning" : "danger";
+  const tone = b?.payment?.status === "paid" ? "success" : b?.payment?.status === "partial" ? "warning" : "danger";
   return (
     <>
-      <AppBar back title={b?.number ?? "Bill"} />
+      <AppBar back title={b?.number ?? "Bill"} action={b?.status === "ACTIVE" && <Link href={`/billing/bills/${id}/edit`} aria-label="Edit bill" className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Pencil size={20} /></Link>} />
       {isLoading || !b ? <ListSkeleton rows={3} /> : (
         <main className="space-y-5 pb-10">
           <div className="space-y-1 px-5 text-center">
             <p className="text-muted">{b.customer.name}</p>
             <Amount paise={b.total} className="block text-4xl font-bold" />
-            <div className="pt-1">{b.status === "VOID" ? <Badge tone="danger">Voided</Badge> : <Badge tone={tone}>{b.payment.status}</Badge>}</div>
+            <div className="pt-1">{b.status === "VOID" ? <Badge tone="danger">Voided</Badge> : <Badge tone={tone}>{b.payment ? (b.payment.status === "unpaid" && b.payment.daysOverdue > 0 ? "overdue" : b.payment.status) : "—"}</Badge>}</div>
             <p className="text-sm text-muted">{shortDate(b.date)} · due {shortDate(b.dueDate)}</p>
           </div>
+          {b.status === "ACTIVE" && b.payment && BigInt(b.payment.outstanding) > 0n && (
+            <div className="px-4"><Button full onClick={() => setPaying(true)}><HandCoins size={20} />Record payment for this bill</Button></div>
+          )}
           <BillActions billId={b.id} number={b.number} gst={b.type === "GST_INVOICE"} />
           <Section title="Template">
             <div className="space-y-3 p-4">
@@ -68,13 +75,14 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
             <Row chevron={false} title="Subtotal" trailing={<Amount paise={b.subtotal} />} />
             {b.taxMode === "CGST_SGST" && <><Row chevron={false} title="CGST" trailing={<Amount paise={b.cgst} />} /><Row chevron={false} title="SGST" trailing={<Amount paise={b.sgst} />} /></>}
             {b.taxMode === "IGST" && <Row chevron={false} title="IGST" trailing={<Amount paise={b.igst} />} />}
-            <Row chevron={false} title="Paid" trailing={<Amount paise={b.payment.paid} tone="in" />} />
-            <Row chevron={false} title={<span className="font-semibold">Outstanding</span>} trailing={<Amount paise={b.payment.outstanding} className="font-bold" />} />
+            <Row chevron={false} title="Paid" trailing={<Amount paise={b.payment?.paid ?? "0"} tone="in" />} />
+            <Row chevron={false} title={<span className="font-semibold">Outstanding</span>} trailing={<Amount paise={b.payment?.outstanding ?? "0"} className="font-bold" />} />
           </Section>
           <p className="px-5 text-center text-xs text-muted">{b.amountInWords}</p>
           {b.status === "ACTIVE" && <div className="px-4"><Button full variant="outline" onClick={() => setVoiding(true)}>Void bill</Button></div>}
         </main>
       )}
+      {b && b.payment && <PaymentSheet key={String(paying)} customerId={b.customer.id} name={b.customer.name} due={b.payment.outstanding} billId={b.id} open={paying} onClose={() => setPaying(false)} />}
       <Sheet open={voiding} onClose={() => setVoiding(false)} title="Void this bill">
         <div className="space-y-4">
           <p className="text-sm text-muted">Its challans go back to open so you can bill them again.</p>

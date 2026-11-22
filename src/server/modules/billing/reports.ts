@@ -2,7 +2,8 @@ import type { z } from "zod";
 import type { TenantCtx } from "../../auth/context";
 import { defaultCreditDays, loadBooks } from "./books";
 import { addToBucket, buildStatement, emptyAging } from "./ledger";
-import type { summaryQuery } from "./schemas";
+import { salesByCustomer, topItems } from "./report-math";
+import type { reportQuery, summaryQuery } from "./schemas";
 
 async function allStatements(ctx: TenantCtx) {
   const [books, days] = await Promise.all([loadBooks(ctx.db), defaultCreditDays(ctx.db)]);
@@ -44,5 +45,33 @@ export async function summaryReport(ctx: TenantCtx, q: z.infer<typeof summaryQue
     overdue: sum((s) => s.overdueTotal),
     unbilledChallans: { total: sum((s) => s.unbilledTotal), count: all.reduce((t, x) => t + x.s.unbilledCount, 0) },
     customersWithDues: all.filter((x) => x.s.balance > 0n).length,
+  };
+}
+
+/** GET /billing/report: everything the Billing report screen shows for a period (default: this month). */
+export async function billingReport(ctx: TenantCtx, q: z.infer<typeof reportQuery>) {
+  const now = new Date();
+  const from = q.from ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const to = q.to ?? now;
+  const range = { gte: from, lte: to };
+  const [bills, items, payments, summary, aging] = await Promise.all([
+    ctx.db.bill.findMany({ where: { status: "ACTIVE", date: range }, select: { customerId: true, total: true, taxableValue: true, cgst: true, sgst: true, igst: true, customer: { select: { name: true } } } }),
+    ctx.db.billItem.findMany({ where: { bill: { status: "ACTIVE", date: range } }, select: { description: true, qty: true, amount: true } }),
+    ctx.db.payment.aggregate({ where: { voidedAt: null, date: range }, _sum: { amount: true }, _count: true }),
+    summaryReport(ctx, {}),
+    agingReport(ctx),
+  ]);
+  const sum = (f: (b: (typeof bills)[number]) => bigint) => bills.reduce((t, b) => t + f(b), 0n);
+  const cgst = sum((b) => b.cgst), sgst = sum((b) => b.sgst), igst = sum((b) => b.igst);
+  return {
+    period: { from, to },
+    sales: { total: sum((b) => b.total), taxable: sum((b) => b.taxableValue), gst: cgst + sgst + igst, bills: bills.length },
+    gst: { cgst, sgst, igst },
+    collected: { total: payments._sum.amount ?? 0n, payments: payments._count },
+    outstanding: summary.outstanding,
+    overdue: summary.overdue,
+    byCustomer: salesByCustomer(bills.map((b) => ({ customerId: b.customerId, name: b.customer.name, total: b.total }))),
+    topItems: topItems(items.map((i) => ({ description: i.description, qty: i.qty.toString(), amount: i.amount }))),
+    aging: aging.totals,
   };
 }

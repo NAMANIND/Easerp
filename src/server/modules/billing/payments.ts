@@ -8,7 +8,7 @@ import { postMoneyIn, voidTxn, type Tx } from "../money/posting";
 import { allocatePayment, type ApplyMode, type DocRef, type OpenDoc } from "./allocation";
 import { defaultCreditDays, loadBooks } from "./books";
 import { buildStatement } from "./ledger";
-import type { createPaymentBody, listPaymentsQuery } from "./schemas";
+import type { createPaymentBody, listPaymentsQuery, previewPaymentBody } from "./schemas";
 
 export interface PaymentInput {
   customerId: string;
@@ -70,6 +70,29 @@ export async function createPaymentTx(tx: Tx, ctx: TenantCtx, input: PaymentInpu
   };
 }
 
+/** What a payment would clear, without recording anything. */
+export async function previewPayment(ctx: TenantCtx, input: z.infer<typeof previewPaymentBody>) {
+  const customer = await ctx.db.customer.findFirst({ where: { id: input.customerId }, select: { id: true } });
+  if (!customer) throw notFound("Customer");
+  const [books, days] = await Promise.all([loadBooks(ctx.db, [customer.id]), defaultCreditDays(ctx.db)]);
+  const statement = buildStatement(books[0]!, days, new Date());
+  const docs: OpenDoc[] = statement.docs.map((d, i) => ({
+    ref: (d.kind === "opening" ? { kind: "opening" } : { kind: d.kind, id: d.id! }) as DocRef, key: d.key, date: d.date, seq: i, outstanding: d.outstanding,
+  }));
+  if (input.apply.mode === "bill" && !docs.some((d) => d.key === `bill:${input.apply.mode === "bill" ? input.apply.billId : ""}`)) {
+    throw new AppError("INVALID_STATE", "That bill is not open for this customer");
+  }
+  const { parts, credit } = allocatePayment(input.amount, docs, input.apply);
+  const byKey = new Map(statement.docs.map((d) => [d.key, d]));
+  return {
+    clears: parts.map((p) => {
+      const d = byKey.get(p.ref.kind === "opening" ? "opening" : `${p.ref.kind}:${p.ref.id}`);
+      return { label: d?.label ?? "Document", amount: p.amount, outstandingBefore: d?.outstanding ?? 0n, outstandingAfter: (d?.outstanding ?? 0n) - p.amount, clearsFully: (d?.outstanding ?? 0n) === p.amount };
+    }),
+    advanceCredit: credit,
+  };
+}
+
 export const createPayment = (ctx: TenantCtx, input: z.infer<typeof createPaymentBody>) =>
   ctx.db.$transaction((tx) => createPaymentTx(tx, ctx, input));
 
@@ -83,7 +106,10 @@ export async function listPayments(ctx: TenantCtx, q: z.infer<typeof listPayment
     include: { customer: { select: { id: true, name: true } }, allocations: true },
     ...pageArgs(q),
   });
-  return paginate(rows, q.limit);
+  // the fund each payment created, so the app can link to it
+  const funds = await ctx.db.fund.findMany({ where: { txnId: { in: rows.map((r) => r.txnId) } }, select: { id: true, txnId: true } });
+  const fundByTxn = new Map(funds.map((f) => [f.txnId, f.id]));
+  return paginate(rows.map((r) => ({ ...r, fundId: fundByTxn.get(r.txnId) ?? null })), q.limit);
 }
 
 export async function voidPayment(ctx: TenantCtx, id: string, reason: string) {

@@ -83,7 +83,7 @@ export const nextNumberQuery = z.object({ bookNo: z.string().optional() });
 export const voidBody = z.object({ reason: z.string().min(3).max(300) });
 
 // ── bills ───────────────────────────────────────────────────────────────────
-const billItem = z.object({
+export const billItem = z.object({
   description: z.string().min(1).max(300),
   hsn: z.string().max(10).nullish(),
   qty,
@@ -132,9 +132,18 @@ export const updateBillBody = billOptions.extend({ number: z.string().min(1).max
 export const listBillsQuery = pageQuery.extend({
   customerId: z.string().optional(),
   status: z.enum(["ACTIVE", "VOID"]).optional(),
+  /** unpaid | partial | paid | overdue (ACTIVE bills) or void. Filters by the customer ledger, not just the bill row. */
+  paymentStatus: z.enum(["unpaid", "partial", "paid", "overdue", "void"]).optional(),
   q: z.string().optional(),
   from: date.optional(),
   to: date.optional(),
+});
+
+/** Live totals for the edit-bill screen. Nothing is saved. */
+export const previewBillBody = billOptions.extend({
+  customerId: z.string().min(1),
+  type: z.enum(["GST_INVOICE", "SIMPLE"]).default("GST_INVOICE"),
+  items: z.array(billItem).min(1).max(200),
 });
 
 // ── payments ────────────────────────────────────────────────────────────────
@@ -149,7 +158,14 @@ export const createPaymentBody = z.object({
   note: z.string().max(500).nullish(),
   apply: z.discriminatedUnion("mode", [z.object({ mode: z.literal("oldest") }), z.object({ mode: z.literal("bill"), billId: z.string() })]).default({ mode: "oldest" }),
 });
+/** What would a payment clear? No writes. */
+export const previewPaymentBody = z.object({
+  customerId: z.string().min(1),
+  amount: paise.refine((v) => v > 0n, "Must be greater than zero"),
+  apply: z.discriminatedUnion("mode", [z.object({ mode: z.literal("oldest") }), z.object({ mode: z.literal("bill"), billId: z.string() })]).default({ mode: "oldest" }),
+});
 export const listPaymentsQuery = pageQuery.extend({ customerId: z.string().optional(), from: date.optional(), to: date.optional() });
 
 // ── reports ─────────────────────────────────────────────────────────────────
 export const summaryQuery = z.object({ from: date.optional(), to: date.optional() });
+export const reportQuery = z.object({ from: date.optional(), to: date.optional() });

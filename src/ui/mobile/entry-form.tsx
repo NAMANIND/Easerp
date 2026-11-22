@@ -4,12 +4,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { PiggyBank } from "lucide-react";
 import { submitEntry, type EntryInput } from "@/features/entry/submit";
 import { useCustomers } from "@/features/billing/hooks";
+import { DateChips } from "@/features/money/mobile/date-chips";
+import { resolveFundChoice } from "@/features/money/fund-choice";
 import { AUTO, FundPicker, fundChoiceError, fundsParam, type FundChoice } from "@/features/money/mobile/fund-picker";
 import { useAccounts, useCategories, useContracts, useFunds } from "@/features/money/hooks";
 import { FUND_TYPES } from "@/features/money/types";
 import { useSites, useWorkers } from "@/features/payroll/hooks";
 import { api, ApiError } from "@/shared/api-client";
-import { addDays, isoDate } from "@/shared/dates";
+import { isoDate } from "@/shared/dates";
 import { cn } from "../cn";
 import { Button } from "../primitives/button";
 import { Chip } from "../primitives/chip";
@@ -23,27 +25,8 @@ type WorkerAct = "ADVANCE" | "WAGES";
 
 const Label = ({ children }: { children: React.ReactNode }) => <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{children}</p>;
 
-/** Today / Yesterday / pick a date. */
-function DateChips({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const today = isoDate();
-  const yesterday = addDays(today, -1);
-  const other = value !== today && value !== yesterday;
-  return (
-    <div><Label>Date</Label>
-      <div className="flex flex-wrap items-center gap-2">
-        <Chip active={value === today} onClick={() => onChange(today)}>Today</Chip>
-        <Chip active={value === yesterday} onClick={() => onChange(yesterday)}>Yesterday</Chip>
-        <label className={cn("relative inline-flex h-10 items-center rounded-full border px-4 text-sm font-medium", other ? "border-brand bg-brand-soft text-brand" : "border-border")}>
-          {other ? value : "Other…"}
-          <input type="date" max={today} value={value} onChange={(e) => e.target.value && onChange(e.target.value)} className="absolute inset-0 opacity-0" aria-label="Pick a date" />
-        </label>
-      </div>
-    </div>
-  );
-}
-
 /** The New entry form: Money out / Money in. Amount first, one tap on a chip, Save always visible. */
-export function EntryForm({ onDone }: { onDone: () => void }) {
+export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; initialFundTxnId?: string }) {
   const qc = useQueryClient();
   const { data: accounts } = useAccounts();
   const { data: categories } = useCategories();
@@ -66,7 +49,7 @@ export function EntryForm({ onDone }: { onDone: () => void }) {
   const [siteId, setSiteId] = useState("");
   const [note, setNote] = useState("");
   const [reference, setReference] = useState("");
-  const [funds, setFunds] = useState<FundChoice>(AUTO);
+  const [rawFunds, setFunds] = useState<FundChoice>(initialFundTxnId ? { mode: "pick", amounts: { [initialFundTxnId]: "" } } : AUTO);
   const [fundName, setFundName] = useState("");
   const [contractId, setContractId] = useState("");
   const [newContract, setNewContract] = useState("");
@@ -81,6 +64,7 @@ export function EntryForm({ onDone }: { onDone: () => void }) {
   const contractName = contracts?.find((c) => c.id === contractId)?.name;
   const nextInstalment = contractId ? `Instalment ${(activeFunds?.filter((f) => f.contract?.id === contractId).length ?? 0) + 1}` : "";
   const spendsFromFunds = tab === "out" && !(outMode === "EXPENSE" && payLater);
+  const funds = resolveFundChoice(rawFunds, amount, Object.fromEntries((activeFunds ?? []).map((f) => [f.txnId, BigInt(f.remaining)])));
   const fundError = spendsFromFunds ? fundChoiceError(funds, amount, activeFunds) : null;
 
   function build(): EntryInput | null {

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Plus, Trash2 } from "lucide-react";
-import { useBillingMutation, useCustomers } from "@/features/billing/hooks";
+import { useBillingMutation, useCatalog, useCustomers, useLastRates } from "@/features/billing/hooks";
+import { useAccounts } from "@/features/money/hooks";
 import { api, ApiError } from "@/shared/api-client";
 import { isoDate } from "@/shared/dates";
 import { formatINR, toPaise } from "@/shared/money";
@@ -12,9 +13,11 @@ import { AppBar } from "@/ui/mobile/app-bar";
 import { Avatar, ListSkeleton, Row, Section } from "@/ui/mobile/list";
 import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
+import { Chip } from "@/ui/primitives/chip";
 import { Field, Input } from "@/ui/primitives/input";
 
-interface Line { name: string; qty: string; rate: string }
+interface Line { name: string; qty: string; rate: string; unit?: string }
+const MODES = [["CASH", "Cash"], ["UPI", "UPI"], ["BANK", "Bank"], ["CHEQUE", "Cheque"]] as const;
 const lineTotal = (l: Line) => (l.qty && l.rate ? Number(l.qty) * Number(l.rate) : 0);
 
 function Flow() {
@@ -31,13 +34,31 @@ function Flow() {
   const [amount, setAmount] = useState("");
   const [lines, setLines] = useState<Line[]>([{ name: "", qty: "1", rate: "" }]);
   const [done, setDone] = useState<{ bookNo: string; billNo: string } | null>(null);
+  const [paperOnly, setPaperOnly] = useState(false);
+  const [received, setReceived] = useState(false);
+  const [recAmount, setRecAmount] = useState("");
+  const [recMode, setRecMode] = useState<(typeof MODES)[number][0]>("CASH");
+  const [recAccount, setRecAccount] = useState("");
+  const { data: catalog } = useCatalog();
+  const { data: lastRates } = useLastRates(customerId);
+  const { data: accounts } = useAccounts();
+  const account = recAccount || (recMode === "CASH" ? accounts?.find((a) => a.kind === "CASH")?.id : accounts?.find((a) => a.kind === "BANK")?.id) || accounts?.[0]?.id || "";
+  /** Tap an item: use the rate you charged this customer last time, else the item's usual rate. */
+  const quickAdd = (c: { name: string; unit: string; defaultRate: string | null }) => {
+    const last = lastRates?.find((r) => r.name.toLowerCase() === c.name.toLowerCase());
+    const rate = last?.rate ?? c.defaultRate;
+    setAmountOnly(false);
+    setLines((ls) => [...ls.filter((l) => l.name || l.rate), { name: c.name, qty: "1", rate: rate ? String(Number(rate) / 100) : "", unit: last?.unit ?? c.unit }]);
+  };
   const bk = bookNo || next.data?.bookNo || "";
   const bl = billNo || next.data?.billNo || "";
   const total = amountOnly ? Number(amount || 0) : lines.reduce((s, l) => s + lineTotal(l), 0);
 
   const m = useBillingMutation(() => api.post("/api/v1/challans", {
     customerId, bookNo: bk, billNo: bl, date,
-    ...(amountOnly ? { amountOnly: toPaise(amount).toString() } : { items: lines.filter((l) => l.name && l.rate).map((l) => ({ name: l.name, qty: l.qty || "1", rate: toPaise(l.rate).toString() })) }),
+    paperOnly,
+    ...(amountOnly ? { amountOnly: toPaise(amount).toString() } : { items: lines.filter((l) => l.name && l.rate).map((l) => ({ name: l.name, qty: l.qty || "1", unit: l.unit || "nos", rate: toPaise(l.rate).toString() })) }),
+    ...(received && Number(recAmount) > 0 ? { receivedNow: { amount: toPaise(recAmount).toString(), mode: recMode, accountId: account } } : {}),
   }));
 
   if (done) return (
@@ -77,6 +98,10 @@ function Flow() {
           <Field label="Bill no."><Input value={bl} onChange={(e) => setBillNo(e.target.value)} inputMode="numeric" /></Field>
         </div>
         <Field label="Date"><Input type="date" value={date} max={isoDate()} onChange={(e) => setDate(e.target.value)} /></Field>
+        {catalog && catalog.length > 0 && (
+          <div><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Quick add (last rate for this customer)</p>
+            <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">{catalog.map((c) => <Chip key={c.id} onClick={() => quickAdd(c)}>{c.name}</Chip>)}</div></div>
+        )}
         <div className="flex items-center justify-between">
           <p className="text-sm font-medium text-muted">{amountOnly ? "Amount" : "Items"}</p>
           <button className="text-sm font-semibold text-brand" onClick={() => setAmountOnly(!amountOnly)}>{amountOnly ? "Add item lines" : "Amount only"}</button>
@@ -98,10 +123,23 @@ function Flow() {
             <Button variant="outline" full onClick={() => setLines([...lines, { name: "", qty: "1", rate: "" }])}><Plus size={18} />Add item</Button>
           </div>
         )}
+
+        <div className="divide-y divide-border rounded-card border border-border">
+          <label className="flex items-center justify-between px-4 py-3"><span><span className="block font-medium">Paper only</span><span className="block text-xs text-muted">No formal bill will be made for this challan</span></span><input type="checkbox" checked={paperOnly} onChange={(e) => setPaperOnly(e.target.checked)} className="size-5 accent-[var(--color-brand)]" /></label>
+          <label className="flex items-center justify-between px-4 py-3"><span><span className="block font-medium">Money received now</span><span className="block text-xs text-muted">Record a payment along with this challan</span></span><input type="checkbox" checked={received} onChange={(e) => setReceived(e.target.checked)} className="size-5 accent-[var(--color-brand)]" /></label>
+        </div>
+        {received && (
+          <div className="space-y-3 rounded-card border border-brand/30 bg-brand-soft/40 p-3">
+            <Field label="Amount received (₹)"><Input value={recAmount} onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setRecAmount(e.target.value)} inputMode="decimal" placeholder="0" /></Field>
+            <div className="flex flex-wrap gap-2">{MODES.map(([v, l]) => <Chip key={v} active={recMode === v} onClick={() => { setRecMode(v); setRecAccount(""); }}>{l}</Chip>)}</div>
+            <div className="flex flex-wrap gap-2">{accounts?.map((a) => <Chip key={a.id} active={account === a.id} onClick={() => setRecAccount(a.id)}>{a.name}</Chip>)}</div>
+            <p className="text-xs text-muted">It becomes a fund in Expenses and clears this challan first.</p>
+          </div>
+        )}
       </main>
       <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 p-4 backdrop-blur">
         <p className="text-center text-sm text-muted">Total <span className="font-semibold text-ink">{formatINR(BigInt(Math.round(total * 100)))}</span></p>
-        <Button full size="lg" disabled={!bk || !bl || total <= 0 || m.isPending}
+        <Button full size="lg" disabled={!bk || !bl || total <= 0 || m.isPending || (received && (!(Number(recAmount) > 0) || !account))}
           onClick={() => m.mutate(undefined as never, { onSuccess: () => setDone({ bookNo: bk, billNo: bl }), onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>
           Save challan
         </Button>

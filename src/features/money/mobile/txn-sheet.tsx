@@ -13,12 +13,16 @@ import { cn } from "@/ui/cn";
 import { Button } from "@/ui/primitives/button";
 import { Field, Input } from "@/ui/primitives/input";
 import { Sheet } from "@/ui/primitives/sheet";
-import { useFunds, useMoneyMutation, useTxnDetail } from "../hooks";
-import { fundTypeLabel, type Txn } from "../types";
+import { useCategories, useFunds, useMoneyMutation, useTxnDetail } from "../hooks";
+import { fundTypeLabel, type Txn, type TxnDetail } from "../types";
+import { useSites } from "@/features/payroll/hooks";
+import { useMe } from "@/shared/use-me";
+import { Chip } from "@/ui/primitives/chip";
 
 /** Details of one transaction: which fund paid it, link it to a fund later, or void it. */
 export function TxnSheet({ txn, onClose }: { txn: Txn | null; onClose: () => void }) {
-  const [mode, setMode] = useState<"view" | "void" | "link">("view");
+  const [mode, setMode] = useState<"view" | "void" | "link" | "edit">("view");
+  const { can } = useMe();
   const [reason, setReason] = useState("");
   const [fundTxnId, setFundTxnId] = useState("");
   const [linkAmount, setLinkAmount] = useState("");
@@ -30,6 +34,7 @@ export function TxnSheet({ txn, onClose }: { txn: Txn | null; onClose: () => voi
 
   const canVoid = txn && !txn.voidedAt && (txn.source === "MANUAL" || txn.source === "TRANSFER" || txn.source === "PAYABLE");
   const close = () => { setMode("view"); setReason(""); setFundTxnId(""); setLinkAmount(""); onClose(); };
+  const canEdit = !!txn && !txn.voidedAt && txn.source === "MANUAL" && can(txn.direction === "IN" ? "money:receive" : txn.direction === "OUT" ? "money:add" : "money:transfer");
   const paidFrom = (detail?.asChild ?? []).filter((l) => !l.voidedAt && l.linkType.name === "Paid from");
   const untraced = txn ? BigInt(txn.amount) - BigInt(txn.derived.traced) : 0n;
   const canLink = txn && txn.direction === "OUT" && !txn.voidedAt && untraced > 0n;
@@ -71,6 +76,7 @@ export function TxnSheet({ txn, onClose }: { txn: Txn | null; onClose: () => voi
             </div>
           )}
 
+          {canEdit && <Button full variant="soft" onClick={() => setMode("edit")}>Edit details</Button>}
           {canVoid && <Button full variant="outline" onClick={() => setMode("void")}>Void this entry</Button>}
           {!canVoid && !txn.voidedAt && txn.source !== "MANUAL" && <p className="text-sm text-muted">Created from {txn.source.toLowerCase()}. Void it from there.</p>}
         </div>
@@ -94,6 +100,8 @@ export function TxnSheet({ txn, onClose }: { txn: Txn | null; onClose: () => voi
         </div>
       )}
 
+      {txn && mode === "edit" && <EditTxn key={txn.id} txn={txn} detail={detail} onDone={() => setMode("view")} />}
+
       {txn && mode === "void" && (
         <div className="space-y-3">
           <Field label="Reason"><Input value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
@@ -101,5 +109,57 @@ export function TxnSheet({ txn, onClose }: { txn: Txn | null; onClose: () => voi
         </div>
       )}
     </Sheet>
+  );
+}
+
+
+/** Edit the details of an entry nothing depends on. The amount can change only while nothing is linked to it. */
+function EditTxn({ txn, detail, onDone }: { txn: Txn; detail: TxnDetail | undefined; onDone: () => void }) {
+  const { data: categories } = useCategories();
+  const { data: sites } = useSites();
+  const [note, setNote] = useState(txn.note ?? "");
+  const [party, setParty] = useState(txn.counterpartyName ?? "");
+  const [categoryId, setCategoryId] = useState<string | null>(txn.category?.id ?? null);
+  const [siteId, setSiteId] = useState<string | null | undefined>(detail?.siteId);
+  const [amount, setAmount] = useState(String(Number(txn.amount) / 100));
+  const isTransfer = txn.direction === "TRANSFER";
+  const linked = (detail?.asChild.filter((l) => !l.voidedAt).length ?? 0) + (detail?.asParent.filter((l) => !l.voidedAt).length ?? 0);
+  const amountLocked = !detail || linked > 0 || !!detail.payable;
+  const m = useMoneyMutation((body: Record<string, unknown>) => api.patch(`/api/v1/txns/${txn.id}`, body));
+
+  function save() {
+    const body: Record<string, unknown> = {};
+    if (note.trim() !== (txn.note ?? "")) body.note = note.trim() || null;
+    if (!isTransfer) {
+      if (party.trim() !== (txn.counterpartyName ?? "")) body.counterpartyName = party.trim() || null;
+      if (categoryId !== (txn.category?.id ?? null)) body.categoryId = categoryId;
+      if ((siteId ?? null) !== (detail?.siteId ?? null)) body.siteId = siteId ?? null;
+      if (!amountLocked && toPaise(amount) !== BigInt(txn.amount)) body.amount = toPaise(amount).toString();
+    }
+    if (Object.keys(body).length === 0) { onDone(); return; }
+    m.mutate(body, { onSuccess: () => { toast("Saved"); onDone(); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Could not save", { tone: "error" }) });
+  }
+
+  return (
+    <div className="space-y-5">
+      {!isTransfer && (
+        <Field label="Amount (₹)">
+          <Input value={amount} inputMode="decimal" disabled={amountLocked} onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setAmount(e.target.value)} />
+        </Field>
+      )}
+      {!isTransfer && amountLocked && <p className="-mt-3 text-xs text-muted">{detail ? "The amount is locked because this entry is linked to a fund or a purchase. Void it and enter it again to change the amount." : "Loading…"}</p>}
+      {!isTransfer && <Field label={txn.direction === "IN" ? "From" : "Paid to"}><Input value={party} onChange={(e) => setParty(e.target.value)} /></Field>}
+      {!isTransfer && categories && (
+        <div><p className="mb-2 text-sm font-medium text-muted">Category</p>
+          <div className="flex flex-wrap gap-2">{categories.filter((c) => !c.isSystem || c.id === categoryId).map((c) => <Chip key={c.id} active={categoryId === c.id} onClick={() => setCategoryId(categoryId === c.id ? null : c.id)}>{c.name}</Chip>)}</div></div>
+      )}
+      {!isTransfer && sites && sites.length > 0 && (
+        <div><p className="mb-2 text-sm font-medium text-muted">Site</p>
+          <div className="flex flex-wrap gap-2">{sites.map((s) => <Chip key={s.id} active={siteId === s.id} onClick={() => setSiteId(siteId === s.id ? null : s.id)}>{s.name}</Chip>)}</div></div>
+      )}
+      <Field label="Note"><Input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+      <Button full size="lg" disabled={m.isPending || (!isTransfer && (!amount || Number(amount) <= 0))} onClick={save}>Save</Button>
+      <button className="w-full py-2 text-sm font-semibold text-muted" onClick={onDone}>Cancel</button>
+    </div>
   );
 }

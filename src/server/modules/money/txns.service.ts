@@ -5,9 +5,9 @@ import type { TenantCtx } from "../../auth/context";
 import { invalidState, notFound } from "../../http/errors";
 import { pageArgs, paginate } from "../../http/pagination";
 import { actor, assertRefs, rawTx, reader, spentByParent, syncPayableStatus, tracedByChild } from "./helpers";
-import { fundPosition, tracedStatus } from "./math";
+import { canEditAmount, fundPosition, tracedStatus } from "./math";
 import { fundRemaining, fundsWithBalance, postMoneyIn, postMoneyOut, postTransfer, voidTxn } from "./posting";
-import type { createTransferBody, createTxnBody, listTxnsQuery } from "./schemas";
+import type { createTransferBody, createTxnBody, listTxnsQuery, updateTxnBody } from "./schemas";
 
 const CANDIDATE_CAP = 5000;
 
@@ -162,5 +162,41 @@ export async function voidTxnById(ctx: TenantCtx, id: string, reason: string) {
     if (t.payableId) await syncPayableStatus(tx, t.payableId);
     await audit({ orgId: ctx.orgId, ...actor(ctx), action: "txn.void", entityType: "money_txn", entityId: id, before: { amount: t.amount, direction: t.direction }, reason }, rawTx(tx));
     return voided;
+  });
+}
+
+/**
+ * Edit the details of an entry that nothing depends on. Note, category, paid to, site, reference and date can
+ * change on a manual entry; the amount only while it has no links. Payroll / Billing rows allow a note only.
+ */
+export async function updateTxn(ctx: TenantCtx, id: string, input: z.infer<typeof updateTxnBody>) {
+  return ctx.db.$transaction(async (tx) => {
+    const t = await tx.moneyTxn.findFirst({ where: { id } });
+    if (!t) throw notFound("Transaction");
+    if (t.voidedAt) throw invalidState("A voided entry cannot be edited");
+    ctx.require(t.direction === "IN" ? "money:receive" : t.direction === "OUT" ? "money:add" : "money:transfer");
+
+    const keys = Object.keys(input);
+    if (t.source === "PAYROLL" || t.source === "BILLING") {
+      if (keys.some((k) => k !== "note")) throw invalidState(`This entry was created by ${t.source === "PAYROLL" ? "Payroll" : "Billing"}. Only its note can change here.`);
+    }
+    if (t.direction === "TRANSFER" && keys.some((k) => k !== "note" && k !== "date")) throw invalidState("A transfer only has a note and a date to change");
+
+    if (input.amount !== undefined && input.amount !== t.amount) {
+      const linkCount = await tx.txnLink.count({ where: { voidedAt: null, OR: [{ parentTxnId: id }, { childTxnId: id }] } });
+      if (!canEditAmount({ source: t.source, linkCount, payableId: t.payableId })) {
+        throw invalidState("The amount can only change while nothing is linked to this entry. Void it and enter it again instead.");
+      }
+    }
+    await assertRefs(tx, { categoryId: input.categoryId, siteId: input.siteId });
+
+    const data = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined));
+    const updated = await tx.moneyTxn.update({ where: { id }, data });
+    await audit(
+      { orgId: ctx.orgId, ...actor(ctx), action: "txn.update", entityType: "money_txn", entityId: id,
+        before: { amount: t.amount, note: t.note, categoryId: t.categoryId, siteId: t.siteId, counterpartyName: t.counterpartyName, date: t.date }, after: data },
+      rawTx(tx),
+    );
+    return updated;
   });
 }

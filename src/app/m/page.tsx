@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Banknote, ChevronRight, FileText, Users } from "lucide-react";
+import { Banknote, ChevronRight, FileText, Settings, Users } from "lucide-react";
 import { useMe } from "@/shared/use-me";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Skeleton } from "@/ui/mobile/list";
@@ -17,7 +17,7 @@ export default function MobileHome() {
   const { data: me, isLoading } = useMe();
   return (
     <>
-      <AppBar large title={isLoading ? "Hello" : `Hello, ${me?.user.name.split(" ")[0]}`} subtitle={me?.org.name} />
+      <AppBar large title={isLoading ? "Hello" : `Hello, ${me?.user.name.split(" ")[0]}`} subtitle={me?.org.name} action={<Link href="/settings" aria-label="Settings" className="grid size-11 place-items-center rounded-full text-ink active:bg-surface"><Settings size={24} /></Link>} />
       <main className="space-y-3 px-4 pt-2">
         {me?.impersonating && (
           <p className="rounded-xl bg-brand-soft px-4 py-3 text-sm font-medium text-brand">Viewing as support{me.readOnly ? " (read-only)" : ""}</p>

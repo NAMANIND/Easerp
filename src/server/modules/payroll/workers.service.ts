@@ -71,7 +71,7 @@ export async function getWorker(ctx: TenantCtx, id: string) {
     where: { workerId: id, type: "ADVANCE", voidedAt: null, ...(since ? { date: { gt: since } } : {}) },
     _sum: { amount: true },
   });
-  return { ...worker, sites, ...balanceOf(bal, id), advancesSinceLastPayout: -(adv._sum.amount ?? 0n) };
+  return { ...worker, sites, ...balanceOf(bal, id), advancesSinceLastPayout: -(adv._sum.amount ?? 0n), lastPayoutDate: since ? since.toISOString().slice(0, 10) : null };
 }
 
 // ── create / update ─────────────────────────────────────────────────────────

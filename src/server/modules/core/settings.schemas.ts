@@ -29,3 +29,12 @@ export const orgSettingsPatch = z
   .strict();
 
 export type OrgSettingsPatch = z.infer<typeof orgSettingsPatch>;
+
+/** Numbering series a client may tune (bill and pay-slip numbers). */
+export const numberingPatch = z.object({
+  key: z.enum(["BILL", "PAYSLIP"]),
+  prefix: z.string().max(20).optional(),
+  next: z.number().int().min(1).optional(),
+  padding: z.number().int().min(1).max(8).optional(),
+  resetYearly: z.boolean().optional(),
+});

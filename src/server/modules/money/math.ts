@@ -74,3 +74,34 @@ export function wouldCycle(edges: { parent: string; child: string }[], from: str
   }
   return false;
 }
+
+export interface RankRow { key: string | null; name: string; amount: bigint }
+
+/** Merge rows with the same key, biggest first, keep the top `limit` and fold the rest into "Others". */
+export function rankTotals(rows: RankRow[], limit = 10): RankRow[] {
+  const merged = new Map<string, RankRow>();
+  for (const r of rows) {
+    const k = r.key ?? `name:${r.name}`;
+    const cur = merged.get(k);
+    if (cur) cur.amount += r.amount;
+    else merged.set(k, { ...r });
+  }
+  const sorted = [...merged.values()].sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : a.name.localeCompare(b.name)));
+  if (sorted.length <= limit) return sorted;
+  const rest = sorted.slice(limit).reduce((s, r) => s + r.amount, 0n);
+  return [...sorted.slice(0, limit), { key: "others", name: "Others", amount: rest }];
+}
+
+/**
+ * The amount of an entry can change only while nothing depends on it: no live links, and it is not
+ * a payroll / billing row or a payable payment (those have their own ledgers).
+ */
+export function canEditAmount(t: { source: string; linkCount: number; payableId?: string | null }): boolean {
+  return t.source === "MANUAL" && t.linkCount === 0 && !t.payableId;
+}
+
+/** First day of the month of `now` (India) .. `now`, as @db.Date style dates. */
+export function currentMonthRange(now: Date = new Date()): { from: Date; to: Date } {
+  const today = todayIST(now);
+  return { from: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)), to: today };
+}

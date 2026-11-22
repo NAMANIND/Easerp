@@ -125,3 +125,18 @@ export const payPayableBody = z.object({
   reference: optionalText(100),
   note: optionalText(300),
 });
+
+// ── edit a transaction ──────────────────────────────────────────────────────
+/** Non-linked details only. `amount` and `date` are checked against links in the service. */
+export const updateTxnBody = z.object({
+  note: optionalText(500),
+  categoryId: id.nullable(),
+  counterpartyName: optionalText(120),
+  siteId: id.nullable(),
+  reference: optionalText(100),
+  date,
+  amount: positivePaise,
+}).partial().strict();
+
+// ── report ──────────────────────────────────────────────────────────────────
+export const moneyReportQuery = z.object({ from: date.optional(), to: date.optional() });

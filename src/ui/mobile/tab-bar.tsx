@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
 import { Banknote, FileText, Home, Plus, Users } from "lucide-react";
+import { closeEntry, openEntry, useEntryStore } from "@/features/money/entry-store";
 import { useMe } from "@/shared/use-me";
 import { cn } from "../cn";
 import { Sheet } from "../primitives/sheet";
@@ -17,13 +17,13 @@ const TABS = [
 ] as const;
 
 /** Screens that are step-by-step flows own the bottom of the screen, so the tab bar hides on them. */
-const isFlow = (path: string) => /\/(new|mark|pay|edit|attendance)(\/|$)/.test(path);
+const isFlow = (path: string) => /\/(new|mark|pay|edit|attendance|move)(\/|$)/.test(path);
 
 /** Native-style bottom tab bar with a raised centre "New entry" button. */
 export function TabBar() {
   const path = usePathname();
   const { data: me } = useMe();
-  const [open, setOpen] = useState(false);
+  const entry = useEntryStore();
   if (isFlow(path)) return null;
 
   const tabs = TABS.filter((t) => !t.module || !me || me.modules.includes(t.module));
@@ -48,7 +48,7 @@ export function TabBar() {
           {left.map(item)}
           <div className="flex flex-1 justify-center">
             <button
-              onClick={() => setOpen(true)}
+              onClick={() => openEntry()}
               aria-label={ENTRY_NAME}
               className="-mt-6 grid size-16 place-items-center rounded-full bg-brand text-brand-ink shadow-lg shadow-brand/30 ring-4 ring-bg transition active:scale-95"
             >
@@ -58,8 +58,8 @@ export function TabBar() {
           {right.map(item)}
         </div>
       </nav>
-      <Sheet open={open} onClose={() => setOpen(false)} title={ENTRY_NAME}>
-        {open && <EntryForm onDone={() => setOpen(false)} />}
+      <Sheet open={entry.open} onClose={closeEntry} title={ENTRY_NAME}>
+        {entry.open && <EntryForm key={entry.request?.fundTxnId ?? "new"} initialFundTxnId={entry.request?.fundTxnId} onDone={closeEntry} />}
       </Sheet>
     </>
   );

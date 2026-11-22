@@ -27,7 +27,8 @@ body { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 .pt-safe { padding-top: env(safe-area-inset-top); }
 @keyframes shimmer { 100% { transform: translateX(100%); } }
-@keyframes slide-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+/* Fade only: a transform here would become the containing block for every fixed sheet inside a page. */
+@keyframes slide-in { from { opacity: 0; } to { opacity: 1; } }
 .page-enter { animation: slide-in 180ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .page-enter { animation: none; } }
 .no-scrollbar { scrollbar-width: none; }

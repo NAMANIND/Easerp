@@ -6,6 +6,7 @@ import { db } from "../../db/client";
 import { conflict, invalidState, notFound } from "../../http/errors";
 import { pageArgs, paginate } from "../../http/pagination";
 import { hashToken } from "../auth/service";
+import { normalizeSettingsPatch } from "./settings.normalize";
 import type { OrgSettingsPatch } from "./settings.schemas";
 import type { createInviteBody, createRoleBody, createSiteBody, listSitesQuery, updateMemberBody, updateRoleBody, updateSiteBody } from "./schemas";
 
@@ -36,7 +37,8 @@ export async function switchOrg(ctx: TenantCtx, orgId: string) {
 // ── settings ────────────────────────────────────────────────────────────────
 export const getSettings = (ctx: TenantCtx) => ctx.db.orgSettings.findFirstOrThrow({});
 
-export async function updateSettings(ctx: TenantCtx, patch: OrgSettingsPatch) {
+export async function updateSettings(ctx: TenantCtx, raw: OrgSettingsPatch) {
+  const patch = normalizeSettingsPatch(raw);
   const updated = await ctx.db.orgSettings.update({ where: { orgId: ctx.orgId }, data: patch });
   await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "settings.update", entityType: "org_settings", entityId: ctx.orgId, after: patch });
   return updated;
@@ -135,4 +137,16 @@ export async function createInvite(ctx: TenantCtx, input: z.infer<typeof createI
   });
   await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, action: "invite.create", entityType: "invite", after: { email: input.email, phone: input.phone, roleId: input.roleId } });
   return { token: raw, url: `/accept-invite?token=${raw}`, expiresInDays: 7 };
+}
+
+// ── numbering ───────────────────────────────────────────────────────────────
+export const listNumbering = (ctx: TenantCtx) => ctx.db.numberSeries.findMany({ orderBy: { key: "asc" } });
+
+export async function updateNumbering(ctx: TenantCtx, input: { key: "BILL" | "PAYSLIP"; prefix?: string; next?: number; padding?: number; resetYearly?: boolean }) {
+  const { key, ...data } = input;
+  const row = await ctx.db.numberSeries.findFirst({ where: { key } });
+  if (!row) throw notFound("Numbering series");
+  const updated = await ctx.db.numberSeries.update({ where: { id: row.id }, data });
+  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, action: "numbering.update", entityType: "number_series", entityId: row.id, before: { prefix: row.prefix, next: row.next }, after: data });
+  return updated;
 }

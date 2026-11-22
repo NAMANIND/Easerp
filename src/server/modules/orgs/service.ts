@@ -10,6 +10,7 @@ import { pageArgs, paginate } from "../../http/pagination";
 import { ALL_MODULES, seedOrganization } from "../core/org-defaults";
 import { hashToken } from "../auth/service";
 import type { createOrgBody, listOrgsQuery, updateOrgBody } from "./schemas";
+import { normalizeSettingsPatch } from "../core/settings.normalize";
 import type { OrgSettingsPatch } from "../core/settings.schemas";
 
 const INVITE_DAYS = 7;
@@ -88,8 +89,9 @@ export async function updateOrg(ctx: AdminCtx, id: string, input: z.infer<typeof
   return updated;
 }
 
-export async function updateOrgSettings(ctx: AdminCtx, id: string, patch: OrgSettingsPatch) {
+export async function updateOrgSettings(ctx: AdminCtx, id: string, raw: OrgSettingsPatch) {
   await getOrg(id);
+  const patch = normalizeSettingsPatch(raw);
   const updated = await db.orgSettings.update({ where: { orgId: id }, data: patch });
   await audit({ orgId: id, actorUserId: ctx.user.id, actorIsAdmin: true, action: "org.settings.update", entityType: "org_settings", entityId: id, after: patch });
   return updated;

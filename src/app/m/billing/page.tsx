@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { FilePlus2, FileText, Users } from "lucide-react";
+import { BarChart3, FilePlus2, FileText, Receipt, Settings, Users } from "lucide-react";
 import { useBills, useBillingSummary } from "@/features/billing/hooks";
 import { shortDate } from "@/shared/dates";
 import { AppBar } from "@/ui/mobile/app-bar";
@@ -14,7 +14,7 @@ export default function BillingHome() {
   const open = s?.unbilledChallans.count ?? 0;
   return (
     <>
-      <AppBar large title="Billing" />
+      <AppBar large title="Billing" action={<Link href="/settings/billing" aria-label="Bill settings" className="grid size-11 place-items-center rounded-full text-ink active:bg-surface"><Settings size={22} /></Link>} />
       <main className="space-y-6">
         <div className="grid grid-cols-2 gap-3 px-4">
           <Link href="/billing/bills/new" className="flex min-h-32 flex-col justify-between rounded-card bg-brand p-4 text-brand-ink transition active:scale-[0.98]">
@@ -30,10 +30,15 @@ export default function BillingHome() {
           <span className="grid size-11 place-items-center rounded-xl bg-brand-soft text-brand"><Users size={22} /></span>
           <span className="flex-1 font-semibold">Customers</span>
         </Link>
-        <div className="mx-4 grid grid-cols-2 divide-x divide-border rounded-card border border-border">
-          <div className="p-4"><p className="text-xs font-medium text-muted">To receive</p><Amount paise={s?.outstanding ?? "0"} className="text-xl font-bold" /></div>
-          <div className="p-4"><p className="text-xs font-medium text-muted">Not billed yet</p><Amount paise={s?.unbilledChallans.total ?? "0"} className="text-xl font-bold" /></div>
+        <div className="mx-4 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border">
+          {[["To receive", s?.outstanding], ["Overdue", s?.overdue, true], ["Collected this month", s?.collected.total], ["Not billed yet", s?.unbilledChallans.total]].map(([label, v, red]) => (
+            <div key={label as string} className="bg-bg p-4"><p className="text-xs font-medium text-muted">{label as string}</p><Amount paise={(v as string) ?? "0"} className={`text-xl font-bold ${red && BigInt((v as string) ?? "0") > 0n ? "text-danger" : ""}`} /></div>
+          ))}
         </div>
+        <Section>
+          <Row href="/billing/bills" leading={<Receipt className="text-brand" />} title="All bills" subtitle="Search and filter by paid, overdue, void" />
+          <Row href="/billing/report" leading={<BarChart3 className="text-brand" />} title="Billing report" subtitle="Sales, GST, ageing, top customers" />
+        </Section>
         {isLoading ? <ListSkeleton rows={3} /> : !bills?.length ? <EmptyState title="No bills yet" hint="Add challans, then turn them into a bill, or make a new bill directly." /> : (
           <Section title="Recent bills">
             {bills.map((b) => <Row key={b.id} href={`/billing/bills/${b.id}`} leading={<Avatar name={b.customer.name} />} title={b.customer.name} subtitle={`${b.number} · ${shortDate(b.date)}`} trailing={<Amount paise={b.total} className="font-semibold" />} />)}

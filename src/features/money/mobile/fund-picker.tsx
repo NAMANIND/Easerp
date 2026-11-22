@@ -8,8 +8,8 @@ import { Amount } from "@/ui/mobile/money";
 import { useFunds } from "../hooks";
 import { fundTypeLabel, type Fund } from "../types";
 
-/** Where an expense is paid from. auto = oldest funds first, none = general funds, pick = chosen split. */
-export type FundChoice = { mode: "auto" } | { mode: "none" } | { mode: "pick"; amounts: Record<string, string> };
+import type { FundChoice } from "../fund-choice";
+export type { FundChoice };
 export const AUTO: FundChoice = { mode: "auto" };
 
 const fundName = (f: Fund) => f.name ?? f.txn.counterpartyName ?? fundTypeLabel(f.type);

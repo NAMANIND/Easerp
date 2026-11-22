@@ -11,7 +11,8 @@ import { auditIn } from "./audit";
 import { defaultCreditDays, loadBooks } from "./books";
 import { buildStatement } from "./ledger";
 import { nextSeriesNumber } from "./numbering";
-import type { createBillBody, listBillsQuery, updateBillBody } from "./schemas";
+import { matchesPaymentFilter } from "./bill-status";
+import type { createBillBody, listBillsQuery, previewBillBody, updateBillBody } from "./schemas";
 
 type Options = z.infer<typeof createBillBody> | z.infer<typeof updateBillBody>;
 const DAY = 86_400_000;
@@ -203,19 +204,57 @@ async function presentBill(db: TenantCtx["db"] | Tx, id: string) {
 
 export const getBill = (ctx: TenantCtx, id: string) => presentBill(ctx.db, id);
 
+/** Payment status of each bill, from the customers' ledgers. */
+async function paymentDocs(db: TenantCtx["db"] | Tx, customerIds: string[]) {
+  const [books, days] = await Promise.all([loadBooks(db, customerIds), defaultCreditDays(db)]);
+  const out = new Map<string, { paid: bigint; outstanding: bigint; status: "paid" | "partial" | "unpaid"; daysOverdue: number }>();
+  for (const book of books) for (const d of buildStatement(book, days, new Date()).docs) if (d.kind === "bill" && d.id) out.set(d.id, { paid: d.paid, outstanding: d.outstanding, status: d.status, daysOverdue: d.daysOverdue });
+  return out;
+}
+
 export async function listBills(ctx: TenantCtx, q: z.infer<typeof listBillsQuery>) {
+  const status = q.paymentStatus === "void" ? "VOID" : q.paymentStatus ? "ACTIVE" : q.status;
   const where: Prisma.BillWhereInput = {
     ...(q.customerId ? { customerId: q.customerId } : {}),
-    ...(q.status ? { status: q.status } : {}),
-    ...(q.q ? { number: { contains: q.q, mode: "insensitive" } } : {}),
+    ...(status ? { status } : {}),
+    ...(q.q ? { OR: [{ number: { contains: q.q, mode: "insensitive" } }, { customer: { name: { contains: q.q, mode: "insensitive" } } }] } : {}),
     ...(q.from || q.to ? { date: { ...(q.from ? { gte: q.from } : {}), ...(q.to ? { lte: q.to } : {}) } } : {}),
   };
-  const rows = await ctx.db.bill.findMany({
-    where, orderBy: [{ date: "desc" }, { id: "desc" }],
-    select: { id: true, number: true, type: true, date: true, dueDate: true, total: true, status: true, customer: { select: { id: true, name: true } } },
-    ...pageArgs(q),
+  const select = { id: true, customerId: true, number: true, type: true, date: true, dueDate: true, total: true, status: true, customer: { select: { id: true, name: true } } } as const;
+  const orderBy = [{ date: "desc" as const }, { id: "desc" as const }];
+
+  const filter = q.paymentStatus && q.paymentStatus !== "void" ? q.paymentStatus : null;
+  if (filter) {
+    // the payment state lives in the ledger, so filter first and page the result
+    const all = await ctx.db.bill.findMany({ where, orderBy, select, take: 1000 });
+    const docs = await paymentDocs(ctx.db, [...new Set(all.map((b) => b.customerId))]);
+    const rows = all.filter((b) => matchesPaymentFilter(docs.get(b.id), filter)).map((b) => ({ ...b, payment: docs.get(b.id)! }));
+    const start = q.cursor ? rows.findIndex((r) => r.id === q.cursor) + 1 : 0;
+    return paginate(rows.slice(start, start + q.limit + 1), q.limit);
+  }
+  const rows = await ctx.db.bill.findMany({ where, orderBy, select, ...pageArgs(q) });
+  const docs = await paymentDocs(ctx.db, [...new Set(rows.map((b) => b.customerId))]);
+  return paginate(rows.map((b) => ({ ...b, payment: b.status === "ACTIVE" ? (docs.get(b.id) ?? null) : null })), q.limit);
+}
+
+/** Live totals for the edit screen: same maths as save, nothing is written. */
+export async function previewBill(ctx: TenantCtx, input: z.infer<typeof previewBillBody>) {
+  return ctx.db.$transaction(async (tx) => {
+    const customer = await tx.customer.findFirst({ where: { id: input.customerId } });
+    if (!customer) throw notFound("Customer");
+    const priced = await price(tx, ctx, {
+      type: input.type, customer, lines: input.items, placeOfSupply: input.placeOfSupply, discountPct: input.discountPct, discountAmt: input.discountAmt,
+      extraCharges: input.extraCharges, autoRoundOff: input.roundOff ?? true,
+    });
+    const c = priced.computed;
+    return {
+      taxMode: c.taxMode, placeOfSupply: priced.placeOfSupply, supplierStateCode: priced.supplierSnapshot.stateCode,
+      rule: c.taxMode === "NONE" ? "No GST on this bill" : c.taxMode === "CGST_SGST" ? "Same state: CGST + SGST" : "Inter-state sale: IGST",
+      lines: priced.lines.map((l, i) => ({ description: l.description, hsn: l.hsn ?? null, gstRate: priced.computed.lines[i]!.gstRate, taxable: c.lines[i]!.taxable, tax: c.lines[i]!.tax, amount: c.lines[i]!.amount })),
+      subtotal: c.subtotal, discountAmt: c.discountAmt, taxableValue: c.taxableValue, cgst: c.cgst, sgst: c.sgst, igst: c.igst, roundOff: c.roundOff, total: c.total,
+      hsnSummary: c.hsnSummary, amountInWords: amountInWords(c.total),
+    };
   });
-  return paginate(rows, q.limit);
 }
 
 // ── update ──────────────────────────────────────────────────────────────────

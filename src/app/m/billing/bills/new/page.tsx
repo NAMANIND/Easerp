@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, FilePlus2, Layers, Plus, Trash2 } from "lucide-react";
 import { useBillingMutation, useCatalog, useChallans, useCustomers } from "@/features/billing/hooks";
+import { useSettings } from "@/features/settings/hooks";
 import { api, ApiError } from "@/shared/api-client";
-import { shortDate } from "@/shared/dates";
+import { addDays, isoDate, shortDate } from "@/shared/dates";
 import { formatINR, toPaise } from "@/shared/money";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Avatar, EmptyState, ListSkeleton, Row, Section } from "@/ui/mobile/list";
@@ -17,15 +18,35 @@ import { Chip } from "@/ui/primitives/chip";
 import { Input } from "@/ui/primitives/input";
 import { cn } from "@/ui/cn";
 
+/** Shown when GST is chosen but the company GSTIN has not been set yet. It is set once in Settings, never while billing. */
+function GstinNotice() {
+  return (
+    <div className="mx-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-warning">
+      Set your company&apos;s GSTIN once in <Link href="/settings/business" className="font-semibold underline">Settings</Link> to make GST invoices. Until then, make a simple bill.
+    </div>
+  );
+}
+
 /** Make a bill from a customer's open challans. */
 function ChallanFlow({ presetCustomer }: { presetCustomer: string | null }) {
   const [customerId, setCustomerId] = useState<string | null>(presetCustomer);
   const { data: customers, isLoading: loadingC } = useCustomers({ q: "", filter: "unbilled" });
   const { data: challans, isLoading } = useChallans(customerId, "OPEN");
   const [skip, setSkip] = useState<Set<string>>(new Set());
-  const [type, setType] = useState<"GST_INVOICE" | "SIMPLE">("GST_INVOICE");
+  const { data: settings } = useSettings();
+  const [chosenType, setType] = useState<"GST_INVOICE" | "SIMPLE" | null>(null);
+  const hasGstin = !!settings?.gstin;
+  const type = chosenType ?? (settings && !hasGstin ? "SIMPLE" : "GST_INVOICE");
+  const needsGstin = type === "GST_INVOICE" && !!settings && !hasGstin;
   const [made, setMade] = useState<{ id: string; number: string; total: string } | null>(null);
-  const picked = (challans ?? []).filter((c) => !skip.has(c.id));
+  const [period, setPeriod] = useState<"all" | "week" | "month">("all");
+  const today = isoDate();
+  const weekStart = addDays(today, -((new Date().getDay() + 6) % 7)); // Monday
+  const monthStart = today.slice(0, 8) + "01";
+  const visible = (challans ?? []).filter((c) => period === "all" || c.date.slice(0, 10) >= (period === "week" ? weekStart : monthStart));
+  const picked = visible.filter((c) => !skip.has(c.id));
+  const allOn = visible.length > 0 && picked.length === visible.length;
+  const toggleAll = () => setSkip((s) => { const n = new Set(s); for (const c of visible) allOn ? n.add(c.id) : n.delete(c.id); return n; });
   const total = picked.reduce((s, c) => s + BigInt(c.total), 0n);
   const m = useBillingMutation(() => api.post<{ id: string; number: string; total: string }>("/api/v1/bills", { customerId, type, challanIds: picked.map((c) => c.id) }));
   const customer = customers?.find((c) => c.id === customerId);
@@ -61,9 +82,15 @@ function ChallanFlow({ presetCustomer }: { presetCustomer: string | null }) {
       <AppBar back title={customer?.name ?? "Make a bill"} />
       <main className="space-y-5 pb-44">
         <Segmented value={type} onChange={setType} options={[{ value: "GST_INVOICE", label: "GST invoice" }, { value: "SIMPLE", label: "Simple bill" }]} />
+        {needsGstin && <GstinNotice />}
         {isLoading ? <ListSkeleton rows={3} /> : !challans?.length ? <EmptyState title="No open challans" hint="Every challan for this customer is already billed." /> : (
-          <Section title="Pick challans">
-            {challans.map((c) => {
+          <>
+          <div className="no-scrollbar flex gap-2 overflow-x-auto px-4">
+            {([["all", "All open"], ["week", "This week"], ["month", "This month"]] as const).map(([v, l]) => <Chip key={v} active={period === v} onClick={() => setPeriod(v)}>{l}</Chip>)}
+          </div>
+          <Section title="Pick challans" action={visible.length > 0 ? <button onClick={toggleAll} className="text-xs font-semibold text-brand">{allOn ? "Clear all" : "Select all"}</button> : undefined}>
+            {visible.length === 0 && <Row chevron={false} title="No challans in this period" />}
+            {visible.map((c) => {
               const on = !skip.has(c.id);
               return (
                 <Row key={c.id} chevron={false} onClick={() => setSkip((s) => { const n = new Set(s); on ? n.add(c.id) : n.delete(c.id); return n; })}
@@ -72,11 +99,12 @@ function ChallanFlow({ presetCustomer }: { presetCustomer: string | null }) {
               );
             })}
           </Section>
+          </>
         )}
       </main>
       <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 p-4 backdrop-blur">
         <p className="text-center text-sm text-muted">{picked.length} selected · <Amount paise={total} className="font-semibold text-ink" /> before tax</p>
-        <Button full size="lg" disabled={!picked.length || m.isPending}
+        <Button full size="lg" disabled={!picked.length || needsGstin || m.isPending}
           onClick={() => m.mutate(undefined as never, { onSuccess: (b) => setMade(b as never), onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>
           Create bill
         </Button>
@@ -95,7 +123,11 @@ function ManualFlow({ presetCustomer }: { presetCustomer: string | null }) {
   const [q, setQ] = useState("");
   const { data: customers, isLoading } = useCustomers({ q, filter: "" });
   const { data: catalog } = useCatalog();
-  const [type, setType] = useState<"GST_INVOICE" | "SIMPLE">("GST_INVOICE");
+  const { data: settings } = useSettings();
+  const [chosenType, setType] = useState<"GST_INVOICE" | "SIMPLE" | null>(null);
+  const hasGstin = !!settings?.gstin;
+  const type = chosenType ?? (settings && !hasGstin ? "SIMPLE" : "GST_INVOICE");
+  const needsGstin = type === "GST_INVOICE" && !!settings && !hasGstin;
   const [lines, setLines] = useState<Line[]>([blank()]);
   const [made, setMade] = useState<{ id: string; number: string; total: string } | null>(null);
   const customer = customers?.find((c) => c.id === customerId);
@@ -137,7 +169,7 @@ function ManualFlow({ presetCustomer }: { presetCustomer: string | null }) {
     <>
       <AppBar back title={customer?.name ?? "New bill"} />
       <main className="space-y-5 px-4 pb-44 pt-1">
-        <div className="-mx-4"><Segmented value={type} onChange={setType} options={[{ value: "GST_INVOICE", label: "GST invoice" }, { value: "SIMPLE", label: "Simple bill" }]} /></div>
+        <div className="-mx-4 space-y-3"><Segmented value={type} onChange={setType} options={[{ value: "GST_INVOICE", label: "GST invoice" }, { value: "SIMPLE", label: "Simple bill" }]} />{needsGstin && <GstinNotice />}</div>
         {catalog && catalog.length > 0 && (
           <div><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Quick add from your items</p>
             <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
@@ -169,7 +201,7 @@ function ManualFlow({ presetCustomer }: { presetCustomer: string | null }) {
       </main>
       <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 p-4 backdrop-blur">
         <p className="text-center text-sm text-muted">{valid.length} item{valid.length === 1 ? "" : "s"} · {formatINR(BigInt(Math.round(subtotal * 100)))} before tax</p>
-        <Button full size="lg" disabled={!valid.length || m.isPending}
+        <Button full size="lg" disabled={!valid.length || needsGstin || m.isPending}
           onClick={() => m.mutate(undefined as never, { onSuccess: (b) => setMade(b as never), onError: (e) => toast(e instanceof ApiError ? (e.fields ? Object.values(e.fields)[0]! : e.message) : "Failed", { tone: "error" }) })}>
           Create bill
         </Button>
