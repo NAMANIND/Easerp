@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import { useState } from "react";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
@@ -16,7 +17,7 @@ export default function CustomersPage() {
   const { data, isLoading } = useCustomers({ q, filter: f });
   return (
     <>
-      <AppBar back title="Customers" action={<Link href="/billing/customers/new" aria-label="Add customer" className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Plus size={26} /></Link>} />
+      <AppBar back title="Customers" action={<Can p="billing:challan"><Link href="/billing/customers/new" aria-label="Add customer" className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Plus size={26} /></Link></Can>} />
       <main className="space-y-4">
         <div className="relative mx-4">
           <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted" />

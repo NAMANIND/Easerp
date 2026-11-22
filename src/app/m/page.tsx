@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Banknote, ChevronRight, FileText, Settings, Users } from "lucide-react";
 import { api } from "@/shared/api-client";
 import { useMe } from "@/shared/use-me";
+import { canOpen } from "@/shared/access";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { FirmChip } from "@/ui/mobile/firm-chip";
 import { Skeleton } from "@/ui/mobile/list";
@@ -16,7 +17,7 @@ const MODULES = [
 
 /** Mobile Home: input-first. Greeting + module tiles. No numbers (those live on Summary and desktop). */
 export default function MobileHome() {
-  const { data: me, isLoading } = useMe();
+  const { data: me, isLoading, can } = useMe();
   return (
     <>
       <AppBar large title={isLoading ? "Hello" : `Hello, ${me?.user.name.split(" ")[0]}`} action={<Link href="/settings" aria-label="Settings" className="grid size-11 place-items-center rounded-full text-ink active:bg-surface"><Settings size={24} /></Link>} />
@@ -29,7 +30,7 @@ export default function MobileHome() {
           </div>
         )}
         {isLoading && [0, 1, 2].map((i) => <Skeleton key={i} className="h-20 w-full rounded-card" />)}
-        {MODULES.filter((m) => me?.modules.includes(m.key)).map(({ href, label, hint, icon: Icon }) => (
+        {MODULES.filter((m) => me?.modules.includes(m.key) && canOpen(m.href, can)).map(({ href, label, hint, icon: Icon }) => (
           <Link key={href} href={href} className="flex items-center gap-4 rounded-card border border-border bg-bg p-4 transition active:scale-[0.99] active:bg-surface">
             <span className="grid size-14 place-items-center rounded-2xl bg-brand-soft text-brand"><Icon size={28} /></span>
             <span className="flex-1">
@@ -40,7 +41,7 @@ export default function MobileHome() {
           </Link>
         ))}
         <div className="flex items-center justify-between pt-3">
-          <Link href="/summary" className="text-sm font-semibold text-brand">See summary</Link>
+          {can("reports:org") ? <Link href="/summary" className="text-sm font-semibold text-brand">See summary</Link> : <span />}
           <ViewSwitch to="desktop" />
         </div>
       </main>

@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import Link from "next/link";
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -40,10 +41,10 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
     <>
       <PageHeader title={s?.customer.name ?? "Customer"} description={[s?.customer.phone, s?.customer.gstin && `GSTIN ${s.customer.gstin}`].filter(Boolean).join(" · ") || undefined}
         actions={<>
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={!c}><Pencil size={15} />Edit</Button>
-          <Link href={`/billing/challans/new?customerId=${id}`}><Button size="sm" variant="outline"><FilePlus2 size={15} />Challan</Button></Link>
-          <Link href={`/billing/bills/new?customerId=${id}`}><Button size="sm" variant="outline"><FileText size={15} />Bill</Button></Link>
-          <Button size="sm" onClick={() => setPaying(true)}><HandCoins size={15} />Record payment</Button>
+          <Can p="billing:challan"><Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={!c}><Pencil size={15} />Edit</Button></Can>
+          <Can p="billing:challan"><Link href={`/billing/challans/new?customerId=${id}`}><Button size="sm" variant="outline"><FilePlus2 size={15} />Challan</Button></Link></Can>
+          <Can p="billing:bill"><Link href={`/billing/bills/new?customerId=${id}`}><Button size="sm" variant="outline"><FileText size={15} />Bill</Button></Link></Can>
+          <Can p="billing:payment"><Button size="sm" onClick={() => setPaying(true)}><HandCoins size={15} />Record payment</Button></Can>
         </>} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -102,7 +103,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
               { key: "r", header: "Reference", cell: (p) => <span className="text-muted">{p.reference ?? "—"}</span> },
               { key: "f", header: "Fund", cell: (p) => p.fundId && !p.voidedAt ? <Link href={`/money/funds/${p.fundId}`} className="font-medium text-brand">Open fund</Link> : <span className="text-muted">—</span> },
               { key: "a", header: "Amount", align: "right", cell: (p) => <Amount paise={p.amount} tone={p.voidedAt ? "none" : "in"} className={p.voidedAt ? "text-muted line-through" : "font-semibold"} /> },
-              { key: "v", header: "", align: "right", cell: (p) => p.voidedAt ? <Pill tone="red">Void</Pill> : <button onClick={() => setVoiding({ id: p.id })} className="text-xs font-medium text-muted hover:text-danger">Void</button> },
+              { key: "v", header: "", align: "right", cell: (p) => p.voidedAt ? <Pill tone="red">Void</Pill> : <Can p="billing:void"><button onClick={() => setVoiding({ id: p.id })} className="text-xs font-medium text-muted hover:text-danger">Void</button></Can> },
             ]} />
         </Panel>
       )}

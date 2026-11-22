@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import Link from "next/link";
 import { BarChart3, FilePlus2, FileText, Receipt, Settings, Users } from "lucide-react";
 import { useBills, useBillingSummary } from "@/features/billing/hooks";
@@ -17,14 +18,14 @@ export default function BillingHome() {
       <AppBar large title="Billing" action={<Link href="/settings/billing" aria-label="Bill settings" className="grid size-11 place-items-center rounded-full text-ink active:bg-surface"><Settings size={22} /></Link>} />
       <main className="space-y-6">
         <div className="grid grid-cols-2 gap-3 px-4">
-          <Link href="/billing/bills/new" className="flex min-h-32 flex-col justify-between rounded-card bg-brand p-4 text-brand-ink transition active:scale-[0.98]">
+          <Can p="billing:bill"><Link href="/billing/bills/new" className="flex min-h-32 flex-col justify-between rounded-card bg-brand p-4 text-brand-ink transition active:scale-[0.98]">
             <FileText size={30} />
             <span><span className="block text-lg font-semibold leading-tight">Make bill</span><span className="block text-xs opacity-80">{open > 0 ? `${open} open challan${open === 1 ? "" : "s"}` : "From challans or new"}</span></span>
-          </Link>
-          <Link href="/billing/challans/new" className="flex min-h-32 flex-col justify-between rounded-card bg-brand p-4 text-brand-ink transition active:scale-[0.98]">
+          </Link></Can>
+          <Can p="billing:challan"><Link href="/billing/challans/new" className="flex min-h-32 flex-col justify-between rounded-card bg-brand-soft p-4 text-brand transition active:scale-[0.98]">
             <FilePlus2 size={30} />
             <span><span className="block text-lg font-semibold leading-tight">Add challan</span><span className="block text-xs opacity-80">Record a paper bill</span></span>
-          </Link>
+          </Link></Can>
         </div>
         <Link href="/billing/customers" className="mx-4 flex items-center gap-3 rounded-card border border-border p-4 transition active:bg-surface">
           <span className="grid size-11 place-items-center rounded-xl bg-brand-soft text-brand"><Users size={22} /></span>

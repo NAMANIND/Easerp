@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FilePlus2, FileText, HandCoins, Users } from "lucide-react";
@@ -28,9 +29,9 @@ export default function BillingOverview() {
     <>
       <PageHeader title="Billing" description="Challans, bills and what customers owe you."
         actions={<>
-          <Button size="sm" variant="outline" onClick={() => setPaying(true)}><HandCoins size={16} />Record payment</Button>
-          <Link href="/billing/challans/new"><Button size="sm" variant="outline"><FilePlus2 size={16} />Add challan</Button></Link>
-          <Link href="/billing/bills/new"><Button size="sm"><FileText size={16} />Make bill</Button></Link>
+          <Can p="billing:payment"><Button size="sm" variant="outline" onClick={() => setPaying(true)}><HandCoins size={16} />Record payment</Button></Can>
+          <Can p="billing:challan"><Link href="/billing/challans/new"><Button size="sm" variant="outline"><FilePlus2 size={16} />Add challan</Button></Link></Can>
+          <Can p="billing:bill"><Link href="/billing/bills/new"><Button size="sm"><FileText size={16} />Make bill</Button></Link></Can>
         </>} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import { CreatedBanner } from "@/features/billing/created-banner";
 import Link from "next/link";
 import { use, useState } from "react";
@@ -52,8 +53,8 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
       <CreatedBanner bill={{ id: b.id, number: b.number }} />
       <PageHeader title={b.number} description={`${b.customer.name} · ${shortDate(b.date)} · due ${shortDate(b.dueDate)}`}
         actions={<>
-          {b.status === "ACTIVE" && <Link href={`/billing/bills/${id}/edit`}><Button size="sm" variant="outline"><Pencil size={15} />Edit</Button></Link>}
-          {b.status === "ACTIVE" && owing && <Button size="sm" onClick={() => setPaying(true)}><HandCoins size={15} />Record payment</Button>}
+          <Can p="billing:bill">{b.status === "ACTIVE" && <Link href={`/billing/bills/${id}/edit`}><Button size="sm" variant="outline"><Pencil size={15} />Edit</Button></Link>}</Can>
+          <Can p="billing:payment">{b.status === "ACTIVE" && owing && <Button size="sm" onClick={() => setPaying(true)}><HandCoins size={15} />Record payment</Button>}</Can>
         </>} />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className={b.status === "VOID" ? "opacity-60" : ""}><BillPaper d={paper} /></div>
@@ -79,7 +80,7 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
               </div>
             </Panel>
           )}
-          {b.status === "ACTIVE" && <Button variant="outline" className="w-full text-danger" onClick={() => setVoiding(true)}>Void this bill</Button>}
+          <Can p="billing:void">{b.status === "ACTIVE" && <Button variant="outline" className="w-full text-danger" onClick={() => setVoiding(true)}>Void this bill</Button>}</Can>
         </aside>
       </div>
       {paying && <PaymentDialog open onClose={() => setPaying(false)} customer={b.customer} billId={b.id} />}

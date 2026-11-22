@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import Link from "next/link";
 import { useState } from "react";
 import { CalendarCheck } from "lucide-react";
@@ -23,7 +24,7 @@ export default function PayrollOverview() {
   return (
     <>
       <PageHeader title="Payroll" description="Attendance, workers and what you owe them."
-        actions={<><Link href="/payroll/workers"><Button size="sm" variant="outline">Workers</Button></Link><Link href="/payroll/attendance"><Button size="sm"><CalendarCheck size={16} />Mark attendance</Button></Link></>} />
+        actions={<><Link href="/payroll/workers"><Button size="sm" variant="outline">Workers</Button></Link><Can p="payroll:attendance"><Link href="/payroll/attendance"><Button size="sm"><CalendarCheck size={16} />Mark attendance</Button></Link></Can></>} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="To pay now" loading={due.isLoading} value={due.data && <Amount paise={due.data.totalToPay} />} />

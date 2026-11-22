@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import { DateRange } from "@/ui/primitives/date-field";
 import Link from "next/link";
 import { use, useState } from "react";
@@ -74,14 +75,14 @@ export default function WorkerPage({ params }: { params: Promise<{ id: string }>
         </div>
 
         <div className="grid grid-cols-3 gap-2 px-4">
-          <Button onClick={() => setSheet("pay")} disabled={!w} className="h-16 flex-col gap-1 text-sm"><Wallet size={22} />Pay out</Button>
-          <Button variant="soft" onClick={() => setSheet("advance")} disabled={!w} className="h-16 flex-col gap-1 text-sm"><HandCoins size={22} />Advance</Button>
-          <Button variant="soft" onClick={() => setSheet("bonus")} disabled={!w} className="h-16 flex-col gap-1 text-sm"><Gift size={22} />Bonus</Button>
+          <Can p="payroll:pay"><Button onClick={() => setSheet("pay")} disabled={!w} className="h-16 flex-col gap-1 text-sm"><Wallet size={22} />Pay out</Button></Can>
+          <Can p="payroll:advance"><Button variant="soft" onClick={() => setSheet("advance")} disabled={!w} className="h-16 flex-col gap-1 text-sm"><HandCoins size={22} />Advance</Button></Can>
+          <Can p="payroll:pay"><Button variant="soft" onClick={() => setSheet("bonus")} disabled={!w} className="h-16 flex-col gap-1 text-sm"><Gift size={22} />Bonus</Button></Can>
         </div>
         <div className="grid grid-cols-3 gap-2 px-4">
-          <Button variant="outline" size="sm" className="h-10 px-1 text-xs" onClick={() => setSheet("correction")} disabled={!w}>Correction</Button>
-          <Button variant="outline" size="sm" className="h-10 px-1 text-xs" onClick={() => setSheet("returned")} disabled={!w}>Cash returned</Button>
-          <Button variant="outline" size="sm" className="h-10 gap-1 px-1 text-xs" onClick={() => setTab("attendance")} disabled={!w}><CalendarDays size={14} />Mark a day</Button>
+          <Can p="payroll:pay"><Button variant="outline" size="sm" className="h-10 px-1 text-xs" onClick={() => setSheet("correction")} disabled={!w}>Correction</Button></Can>
+          <Can p="payroll:pay"><Button variant="outline" size="sm" className="h-10 px-1 text-xs" onClick={() => setSheet("returned")} disabled={!w}>Cash returned</Button></Can>
+          <Can p="payroll:attendance"><Button variant="outline" size="sm" className="h-10 gap-1 px-1 text-xs" onClick={() => setTab("attendance")} disabled={!w}><CalendarDays size={14} />Mark a day</Button></Can>
         </div>
 
         <Segmented value={tab} onChange={setTab} options={[{ value: "overview", label: "Overview" }, { value: "attendance", label: "Days" }, { value: "statement", label: "Statement" }, { value: "details", label: "Details" }]} />
@@ -118,7 +119,7 @@ export default function WorkerPage({ params }: { params: Promise<{ id: string }>
 
         {tab === "details" && w && (
           <>
-            <Section title="Details" action={<button onClick={() => setSheet("edit")} className="flex items-center gap-1 text-sm font-semibold text-brand"><Pencil size={14} />Edit</button>}>
+            <Section title="Details" action={<Can p="payroll:rates"><button onClick={() => setSheet("edit")} className="flex items-center gap-1 text-sm font-semibold text-brand"><Pencil size={14} />Edit</button></Can>}>
               <Row title="Phone" trailing={w.phone ?? "—"} chevron={false} />
               <Row title="Address" trailing={<span className="max-w-48 truncate">{w.address ?? "—"}</span>} chevron={false} />
               <Row title="Joined" trailing={w.joinedOn ? shortDate(w.joinedOn) : "—"} chevron={false} />
@@ -184,7 +185,7 @@ function EntrySheet({ entry, onClose, onVoid }: { entry: LedgerEntry | null; onC
           )}
           {entry.type === "EARNING" && <p className="text-sm text-muted">Earnings follow attendance. Fix the day in the Days tab to change this.</p>}
           {entry.type !== "EARNING" && !entry.voidedAt && (
-            <Button full variant="outline" onClick={() => onVoid(entry.id)}><Undo2 size={18} />Void this entry</Button>
+            <Can p="payroll:void"><Button full variant="outline" onClick={() => onVoid(entry.id)}><Undo2 size={18} />Void this entry</Button></Can>
           )}
         </div>
       )}

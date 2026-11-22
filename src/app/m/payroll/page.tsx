@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import Link from "next/link";
 import { BarChart3, CalendarCheck, CalendarDays, MapPin, Search } from "lucide-react";
 import { useDue, useOverview } from "@/features/payroll/hooks";
@@ -18,15 +19,15 @@ export default function PayrollHome() {
       <AppBar large title="Payroll" />
       <main className="space-y-6">
         <div className="grid grid-cols-2 gap-3 px-4">
-          <Link href="/payroll/mark" className="flex flex-col gap-3 rounded-card bg-brand p-4 text-brand-ink transition active:scale-[0.98]">
+          <Can p="payroll:attendance"><Link href="/payroll/mark" className="flex flex-col gap-3 rounded-card bg-brand p-4 text-brand-ink transition active:scale-[0.98]">
             <CalendarCheck size={30} /><span className="text-lg font-semibold leading-tight">Mark attendance</span>
-          </Link>
+          </Link></Can>
           <Link href="/payroll/workers" className="flex flex-col gap-3 rounded-card bg-brand-soft p-4 text-brand transition active:scale-[0.98]">
             <Search size={30} /><span className="text-lg font-semibold leading-tight">Search worker</span>
           </Link>
         </div>
 
-        {overview && overview.sitesTotal > 0 && (
+        <Can p="payroll:attendance">{overview && overview.sitesTotal > 0 && (
           <Link href="/payroll/mark" className="mx-4 flex items-center gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-warning">
             <CalendarDays size={18} className="shrink-0" />
             <span className="flex-1">
@@ -34,7 +35,7 @@ export default function PayrollHome() {
               {pendingSites.length > 0 && <span className="block text-xs font-normal opacity-80">Waiting: {pendingSites.map((s) => s.siteName).join(", ")}</span>}
             </span>
           </Link>
-        )}
+        )}</Can>
 
         <div className="mx-4 grid grid-cols-2 divide-x divide-border rounded-card border border-border">
           <div className="p-4"><p className="text-xs font-medium text-muted">To pay now</p><Amount paise={data?.totalToPay ?? "0"} className="text-xl font-bold" /><p className="text-xs text-muted">{due.length} worker{due.length === 1 ? "" : "s"} waiting</p></div>

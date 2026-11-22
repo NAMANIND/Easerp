@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import Link from "next/link";
 import { useState } from "react";
 import { HandCoins } from "lucide-react";
@@ -31,7 +32,7 @@ export default function PaymentsPage() {
       <PageHeader title="Payments" description={list.items ? `${list.items.filter((p) => !p.voidedAt).length} payments · ₹${(Number(total) / 100).toLocaleString("en-IN")} received` : undefined}
         actions={<>
           <Button size="sm" variant="outline" disabled={!list.items?.length} onClick={() => downloadCsv("payments.csv", ["Date", "Customer", "Mode", "Reference", "Amount", "Status"], (list.items ?? []).map((p) => [p.date.slice(0, 10), p.customer.name, p.mode, p.reference ?? "", rupees(p.amount), p.voidedAt ? "Void" : "OK"]))}>Export CSV</Button>
-          <Button size="sm" onClick={() => setAdding(true)}><HandCoins size={16} />Record payment</Button>
+          <Can p="billing:payment"><Button size="sm" onClick={() => setAdding(true)}><HandCoins size={16} />Record payment</Button></Can>
         </>} />
       <Panel>
         <div className="flex flex-wrap items-end gap-4 border-b border-border p-4">
@@ -47,7 +48,7 @@ export default function PaymentsPage() {
             { key: "r", header: "Reference", cell: (p) => <span className="text-muted">{p.reference ?? "—"}</span> },
             { key: "f", header: "Fund", cell: (p) => p.fundId && !p.voidedAt ? <Link href={`/money/funds/${p.fundId}`} className="font-medium text-brand">Open fund</Link> : <span className="text-muted">—</span> },
             { key: "a", header: "Amount", align: "right", cell: (p) => <Amount paise={p.amount} tone={p.voidedAt ? "none" : "in"} className={p.voidedAt ? "text-muted line-through" : "font-semibold"} /> },
-            { key: "v", header: "", align: "right", cell: (p) => p.voidedAt ? <Pill tone="red">Void</Pill> : <button onClick={() => setVoiding(p.id)} className="text-xs font-medium text-muted hover:text-danger">Void</button> },
+            { key: "v", header: "", align: "right", cell: (p) => p.voidedAt ? <Pill tone="red">Void</Pill> : <Can p="billing:void"><button onClick={() => setVoiding(p.id)} className="text-xs font-medium text-muted hover:text-danger">Void</button></Can> },
           ]} />
         <LoadMore count={list.items?.length ?? 0} hasMore={list.hasMore} loading={list.fetchingMore} onMore={list.loadMore} />
       </Panel>

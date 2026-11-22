@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import { useRouter } from "next/navigation";
 import { Plus, Search } from "lucide-react";
 import { useState } from "react";
@@ -24,7 +25,7 @@ export default function CustomersPage() {
       <PageHeader title="Customers" description={data ? `${data.length}${hasMore ? "+" : ""} shown · ${(Number(totalDue) / 100).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 })} due` : undefined}
         actions={<>
           <Button size="sm" variant="outline" disabled={!data?.length} onClick={() => downloadCsv("customers.csv", ["Name", "Phone", "GSTIN", "Due", "Credit", "Overdue", "Unbilled"], (data ?? []).map((c) => [c.name, c.phone ?? "", c.gstin ?? "", rupees(c.balance), rupees(c.credit), rupees(c.overdueTotal), rupees(c.unbilledTotal)]))}>Export CSV</Button>
-          <Button size="sm" onClick={() => setAdding(true)}><Plus size={16} />Add customer</Button>
+          <Can p="billing:challan"><Button size="sm" onClick={() => setAdding(true)}><Plus size={16} />Add customer</Button></Can>
         </>} />
       <Panel>
         <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">

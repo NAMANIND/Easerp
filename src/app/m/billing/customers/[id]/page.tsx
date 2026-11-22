@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import { openShare } from "@/features/share/store";
 import { use, useState } from "react";
 import Link from "next/link";
@@ -53,9 +54,9 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
             {BigInt(s.overdueTotal) > 0n && <p className="text-sm text-danger"><Amount paise={s.overdueTotal} /> overdue</p>}
           </div>
           <div className="grid grid-cols-3 gap-2 px-4">
-            <Button onClick={() => setPay(true)} className="h-16 flex-col gap-1 text-sm"><HandCoins size={22} />Payment</Button>
-            <Link href={`/billing/challans/new?customerId=${id}`} className="flex h-16 flex-col items-center justify-center gap-1 rounded-xl bg-brand-soft text-sm font-semibold text-brand active:scale-[0.98]"><FilePlus2 size={22} />Challan</Link>
-            <Link href={`/billing/bills/new?customerId=${id}`} className="flex h-16 flex-col items-center justify-center gap-1 rounded-xl bg-brand-soft text-sm font-semibold text-brand active:scale-[0.98]"><FileText size={22} />Bill</Link>
+            <Can p="billing:payment"><Button onClick={() => setPay(true)} className="h-16 flex-col gap-1 text-sm"><HandCoins size={22} />Payment</Button></Can>
+            <Can p="billing:challan"><Link href={`/billing/challans/new?customerId=${id}`} className="flex h-16 flex-col items-center justify-center gap-1 rounded-xl bg-brand-soft text-sm font-semibold text-brand active:scale-[0.98]"><FilePlus2 size={22} />Challan</Link></Can>
+            <Can p="billing:bill"><Link href={`/billing/bills/new?customerId=${id}`} className="flex h-16 flex-col items-center justify-center gap-1 rounded-xl bg-brand-soft text-sm font-semibold text-brand active:scale-[0.98]"><FileText size={22} />Bill</Link></Can>
           </div>
           <Segmented value={tab} onChange={setTab} options={[{ value: "overview", label: "Overview" }, { value: "bills", label: "Bills" }, { value: "payments", label: "Payments" }, { value: "statement", label: "Statement" }]} />
 
@@ -135,7 +136,7 @@ function PaymentsTab({ customerId }: { customerId: string }) {
               </p>
             </div>
             <Amount paise={p.amount} tone="in" className={`font-semibold ${p.voidedAt ? "opacity-40" : ""}`} />
-            {!p.voidedAt && <button onClick={() => setVoiding(p)} className="rounded-lg px-2 py-1 text-xs font-semibold text-muted active:bg-surface">Void</button>}
+            <Can p="billing:void">{!p.voidedAt && <button onClick={() => setVoiding(p)} className="rounded-lg px-2 py-1 text-xs font-semibold text-muted active:bg-surface">Void</button>}</Can>
           </div>
         ))}
       </Section>

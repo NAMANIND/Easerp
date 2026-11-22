@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LogOut, Menu, Plus, Search, Smartphone, X, ChevronRight } from "lucide-react";
 import { closeEntry, openEntry, useEntryStore } from "@/features/money/entry-store";
 import { api } from "@/shared/api-client";
 import { useMe } from "@/shared/use-me";
+import { canMakeEntry, canOpen } from "@/shared/access";
+import { AccessGuard } from "@/ui/access-guard";
 import { cn } from "../cn";
 import { EntryForm } from "../mobile/entry-form";
 import { ENTRY_NAME } from "../mobile/entry-name";
@@ -21,23 +23,28 @@ const isActive = (path: string, href: string) => (href === "/" ? path === "/" : 
 /** Client desktop app: sidebar with the active module's sub-pages, top bar with search and New entry. */
 export function DesktopShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { data: me, isLoading, hasModule } = useMe();
+  const { data: me, isLoading, hasModule, can } = useMe();
   const entry = useEntryStore();
   const [palette, setPalette] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const canMakeEntryRef = useRef(false);
+  const allowEntry = canMakeEntry(can);
+  useEffect(() => { canMakeEntryRef.current = allowEntry; }, [allowEntry]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((v) => !v); }
       if (e.key === "Escape") setDrawer(false);
-      if (e.key === "n" && !e.metaKey && !e.ctrlKey && !["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement).tagName)) openEntry();
+      if (e.key === "n" && canMakeEntryRef.current && !e.metaKey && !e.ctrlKey && !["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement).tagName)) openEntry();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
   if (isLoading || !me) return <div className="grid min-h-dvh place-items-center text-sm text-muted">Loading…</div>;
-  const items = NAV.filter((n) => !n.module || hasModule(n.module));
+  const items = NAV.filter((n) => !n.module || hasModule(n.module))
+    .filter((n) => canOpen(n.href, can) || n.href === "/settings")
+    .map((n) => ({ ...n, children: n.children?.filter((c) => canOpen(c.href, can)) }));
 
   return (
     <div className="flex min-h-dvh bg-surface/40">
@@ -67,9 +74,9 @@ export function DesktopShell({ children }: { children: React.ReactNode }) {
             <Search size={15} />Search or jump to…<kbd className="ml-auto rounded border border-border bg-bg px-1.5 text-[11px]">⌘K</kbd>
           </button>
           <div className="flex-1" />
-          {!me.readOnly && <Button size="sm" onClick={() => openEntry()}><Plus size={16} />{ENTRY_NAME}</Button>}
+          {!me.readOnly && canMakeEntry(can) && <Button size="sm" onClick={() => openEntry()}><Plus size={16} />{ENTRY_NAME}</Button>}
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 print:p-0 sm:px-6 lg:px-10">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 print:p-0 sm:px-6 lg:px-10"><AccessGuard>{children}</AccessGuard></main>
       </div>
 
       <EntryDialog open={entry.open} fundTxnId={entry.request?.fundTxnId} />

@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import { DInput } from "@/ui/desktop/controls";
 import Link from "next/link";
 import { use, useState } from "react";
@@ -63,7 +64,7 @@ export default function WorkerProfile({ params }: { params: Promise<{ id: string
     ...(withActions ? [{ key: "act", header: "", align: "right" as const, cell: (e: LedgerEntry & { id: string }) => (
       <span className="no-print inline-flex items-center gap-1">
         {e.type === "PAYOUT" && e.payoutId && <Link href={`/payroll/slips/${e.payoutId}`} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-brand hover:bg-brand-soft"><Receipt size={13} />Slip</Link>}
-        {e.type !== "EARNING" && !e.voidedAt && <button onClick={() => setVoidId(e.id)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted hover:bg-surface hover:text-danger"><Undo2 size={13} />Void</button>}
+        <Can p="payroll:void">{e.type !== "EARNING" && !e.voidedAt && <button onClick={() => setVoidId(e.id)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted hover:bg-surface hover:text-danger"><Undo2 size={13} />Void</button>}</Can>
       </span>) }] : []),
   ];
 
@@ -81,11 +82,11 @@ export default function WorkerProfile({ params }: { params: Promise<{ id: string
           </div>
         </div>
         <div className="no-print flex flex-wrap items-center gap-2">
-          <Button size="sm" disabled={!w} onClick={() => setDlg("pay")}>Pay out</Button>
-          <Button size="sm" variant="outline" disabled={!w} onClick={() => setDlg("advance")}>Give advance</Button>
-          <Button size="sm" variant="outline" disabled={!w} onClick={() => setDlg("bonus")}>Bonus</Button>
-          <Button size="sm" variant="outline" disabled={!w} onClick={() => setDlg("correction")}>Correction</Button>
-          <Button size="sm" variant="outline" disabled={!w} onClick={() => setDlg("returned")}>Cash returned</Button>
+          <Can p="payroll:pay"><Button size="sm" disabled={!w} onClick={() => setDlg("pay")}>Pay out</Button></Can>
+          <Can p="payroll:advance"><Button size="sm" variant="outline" disabled={!w} onClick={() => setDlg("advance")}>Give advance</Button></Can>
+          <Can p="payroll:pay"><Button size="sm" variant="outline" disabled={!w} onClick={() => setDlg("bonus")}>Bonus</Button></Can>
+          <Can p="payroll:pay"><Button size="sm" variant="outline" disabled={!w} onClick={() => setDlg("correction")}>Correction</Button></Can>
+          <Can p="payroll:pay"><Button size="sm" variant="outline" disabled={!w} onClick={() => setDlg("returned")}>Cash returned</Button></Can>
         </div>
       </div>
 

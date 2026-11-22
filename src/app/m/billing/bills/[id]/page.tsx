@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import { CreatedBanner } from "@/features/billing/created-banner";
 import { use, useState } from "react";
 import Link from "next/link";
@@ -39,7 +40,7 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
   const tone = b?.payment?.status === "paid" ? "success" : b?.payment?.status === "partial" ? "warning" : "danger";
   return (
     <>
-      <AppBar back title={b?.number ?? "Bill"} action={b?.status === "ACTIVE" && <Link href={`/billing/bills/${id}/edit`} aria-label="Edit bill" className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Pencil size={20} /></Link>} />
+      <AppBar back title={b?.number ?? "Bill"} action={b?.status === "ACTIVE" && <Can p="billing:bill"><Link href={`/billing/bills/${id}/edit`} aria-label="Edit bill" className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Pencil size={20} /></Link></Can>} />
       {isLoading || !b ? <ListSkeleton rows={3} /> : (
         <main className="space-y-5 pb-10">
           <div className="px-4 pt-2 empty:hidden"><CreatedBanner bill={{ id: b.id, number: b.number }} /></div>
@@ -50,7 +51,7 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
             <p className="text-sm text-muted">{shortDate(b.date)} · due {shortDate(b.dueDate)}</p>
           </div>
           {b.status === "ACTIVE" && b.payment && BigInt(b.payment.outstanding) > 0n && (
-            <div className="px-4"><Button full onClick={() => setPaying(true)}><HandCoins size={20} />Record payment for this bill</Button></div>
+            <div className="px-4"><Can p="billing:payment"><Button full onClick={() => setPaying(true)}><HandCoins size={20} />Record payment for this bill</Button></Can></div>
           )}
           <BillActions billId={b.id} number={b.number} gst={b.type === "GST_INVOICE"} />
           <Section title="Template">
@@ -81,7 +82,7 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
             <Row chevron={false} title={<span className="font-semibold">Outstanding</span>} trailing={<Amount paise={b.payment?.outstanding ?? "0"} className="font-bold" />} />
           </Section>
           <p className="px-5 text-center text-xs text-muted">{b.amountInWords}</p>
-          {b.status === "ACTIVE" && <div className="px-4"><Button full variant="outline" onClick={() => setVoiding(true)}>Void bill</Button></div>}
+          <Can p="billing:void">{b.status === "ACTIVE" && <div className="px-4"><Button full variant="outline" onClick={() => setVoiding(true)}>Void bill</Button></div>}</Can>
         </main>
       )}
       {b && b.payment && <PaymentSheet key={String(paying)} customerId={b.customer.id} name={b.customer.name} due={b.payment.outstanding} billId={b.id} open={paying} onClose={() => setPaying(false)} />}

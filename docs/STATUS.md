@@ -9,12 +9,13 @@ Last updated after the dashboard charts, firms, sharing and the bill-created flo
 - **Billing:** customers, challans (book/bill number, photo), GST or simple bills (editable, live totals, ship-to, reverse charge), payments allocated to bills, ageing, reports, bill PDF with three templates, logo and signature, copies (original/duplicate/triplicate).
 - **Money:** every money-in is a fund, expenses draw from funds, links, contracts, payables, transfers, reports, transaction edit and void.
 - **Firms:** a client can run up to 3 separate firms (the first is Primary); the primary firm's Owner adds firms and manages every firm's team, Super Admin can do all of it. See `docs/FIRMS.md`.
+- **Permissions in the UI:** sidebar, tab bar, home tiles, pages and action buttons only show what the signed-in role can use (one rule table in `src/shared/access.ts`; the server still enforces everything).
 - **Platform:** organizations with plans and modules, invites, roles and permissions, team, audit log, read-only "view as org", archive/restore, platform staff, TOTP two-step sign-in with backup codes.
 - **Sharing:** one Share menu everywhere (WhatsApp, Email, Copy link, device share). Bills share a signed public link with a no-login page and PDF download. Ship-to prints on the bill, preview and PDF.
 - **Safety:** tenant-scoped database client, permission checks, login rate limits, idempotency keys on money writes, change password, health check, security headers, error pages.
 - **Dashboard:** desktop dashboard with trend cards, area/bar/donut charts and 7D/30D/90D/12M periods (`/api/v1/reports/dashboard`). After a bill is created you land on the bill page with a "ready, share it" banner.
 - **App icon:** favicon, home-screen icon and web manifest.
-- **Tests:** 144 unit tests (`pnpm test`) and 92 integration tests against a separate `*_test` database (`pnpm test:int`). A production build (`pnpm build`) passes.
+- **Tests:** 149 unit tests (`pnpm test`) and 92 integration tests against a separate `*_test` database (`pnpm test:int`). A production build (`pnpm build`) passes.
 
 ## Postponed on purpose
 

@@ -16,6 +16,7 @@ import { cn } from "@/ui/cn";
 import { DataTable, PageHeader, Panel, StatCard } from "@/ui/desktop/page";
 import { ENTRY_NAME } from "@/ui/mobile/entry-name";
 import { Skeleton } from "@/ui/mobile/list";
+import { canMakeEntry } from "@/shared/access";
 import { Amount } from "@/ui/mobile/money";
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
@@ -37,7 +38,7 @@ function RangeTabs({ value, onChange }: { value: RangeKey; onChange: (r: RangeKe
 
 /** Desktop dashboard: headline numbers with trends, charts for money, sales and payroll, and what needs attention. */
 export default function DesktopDashboard() {
-  const { data: me, hasModule } = useMe();
+  const { data: me, hasModule, can } = useMe();
   const [range, setRange] = useState<RangeKey>("30d");
   const money = useMoneySummary();
   const billing = useBillingSummary();
@@ -46,7 +47,7 @@ export default function DesktopDashboard() {
   const series = useDashboardSeries(range);
   const now = new Date();
   const m = money.data;
-  const hasMoney = hasModule("MONEY"), hasBilling = hasModule("BILLING"), hasPayroll = hasModule("PAYROLL");
+  const hasMoney = hasModule("MONEY") && can("money:view"), hasBilling = hasModule("BILLING") && can("billing:view"), hasPayroll = hasModule("PAYROLL") && can("payroll:view");
   const periodLabel = RANGES.find((r) => r.key === range)!.long;
   const s = series.data;
 
@@ -167,10 +168,10 @@ export default function DesktopDashboard() {
 
           <Panel title="Quick actions">
             <div className="grid grid-cols-2 gap-2 p-4">
-              {hasPayroll && <Link href="/payroll/attendance" className="flex items-center gap-2 rounded-lg border border-border p-3 text-sm font-medium hover:bg-surface"><CalendarCheck size={16} className="text-brand" />Mark attendance</Link>}
-              {hasBilling && <Link href="/billing/bills/new" className="flex items-center gap-2 rounded-lg border border-border p-3 text-sm font-medium hover:bg-surface"><FileText size={16} className="text-brand" />Make bill</Link>}
-              {hasBilling && <Link href="/billing/challans/new" className="flex items-center gap-2 rounded-lg border border-border p-3 text-sm font-medium hover:bg-surface"><FilePlus2 size={16} className="text-brand" />Add challan</Link>}
-              <button onClick={() => openEntry()} className="flex items-center gap-2 rounded-lg border border-border p-3 text-left text-sm font-medium hover:bg-surface"><Plus size={16} className="text-brand" />{ENTRY_NAME}</button>
+              {hasPayroll && can("payroll:attendance") && <Link href="/payroll/attendance" className="flex items-center gap-2 rounded-lg border border-border p-3 text-sm font-medium hover:bg-surface"><CalendarCheck size={16} className="text-brand" />Mark attendance</Link>}
+              {hasBilling && can("billing:bill") && <Link href="/billing/bills/new" className="flex items-center gap-2 rounded-lg border border-border p-3 text-sm font-medium hover:bg-surface"><FileText size={16} className="text-brand" />Make bill</Link>}
+              {hasBilling && can("billing:challan") && <Link href="/billing/challans/new" className="flex items-center gap-2 rounded-lg border border-border p-3 text-sm font-medium hover:bg-surface"><FilePlus2 size={16} className="text-brand" />Add challan</Link>}
+              {canMakeEntry(can) && <button onClick={() => openEntry()} className="flex items-center gap-2 rounded-lg border border-border p-3 text-left text-sm font-medium hover:bg-surface"><Plus size={16} className="text-brand" />{ENTRY_NAME}</button>}
             </div>
           </Panel>
         </div>

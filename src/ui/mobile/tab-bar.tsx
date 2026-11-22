@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { Banknote, FileText, Home, Plus, Users } from "lucide-react";
 import { closeEntry, openEntry, useEntryStore } from "@/features/money/entry-store";
 import { useMe } from "@/shared/use-me";
+import { canMakeEntry, canOpen } from "@/shared/access";
 import { cn } from "../cn";
 import { Sheet } from "../primitives/sheet";
 import { ENTRY_NAME } from "./entry-name";
@@ -22,11 +23,11 @@ const isFlow = (path: string) => /\/(new|mark|pay|edit|attendance|move)(\/|$)/.t
 /** Native-style bottom tab bar with a raised centre "New entry" button. */
 export function TabBar() {
   const path = usePathname();
-  const { data: me } = useMe();
+  const { data: me, can } = useMe();
   const entry = useEntryStore();
   if (isFlow(path)) return null;
 
-  const tabs = TABS.filter((t) => !t.module || !me || me.modules.includes(t.module));
+  const tabs = TABS.filter((t) => !me || ((!t.module || me.modules.includes(t.module)) && canOpen(t.href, can)));
   const mid = Math.ceil(tabs.length / 2);
   const left = tabs.slice(0, mid);
   const right = tabs.slice(mid);
@@ -47,13 +48,13 @@ export function TabBar() {
         <div className="flex items-end px-2">
           {left.map(item)}
           <div className="flex flex-1 justify-center">
-            <button
+            {(!me || canMakeEntry(can)) && <button
               onClick={() => openEntry()}
               aria-label={ENTRY_NAME}
               className="-mt-6 grid size-16 place-items-center rounded-full bg-brand text-brand-ink shadow-lg shadow-brand/30 ring-4 ring-bg transition active:scale-95"
             >
               <Plus size={30} strokeWidth={2.4} />
-            </button>
+            </button>}
           </div>
           {right.map(item)}
         </div>

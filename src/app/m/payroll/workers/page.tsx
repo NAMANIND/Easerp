@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import Link from "next/link";
 import { useState } from "react";
 import { Plus, Search } from "lucide-react";
@@ -17,7 +18,7 @@ export default function WorkersPage() {
   return (
     <>
       <AppBar back title="Workers" action={
-        <Link href="/payroll/workers/new" aria-label="Add worker" className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Plus size={26} /></Link>
+        <Can p="payroll:rates"><Link href="/payroll/workers/new" aria-label="Add worker" className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Plus size={26} /></Link></Can>
       } />
       <main className="space-y-4">
         <div className="relative mx-4">
