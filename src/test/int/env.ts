@@ -18,7 +18,7 @@ export function loadTestEnv() {
   assertTestDb(dbName);
 
   // To CREATE the database we connect to the server's default database. Nothing else is ever run against it.
-  const adminUrl = base ?? withDb(testUrl, "postgres");
+  const adminUrl = explicit ? withDb(testUrl, "postgres") : (base ?? withDb(testUrl, "postgres"));
   return { testUrl, adminUrl, dbName };
 }
 

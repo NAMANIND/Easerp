@@ -54,6 +54,11 @@ export function dueDate(cycle: PayCycle, date: Date, weekEndDay: number): Date {
 }
 
 /** The rate in force on `date`: the latest row whose effectiveFrom is on or before it. */
+/** The rate for a day to be marked. A day before the first recorded rate uses that first rate (people are often added after they started working). */
+export function rateForDay<T extends { ratePerDay: bigint; effectiveFrom: Date }>(rates: T[], date: Date): T | null {
+  return rateOn(rates, date) ?? [...rates].sort((a, b) => +a.effectiveFrom - +b.effectiveFrom)[0] ?? null;
+}
+
 export function rateOn<T extends { ratePerDay: bigint; effectiveFrom: Date }>(rates: T[], date: Date): T | null {
   let best: T | null = null;
   for (const r of rates) {

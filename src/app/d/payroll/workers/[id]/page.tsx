@@ -97,7 +97,7 @@ export default function WorkerProfile({ params }: { params: Promise<{ id: string
         <div className="rounded-xl border border-border bg-bg p-5"><p className="text-sm text-muted">Advances since last payout</p><Amount paise={w?.advancesSinceLastPayout ?? "0"} className="text-3xl font-semibold tracking-tight" /></div>
       </div>
 
-      <div className="no-print"><Tabs value={tab} onChange={setTab} tabs={[{ value: "overview", label: "Overview" }, { value: "days", label: "Days" }, { value: "statement", label: "Statement" }, { value: "details", label: "Details" }]} /></div>
+      <div className="no-print"><Tabs value={tab} onChange={setTab} tabs={[{ value: "overview", label: "Overview" }, { value: "days", label: "Attendance" }, { value: "statement", label: "Statement" }, { value: "details", label: "Details" }]} /></div>
       <div className="mt-6">
         {tab === "overview" && (
           <div className="grid gap-6 xl:grid-cols-5">

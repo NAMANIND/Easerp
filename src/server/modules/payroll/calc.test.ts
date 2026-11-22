@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayEarning, dueDate, payoutLimits, rateOn, runningBalance, summarize, todayIST } from "./calc";
+import { dayEarning, dueDate, payoutLimits, rateOn, rateForDay, runningBalance, summarize, todayIST } from "./calc";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
 const base = { hoursPerDay: 8, overtimeMultiplier: 1 };
@@ -87,5 +87,18 @@ describe("todayIST", () => {
   it("rolls to the next day after 18:30 UTC", () => {
     expect(todayIST(new Date("2026-11-20T19:00:00Z"))).toEqual(d("2026-11-21"));
     expect(todayIST(new Date("2026-11-20T10:00:00Z"))).toEqual(d("2026-11-20"));
+  });
+});
+
+describe("rateForDay", () => {
+  const rates = [{ ratePerDay: 70000n, effectiveFrom: new Date("2026-06-01") }, { ratePerDay: 80000n, effectiveFrom: new Date("2026-07-01") }];
+  it("uses the first rate for days before it started", () => {
+    expect(rateForDay(rates, new Date("2026-01-15"))?.ratePerDay).toBe(70000n);
+  });
+  it("still picks the rate in force on later days", () => {
+    expect(rateForDay(rates, new Date("2026-07-05"))?.ratePerDay).toBe(80000n);
+  });
+  it("is null when there are no rates at all", () => {
+    expect(rateForDay([], new Date("2026-01-15"))).toBeNull();
   });
 });

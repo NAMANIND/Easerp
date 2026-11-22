@@ -85,7 +85,7 @@ export default function WorkerPage({ params }: { params: Promise<{ id: string }>
           <Can p="payroll:attendance"><Button variant="outline" size="sm" className="h-10 gap-1 px-1 text-xs" onClick={() => setTab("attendance")} disabled={!w}><CalendarDays size={14} />Mark a day</Button></Can>
         </div>
 
-        <Segmented value={tab} onChange={setTab} options={[{ value: "overview", label: "Overview" }, { value: "attendance", label: "Days" }, { value: "statement", label: "Statement" }, { value: "details", label: "Details" }]} />
+        <Segmented value={tab} onChange={setTab} options={[{ value: "overview", label: "Overview" }, { value: "attendance", label: "Attendance" }, { value: "statement", label: "Statement" }, { value: "details", label: "Details" }]} />
 
         {tab === "overview" && (
           <>

@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { audit } from "../../audit";
 import type { TenantCtx } from "../../auth/context";
 import { forbidden, invalidState, notFound, AppError } from "../../http/errors";
-import { UNITS, addDays, dayEarning, dueDate, rateOn, todayIST } from "./calc";
+import { UNITS, addDays, dayEarning, dueDate, rateForDay, todayIST } from "./calc";
 import type { monthQuery, overviewQuery, saveAttendanceBody, sheetQuery, siteDayQuery } from "./schemas";
 import { allowedSiteIds, assertSiteAllowed, isAdminActor, lastPayoutDate, requireWorker } from "./shared";
 
@@ -34,7 +34,7 @@ export async function getSiteDay(ctx: TenantCtx, q: z.infer<typeof siteDayQuery>
 
   const workers = sites.map((ws) => {
     const a = marked.get(ws.workerId);
-    const rate = rateOn(ws.rates, q.date)?.ratePerDay ?? null;
+    const rate = rateForDay(ws.rates, q.date)?.ratePerDay ?? null;
     const other = elseUnits.get(ws.workerId) ?? 0;
     return {
       workerId: ws.workerId,
@@ -114,7 +114,7 @@ export async function saveSiteDay(ctx: TenantCtx, input: z.infer<typeof saveAtte
         await tx.workerSite.update({ where: { id: ws.id }, data: { active: true } });
       }
 
-      const rate = rateOn(ws.rates, input.date)?.ratePerDay ?? null;
+      const rate = rateForDay(ws.rates, input.date)?.ratePerDay ?? null;
       const needsRate = e.status === "PRESENT" || e.status === "HALF";
       const existing = await tx.attendance.findFirst({ where: { workerId: e.workerId, siteId: input.siteId, date: input.date } });
       const snapshot = existing && existing.rateSnapshot > 0n ? existing.rateSnapshot : rate;
