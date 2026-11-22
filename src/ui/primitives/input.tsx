@@ -1,4 +1,5 @@
 import { cn } from "../cn";
+import { DateInput } from "./date-field";
 
 export function Field({ label, error, children }: { label?: string; error?: string; children: React.ReactNode }) {
   return (
@@ -11,6 +12,10 @@ export function Field({ label, error, children }: { label?: string; error?: stri
 }
 
 export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
+  if (props.type === "date" || props.type === "month") {
+    const { type, size: _size, ...rest } = props;
+    return <DateInput type={type as "date" | "month"} size="lg" className={className} {...rest} />;
+  }
   return (
     <input
       className={cn(

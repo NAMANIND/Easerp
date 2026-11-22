@@ -61,20 +61,38 @@ export function AdvanceSheet({ workerId, name, open, onClose }: Props) {
 
 const KINDS = [["FESTIVAL", "Festival"], ["PERFORMANCE", "Performance"], ["ATTENDANCE", "Attendance"], ["OTHER", "Other"]] as const;
 
-/** Add a bonus. It joins the balance and is paid with the next payout. */
+/** Add a bonus. By default it joins the balance and is paid with the next payout; "Pay it now" also hands it over with a slip. */
 export function BonusSheet({ workerId, name, open, onClose }: Props) {
   const [amount, setAmount] = useState("");
   const [kind, setKind] = useState<(typeof KINDS)[number][0]>("FESTIVAL");
-  const m = usePayrollMutation(() => api.post(`/api/v1/workers/${workerId}/bonuses`, { amount: toPaise(amount).toString(), bonusKind: kind }));
+  const [payNow, setPayNow] = useState(false);
+  const [funds, setFunds] = useState<FundChoice>(AUTO);
+  const { data: activeFunds } = useFunds("active");
+  const { account, chips } = useAccountChoice();
+  const fundError = payNow ? fundChoiceError(funds, amount, activeFunds) : null;
+  const m = usePayrollMutation(() => api.post<{ payout?: { slipNo: string } }>(`/api/v1/workers/${workerId}/bonuses`, {
+    amount: toPaise(amount).toString(), bonusKind: kind,
+    ...(payNow ? { payNow: true, accountId: account || undefined, funds: fundsParam(funds) } : {}),
+  }));
   return (
     <Sheet open={open} onClose={onClose} title={`Bonus for ${name}`}>
       <div className="space-y-5">
         <AmountInput value={amount} onChange={setAmount} autoFocus />
         <div className="flex flex-wrap gap-2">{KINDS.map(([v, l]) => <Chip key={v} active={kind === v} onClick={() => setKind(v)}>{l}</Chip>)}</div>
-        <p className="text-xs text-muted">Paid with the next payout. Use Pay out afterwards to hand it over now.</p>
-        <Button full size="lg" disabled={!amount || Number(amount) <= 0 || m.isPending}
-          onClick={() => m.mutate(undefined as never, { onSuccess: () => { toast("Bonus added"); setAmount(""); onClose(); }, onError: (e) => toast(errMsg(e), { tone: "error" }) })}>
-          Add bonus
+        <label className="flex items-center justify-between rounded-xl border border-border px-4 py-3">
+          <span><span className="block font-medium">Pay it now</span><span className="block text-xs text-muted">{payNow ? "Hand it over today. A pay slip is made and the balance stays the same." : "Off: it waits and is paid with the next payout."}</span></span>
+          <input type="checkbox" checked={payNow} onChange={(e) => setPayNow(e.target.checked)} className="size-5 accent-[var(--color-brand)]" />
+        </label>
+        {payNow && (
+          <>
+            <FundPicker amount={amount} choice={funds} onChange={setFunds} />
+            {fundError && <p role="alert" className="text-sm text-danger">{fundError}</p>}
+            {chips}
+          </>
+        )}
+        <Button full size="lg" disabled={!amount || Number(amount) <= 0 || !!fundError || m.isPending}
+          onClick={() => m.mutate(undefined as never, { onSuccess: (r) => { toast(r?.payout ? `Bonus paid · slip ${r.payout.slipNo}` : "Bonus added"); setAmount(""); setPayNow(false); setFunds(AUTO); onClose(); }, onError: (e) => toast(errMsg(e), { tone: "error" }) })}>
+          {payNow ? "Add and pay bonus" : "Add bonus"}
         </Button>
       </div>
     </Sheet>

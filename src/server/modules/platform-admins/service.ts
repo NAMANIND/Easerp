@@ -32,3 +32,14 @@ export async function setAdminActive(ctx: AdminCtx, id: string, active: boolean)
   await audit({ actorUserId: ctx.user.id, actorIsAdmin: true, action: active ? "admin.activate" : "admin.deactivate", entityType: "platform_admin", entityId: id });
   return updated;
 }
+
+/** Set another staff member's password. They are signed out everywhere. You cannot use this on yourself. */
+export async function setAdminPassword(ctx: AdminCtx, id: string, password: string) {
+  const target = await db.platformAdmin.findUnique({ where: { id } });
+  if (!target) throw notFound("Platform admin");
+  if (target.id === ctx.adminId) throw invalidState("You cannot reset your own password here");
+  await db.user.update({ where: { id: target.userId }, data: { passwordHash: await hashPassword(password) } });
+  await db.session.deleteMany({ where: { userId: target.userId, kind: "ADMIN" } });
+  await audit({ actorUserId: ctx.user.id, actorIsAdmin: true, action: "admin.password_reset", entityType: "platform_admin", entityId: id });
+  return { id, signedOut: true };
+}

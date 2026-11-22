@@ -4,13 +4,14 @@ import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FilePlus2, FileText, HandCoins, Pencil, Printer, Share2 } from "lucide-react";
 import { CustomerDialog } from "@/features/billing/desktop/customer-dialog";
-import { BillStatusPill, ChallanStatusPill, FilterTabs, Pill, printHtml, rupees, shareText } from "@/features/billing/desktop/common";
+import { BillStatusPill, ChallanStatusPill, FilterTabs, Pill, rupees, shareText } from "@/features/billing/desktop/common";
 import { PaymentDialog } from "@/features/billing/desktop/payment-dialog";
 import { useBillingMutation, useBillsList, useChallans, useCustomerDetail, usePayments, useStatement } from "@/features/billing/hooks";
 import { api, ApiError } from "@/shared/api-client";
 import { shortDate } from "@/shared/dates";
 import { ReasonModal } from "@/ui/admin/reason-modal";
 import { DataTable, PageHeader, Panel, StatCard } from "@/ui/desktop/page";
+import { usePrintStatement } from "@/ui/desktop/print-statement";
 import { Amount } from "@/ui/mobile/money";
 import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
@@ -21,6 +22,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
   const { id } = use(params);
   const router = useRouter();
   const { data: s, isLoading } = useStatement(id);
+  const printStatement = usePrintStatement();
   const { data: c } = useCustomerDetail(id);
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("overview");
   const [paying, setPaying] = useState(false);
@@ -33,7 +35,6 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
   const credit = s ? BigInt(s.credit) > 0n : false;
   const aging: [string, string][] = s ? [["Not yet due", s.aging.notDue], ["1–15 days late", s.aging.d1to15], ["16–30 days late", s.aging.d16to30], ["Over 30 days late", s.aging.d30plus]] : [];
 
-  const statementRows = () => [...(s?.entries ?? [])].map((e) => `<tr><td>${shortDate(e.date)}</td><td>${e.label}</td><td class="r">${BigInt(e.debit) > 0n ? rupees(e.debit) : ""}</td><td class="r">${BigInt(e.credit) > 0n ? rupees(e.credit) : ""}</td><td class="r">${rupees(e.balance)}</td></tr>`).join("");
 
   return (
     <>
@@ -108,7 +109,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
 
       {tab === "statement" && (
         <Panel title="Statement" action={s && <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={() => printHtml(`Statement · ${s.customer.name}`, `<table><thead><tr><th>Date</th><th>Details</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th></tr></thead><tbody>${statementRows()}</tbody></table><p><b>Balance due: ₹${rupees(s.balance)}</b></p>`)}><Printer size={15} />Print</Button>
+          <Button size="sm" variant="outline" onClick={() => printStatement(s)}><Printer size={15} />Print</Button>
           <Button size="sm" variant="outline" onClick={() => shareText(`Statement · ${s.customer.name}`, `${s.customer.name} statement\n${s.entries.map((e) => `${shortDate(e.date)}  ${e.label}  ${BigInt(e.credit) > 0n ? "-" + rupees(e.credit) : rupees(e.debit)}`).join("\n")}\nBalance due: ₹${rupees(s.balance)}`)}><Share2 size={15} />Share</Button>
         </div>}>
           <DataTable rows={s ? [...s.entries].reverse().map((e, i) => ({ ...e, id: String(i) })) : undefined} loading={isLoading} empty="No entries."

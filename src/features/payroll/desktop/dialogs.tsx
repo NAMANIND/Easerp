@@ -11,7 +11,7 @@ import { Amount } from "@/ui/mobile/money";
 import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
 import { Chip } from "@/ui/primitives/chip";
-import { DField, DInput, DTextarea } from "@/ui/desktop/controls";
+import { DField, DInput, DSelect, DTextarea, Toggle } from "@/ui/desktop/controls";
 import { Modal } from "@/ui/desktop/page";
 import { MarkSegment, RupeeInput, Stepper, type Mark } from "@/ui/desktop/payroll-bits";
 import { useLedger, usePayrollMutation, useSites } from "../hooks";
@@ -62,14 +62,33 @@ const KINDS = [["FESTIVAL", "Festival"], ["PERFORMANCE", "Performance"], ["ATTEN
 export function BonusDialog({ workerId, name, open, onClose }: Base) {
   const [amount, setAmount] = useState("");
   const [kind, setKind] = useState<(typeof KINDS)[number][0]>("FESTIVAL");
-  const m = usePayrollMutation(() => api.post(`/api/v1/workers/${workerId}/bonuses`, { amount: toPaise(amount).toString(), bonusKind: kind }));
+  const [payNow, setPayNow] = useState(false);
+  const [funds, setFunds] = useState<FundChoice>(AUTO);
+  const { data: activeFunds } = useFunds("active");
+  const { account, chips } = useAccountChoice();
+  const fundError = payNow ? fundChoiceError(funds, amount, activeFunds) : null;
+  const m = usePayrollMutation(() => api.post<{ payout?: { slipNo: string } }>(`/api/v1/workers/${workerId}/bonuses`, {
+    amount: toPaise(amount).toString(), bonusKind: kind,
+    ...(payNow ? { payNow: true, accountId: account || undefined, funds: fundsParam(funds) } : {}),
+  }));
+  const submit = () => m.mutate(undefined as never, { onSuccess: (r) => { toast(r?.payout ? `Bonus paid · slip ${r.payout.slipNo}` : "Bonus added"); setAmount(""); setPayNow(false); setFunds(AUTO); onClose(); }, onError: (er) => toast(errMsg(er), { tone: "error" }) });
   return (
     <Modal open={open} onClose={onClose} title={`Bonus for ${name}`}>
-      <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); if (amount) m.mutate(undefined as never, { onSuccess: () => { toast("Bonus added"); setAmount(""); onClose(); }, onError: (er) => toast(errMsg(er), { tone: "error" }) }); }}>
+      <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); if (amount && !fundError) submit(); }}>
         <DField label="Amount"><RupeeInput value={amount} onChange={setAmount} autoFocus /></DField>
         <div><Label>Kind</Label><div className="flex flex-wrap gap-2">{KINDS.map(([v, l]) => <Chip key={v} className="h-8 px-3 text-[13px]" active={kind === v} onClick={() => setKind(v)}>{l}</Chip>)}</div></div>
-        <p className="text-xs text-muted">Paid with the next payout. Use Pay out afterwards to hand it over now.</p>
-        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button><Button size="sm" disabled={!amount || Number(amount) <= 0 || m.isPending}>Add bonus</Button></div>
+        <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
+          <div><p className="text-sm font-medium">Pay it now</p><p className="text-xs text-muted">{payNow ? "Hand it over today. A pay slip is made and the balance stays the same." : "Off: it waits and is paid with the next payout."}</p></div>
+          <Toggle checked={payNow} onChange={setPayNow} label="Pay it now" />
+        </div>
+        {payNow && (
+          <>
+            <FundPicker amount={amount} choice={funds} onChange={setFunds} />
+            {fundError && <p role="alert" className="text-sm text-danger">{fundError}</p>}
+            {chips}
+          </>
+        )}
+        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button><Button size="sm" disabled={!amount || Number(amount) <= 0 || !!fundError || m.isPending}>{payNow ? "Add and pay bonus" : "Add bonus"}</Button></div>
       </form>
     </Modal>
   );
@@ -234,9 +253,9 @@ export function SiteDialog({ workerId, siteId, current, open, onClose }: { worke
   const m = usePayrollMutation((active: boolean) => api.put(`/api/v1/workers/${workerId}/sites`, { sites: [{ siteId: site, cycle, active, ...(rate && active ? { ratePerDay: toPaise(rate).toString(), effectiveFrom: from } : {}) }] }));
   const run = (active: boolean, done: string) => m.mutate(active, { onSuccess: () => { toast(done); onClose(); }, onError: (e) => toast(errMsg(e), { tone: "error" }) });
   return (
-    <Modal open={open} onClose={onClose} title={isNew ? "Add a site" : current.siteName} width="max-w-md">
+    <Modal open={open} onClose={onClose} title={isNew ? (siteId ? "Add to this site" : "Add a site") : current.siteName} width="max-w-md">
       <div className="space-y-4">
-        {isNew && <DField label="Site"><select value={site} onChange={(e) => setSite(e.target.value)} className="h-10 w-full rounded-lg border border-border bg-bg px-3 text-sm"><option value="">Choose a site</option>{sites?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></DField>}
+        {isNew && !siteId && <DField label="Site"><DSelect value={site} onChange={(e) => setSite(e.target.value)}><option value="">Choose a site</option>{sites?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</DSelect></DField>}
         <div><Label>Paid</Label><div className="flex gap-2">{CYCLES.map(([v, l]) => <Chip key={v} className="h-8 px-3 text-[13px]" active={cycle === v} onClick={() => setCycle(v)}>{l}</Chip>)}</div></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <DField label="Rate per day"><RupeeInput value={rate} onChange={setRate} /></DField>
@@ -271,7 +290,7 @@ export function AddWorkerDialog({ open, onClose }: { open: boolean; onClose: () 
           <DField label="Phone (optional)"><DInput value={phone} inputMode="tel" onChange={(e) => setPhone(e.target.value)} /></DField>
         </div>
         <DField label="Works at (optional)" hint={sites?.length === 0 ? "Add a site in Settings first, or skip for now." : undefined}>
-          <select value={siteId} onChange={(e) => setSiteId(e.target.value)} className="h-10 w-full rounded-lg border border-border bg-bg px-3 text-sm"><option value="">No site yet</option>{sites?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+          <DSelect value={siteId} onChange={(e) => setSiteId(e.target.value)}><option value="">No site yet</option>{sites?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</DSelect>
         </DField>
         {siteId && (
           <div className="grid gap-4 sm:grid-cols-2">

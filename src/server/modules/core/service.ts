@@ -60,14 +60,14 @@ export async function createSite(ctx: TenantCtx, input: z.infer<typeof createSit
   if (max && (await ctx.db.site.count({ where: { active: true } })) >= max) throw invalidState(`Your plan allows ${max} sites`);
   if (await ctx.db.site.findFirst({ where: { name: input.name } })) throw conflict("A site with that name exists");
   const site = await ctx.db.site.create({ data: input as never });
-  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, action: "site.create", entityType: "site", entityId: site.id, after: input });
+  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "site.create", entityType: "site", entityId: site.id, after: input });
   return site;
 }
 
 export async function updateSite(ctx: TenantCtx, id: string, input: z.infer<typeof updateSiteBody>) {
   if (!(await ctx.db.site.findFirst({ where: { id } }))) throw notFound("Site");
   const site = await ctx.db.site.update({ where: { id }, data: input });
-  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, action: "site.update", entityType: "site", entityId: id, after: input });
+  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "site.update", entityType: "site", entityId: id, after: input });
   return site;
 }
 
@@ -78,7 +78,7 @@ export const listRoles = (ctx: TenantCtx) =>
 export async function createRole(ctx: TenantCtx, input: z.infer<typeof createRoleBody>) {
   if (await ctx.db.role.findFirst({ where: { name: input.name } })) throw conflict("A role with that name exists");
   const role = await ctx.db.role.create({ data: input as never });
-  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, action: "role.create", entityType: "role", entityId: role.id, after: input });
+  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "role.create", entityType: "role", entityId: role.id, after: input });
   return role;
 }
 
@@ -87,7 +87,7 @@ export async function updateRole(ctx: TenantCtx, id: string, input: z.infer<type
   if (!role) throw notFound("Role");
   if (role.isSystem && role.name === "Owner") throw invalidState("The Owner role cannot be changed");
   const updated = await ctx.db.role.update({ where: { id }, data: input });
-  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, action: "role.update", entityType: "role", entityId: id, before: { permissions: role.permissions }, after: input });
+  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "role.update", entityType: "role", entityId: id, before: { permissions: role.permissions }, after: input });
   return updated;
 }
 
@@ -117,7 +117,7 @@ export async function updateMember(ctx: TenantCtx, id: string, input: z.infer<ty
       await tx.membershipSite.deleteMany({ where: { membershipId: id } });
       await tx.membershipSite.createMany({ data: siteIds.map((siteId) => ({ membershipId: id, siteId })) });
     }
-    await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, action: "member.update", entityType: "membership", entityId: id, before: { roleId: m.roleId, status: m.status }, after: input }, tx);
+    await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "member.update", entityType: "membership", entityId: id, before: { roleId: m.roleId, status: m.status }, after: input }, tx);
   });
   if (input.status === "DISABLED") await db.session.deleteMany({ where: { kind: "TENANT", userId: m.userId, activeOrgId: ctx.orgId } });
   return ctx.db.membership.findFirstOrThrow({ where: { id } });
@@ -135,7 +135,7 @@ export async function createInvite(ctx: TenantCtx, input: z.infer<typeof createI
   await ctx.db.invite.create({
     data: { email: input.email?.toLowerCase() ?? null, phone: input.phone ?? null, roleId: input.roleId, token: hashToken(raw), expiresAt: new Date(Date.now() + 7 * 86_400_000), invitedById: ctx.user.id } as never,
   });
-  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, action: "invite.create", entityType: "invite", after: { email: input.email, phone: input.phone, roleId: input.roleId } });
+  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "invite.create", entityType: "invite", after: { email: input.email, phone: input.phone, roleId: input.roleId } });
   return { token: raw, url: `/accept-invite?token=${raw}`, expiresInDays: 7 };
 }
 
@@ -147,6 +147,6 @@ export async function updateNumbering(ctx: TenantCtx, input: { key: "BILL" | "PA
   const row = await ctx.db.numberSeries.findFirst({ where: { key } });
   if (!row) throw notFound("Numbering series");
   const updated = await ctx.db.numberSeries.update({ where: { id: row.id }, data });
-  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, action: "numbering.update", entityType: "number_series", entityId: row.id, before: { prefix: row.prefix, next: row.next }, after: data });
+  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "numbering.update", entityType: "number_series", entityId: row.id, before: { prefix: row.prefix, next: row.next }, after: data });
   return updated;
 }

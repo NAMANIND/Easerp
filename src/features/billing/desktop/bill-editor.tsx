@@ -8,7 +8,8 @@ import { Plus, Trash2 } from "lucide-react";
 import { useSettings } from "@/features/settings/hooks";
 import { api, ApiError } from "@/shared/api-client";
 import { isoDate } from "@/shared/dates";
-import { STATE_CODES } from "@/shared/gst";
+import { checkGstin, STATE_CODES } from "@/shared/gst";
+import { shipToForm, shipToPayload, shipToProblem, type ShipToForm } from "@/shared/ship-to";
 import { DField, DInput, DSelect, DTextarea, Toggle } from "@/ui/desktop/controls";
 import { Panel } from "@/ui/desktop/page";
 import { toast } from "@/ui/mobile/toast";
@@ -64,6 +65,8 @@ export function BillEditor({ bill, presetCustomer, presetMode }: Props) {
   const [poNo, setPoNo] = useState(bill?.poNo ?? "");
   const [vehicle, setVehicle] = useState(bill?.vehicleNo ?? "");
   const [eway, setEway] = useState(bill?.ewayBillNo ?? "");
+  const [reverse, setReverse] = useState(bill?.reverseCharge ?? false);
+  const [ship, setShip] = useState<ShipToForm>(shipToForm(bill?.shipToSnapshot));
   const [notes, setNotes] = useState(bill?.notes ?? "");
   const [terms, setTerms] = useState(bill?.terms ?? "");
   const [template, setTemplate] = useState(bill?.templateKey ?? settings?.defaultTemplate ?? "classic");
@@ -105,13 +108,14 @@ export function BillEditor({ bill, presetCustomer, presetMode }: Props) {
 
   const body = {
     date, ...(dueDate ? { dueDate } : {}), mergeItems: merge, notes: notes.trim() || null, terms: terms.trim() || null, templateKey: template, accentColor: accent,
-    ...(gst ? { poNo: poNo.trim() || null, vehicleNo: vehicle.trim() || null, ewayBillNo: eway.trim() || null } : {}),
+    ...(gst ? { poNo: poNo.trim() || null, vehicleNo: vehicle.trim() || null, ewayBillNo: eway.trim() || null, reverseCharge: reverse, shipTo: shipToPayload(ship) } : {}),
     ...pricing,
   };
   const save = useBillingMutation(() => editing
     ? api.patch<{ id: string }>(`/api/v1/bills/${bill!.id}`, { number: number.trim() || undefined, ...body })
     : api.post<{ id: string }>("/api/v1/bills", { customerId: customer!.id, type, ...(challanIds.length ? { challanIds } : {}), ...body }));
-  const canSave = !!customer && valid && !!p && !save.isPending && !needsGstin && (!editing || !!number.trim());
+  const shipProblem = gst ? shipToProblem(shipToPayload(ship)) : null;
+  const canSave = !!customer && valid && !!p && !save.isPending && !needsGstin && !shipProblem && (!editing || !!number.trim());
   const doSave = () => save.mutate(undefined as never, {
     onSuccess: (b) => { toast(editing ? "Bill saved" : "Bill created"); router.replace(`/billing/bills/${(b as { id: string }).id}`); },
     onError: (e) => toast(e instanceof ApiError ? (e.fields ? Object.values(e.fields)[0]! : e.message) : "Could not save", { tone: "error" }),
@@ -180,7 +184,7 @@ export function BillEditor({ bill, presetCustomer, presetMode }: Props) {
                     <td className="px-1 py-1"><input className={cell} value={l.rate} inputMode="decimal" onChange={num((v) => setLine(i, { rate: v }))}
                       onKeyDown={(e) => { if (e.key === "Enter" && i === lines.length - 1) { e.preventDefault(); setLines([...lines, blankLine()]); } }} /></td>
                     <td className="px-1 py-1"><input className={cell} value={l.discountPct} inputMode="decimal" onChange={(e) => /^\d{0,3}(\.\d{0,2})?$/.test(e.target.value) && Number(e.target.value || 0) <= 100 && setLine(i, { discountPct: e.target.value })} /></td>
-                    {gst && <td className="px-1 py-1"><select className={cell} value={l.gstRate} onChange={(e) => setLine(i, { gstRate: e.target.value })}>{GST.map((r) => <option key={r} value={r}>{r === "" ? "—" : `${r}%`}</option>)}</select></td>}
+                    {gst && <td className="px-1 py-1"><DSelect className="h-9" value={l.gstRate} onChange={(e) => setLine(i, { gstRate: e.target.value })}>{GST.map((r) => <option key={r} value={r}>{r === "" ? "—" : `${r}%`}</option>)}</DSelect></td>}
                     <td className="px-1 py-1">{lines.length > 1 && <button aria-label="Remove item" onClick={() => { const rm = lines[i]; setLines(lines.filter((_, j) => j !== i)); if (rm?.challanId && !lines.some((x, j) => j !== i && x.challanId === rm.challanId)) setChallanIds((s) => s.filter((x) => x !== rm.challanId)); }} className="grid size-8 place-items-center rounded-md text-muted hover:bg-surface hover:text-danger"><Trash2 size={15} /></button>}</td>
                   </tr>
                 ))}
@@ -217,6 +221,21 @@ export function BillEditor({ bill, presetCustomer, presetMode }: Props) {
           <Panel title="Details">
             <div className="space-y-4 p-5">
               {gst && <div className="grid grid-cols-3 gap-2"><DField label="PO no."><DInput value={poNo} onChange={(e) => setPoNo(e.target.value)} /></DField><DField label="Vehicle"><DInput value={vehicle} onChange={(e) => setVehicle(e.target.value)} /></DField><DField label="E-way bill"><DInput value={eway} onChange={(e) => setEway(e.target.value)} /></DField></div>}
+              {gst && (
+                <div className="space-y-3 rounded-lg border border-border p-4">
+                  <div className="flex items-center justify-between"><div><p className="text-sm font-medium">Reverse charge</p><p className="text-xs text-muted">The buyer pays the GST instead of you</p></div><Toggle checked={reverse} onChange={setReverse} label="Reverse charge" /></div>
+                  <div className="flex items-center justify-between border-t border-border pt-3"><div><p className="text-sm font-medium">Deliver to the buyer&apos;s address</p><p className="text-xs text-muted">Turn off to print a different ship-to</p></div><Toggle checked={ship.same} onChange={(v) => setShip({ ...ship, same: v })} label="Ship to the buyer's address" /></div>
+                  {!ship.same && (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <DField label="Deliver to (name)"><DInput value={ship.name} onChange={(e) => setShip({ ...ship, name: e.target.value })} /></DField>
+                      <DField label="Delivery GSTIN (optional)" error={ship.gstin.length === 15 && !checkGstin(ship.gstin.toUpperCase()).valid ? "Not a valid GSTIN" : undefined}><DInput value={ship.gstin} maxLength={15} onChange={(e) => setShip({ ...ship, gstin: e.target.value.toUpperCase() })} /></DField>
+                      <DField label="Delivery address" className="sm:col-span-2"><DTextarea rows={2} value={ship.address} onChange={(e) => setShip({ ...ship, address: e.target.value })} /></DField>
+                      <DField label="Delivery state"><DSelect value={ship.stateCode} onChange={(e) => setShip({ ...ship, stateCode: e.target.value })}><option value="">Same as the GSTIN or buyer</option>{Object.entries(STATE_CODES).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</DSelect></DField>
+                      {shipProblem && <p role="alert" className="self-end pb-2 text-sm text-danger">{shipProblem}</p>}
+                    </div>
+                  )}
+                </div>
+              )}
               <DField label="Notes"><DTextarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></DField>
               <DField label="Terms for this bill" hint="Blank uses your default terms"><DTextarea rows={3} value={terms} onChange={(e) => setTerms(e.target.value)} /></DField>
             </div>

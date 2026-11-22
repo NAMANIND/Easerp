@@ -1,4 +1,5 @@
 "use client";
+import { DateRange } from "@/ui/primitives/date-field";
 import { useState } from "react";
 import Link from "next/link";
 import { useMoneyReport } from "@/features/money/hooks";
@@ -43,10 +44,7 @@ export default function ReportPage() {
           <Chip active={period === "custom"} onClick={() => setPeriod("custom")}>Custom</Chip>
         </div>
         {period === "custom" && (
-          <div className="mx-4 grid grid-cols-2 gap-3">
-            <label className="space-y-1 text-sm text-muted">From<input type="date" max={custom.to} value={custom.from} onChange={(e) => e.target.value && setCustom({ ...custom, from: e.target.value })} className="h-12 w-full rounded-xl border border-border bg-bg px-3 text-base text-ink" /></label>
-            <label className="space-y-1 text-sm text-muted">To<input type="date" min={custom.from} max={isoDate()} value={custom.to} onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value })} className="h-12 w-full rounded-xl border border-border bg-bg px-3 text-base text-ink" /></label>
-          </div>
+          <div className="mx-4"><DateRange from={custom.from} to={custom.to} max={isoDate()} onChange={setCustom} /></div>
         )}
         <p className="px-5 text-sm text-muted">{shortDate(from)} – {shortDate(to)}</p>
 

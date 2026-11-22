@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToBuffer } from "@react-pdf/renderer";
 import type { TenantCtx } from "../../../auth/context";
+import { loadImageForPdf } from "../../attachments/service";
 import { getBill } from "../bills";
 import { BillDocument, type CopyLabel, type PdfBill, type TemplateKey } from "./bill-document";
 
@@ -13,7 +14,10 @@ const LABELS: Record<Exclude<CopyChoice, "none" | "all">, CopyLabel> = {
 export async function renderBillPdf(ctx: TenantCtx, id: string, copy: CopyChoice = "none") {
   const [b, settings] = await Promise.all([getBill(ctx, id), ctx.db.orgSettings.findFirst({})]);
   const bill = b as unknown as Record<string, any>;
+  // The logo and signature come from the bill's own frozen supplier block, so an old bill keeps its look.
+  const [logo, signature] = await Promise.all([loadImageForPdf(ctx, bill.supplierSnapshot?.logoId), loadImageForPdf(ctx, bill.supplierSnapshot?.signatureId)]);
   const data: PdfBill = {
+    logo, signature,
     number: bill.number, type: bill.type, date: new Date(bill.date).toISOString(), dueDate: bill.dueDate ? new Date(bill.dueDate).toISOString() : "", taxMode: bill.taxMode,
     templateKey: bill.templateKey as TemplateKey, accentColor: bill.accentColor, placeOfSupply: bill.placeOfSupply, reverseCharge: bill.reverseCharge,
     poNo: bill.poNo, vehicleNo: bill.vehicleNo, ewayBillNo: bill.ewayBillNo,

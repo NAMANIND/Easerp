@@ -192,6 +192,11 @@ model PlatformAdmin {
   active     Boolean  @default(true)
   createdAt  DateTime @default(now())
 
+  // Two-step sign-in (TOTP). The secret is AES-256-GCM encrypted; backup codes are stored only as SHA-256 hashes.
+  mfaSecret      String?
+  mfaBackupCodes String[]
+  mfaLastStep    Int? // last accepted 30-second step, so a code cannot be replayed
+
   impersonations ImpersonationSession[]
 
   @@map("platform_admins")

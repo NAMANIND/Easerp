@@ -1,3 +1,6 @@
+"use client";
+import { attachmentUrl } from "@/features/uploads/upload";
+import { useSettings } from "@/features/settings/hooks";
 import { formatINR } from "@/shared/money";
 import { cn } from "@/ui/cn";
 
@@ -5,7 +8,8 @@ export interface PaperLine { description: string; hsn?: string; qty: string; uni
 export interface PaperTotals { taxMode: string; subtotal?: string; discountAmt: string; taxableValue: string; cgst: string; sgst: string; igst: string; roundOff: string; total: string; amountInWords: string }
 export interface PaperData {
   type: "GST_INVOICE" | "SIMPLE"; number: string; date: string; dueDate?: string; templateKey: string; accentColor: string;
-  supplier: { name: string; address?: string | null; gstin?: string | null; stateCode?: string | null };
+  /** logoId/signatureId: leave out (not null) to use the company's CURRENT ones, e.g. in the editor; saved bills pass their frozen values. */
+  supplier: { name: string; address?: string | null; gstin?: string | null; stateCode?: string | null; logoId?: string | null; signatureId?: string | null };
   buyer: { name: string; address?: string | null; gstin?: string | null; stateCode?: string | null } | null;
   lines: PaperLine[]; extras: { label: string; amount: number }[]; totals: PaperTotals | null; notes?: string; terms?: string; placeOfSupply?: string | null; poNo?: string; vehicleNo?: string; ewayBillNo?: string;
 }
@@ -15,6 +19,9 @@ const day = (d: string) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "
 
 /** A paper-style bill: updates live in the editor and also shows saved bills. Three looks, same as the PDF. */
 export function BillPaper({ d }: { d: PaperData }) {
+  const { data: settings } = useSettings();
+  const logoId = "logoId" in d.supplier ? d.supplier.logoId : settings?.logoId;
+  const signatureId = "signatureId" in d.supplier ? d.supplier.signatureId : settings?.signatureId;
   const t = d.templateKey;
   const a = d.accentColor;
   const gst = d.type === "GST_INVOICE";
@@ -26,7 +33,13 @@ export function BillPaper({ d }: { d: PaperData }) {
     <div className={cn("overflow-hidden rounded-lg border border-border bg-white text-ink shadow-sm", small ? "text-[10px]" : "text-[11px]")}>
       <div className="flex items-start justify-between gap-4 p-5" style={head}>
         <div><p className={cn("font-bold", small ? "text-sm" : "text-lg")}>{gst ? "TAX INVOICE" : "BILL"}</p><p className="opacity-70">{d.number || "—"} · {day(d.date)}{d.dueDate ? ` · Due ${day(d.dueDate)}` : ""}</p></div>
-        <p className="text-right text-sm font-bold">{d.supplier.name}</p>
+        <div className="flex flex-col items-end gap-1">
+          {logoId && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={attachmentUrl(logoId)} alt="Company logo" className="h-10 max-w-[150px] object-contain" />
+          )}
+          <p className="text-right text-sm font-bold">{d.supplier.name}</p>
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-4 px-5 py-3">
         <div><p className="font-bold uppercase" style={{ color: a }}>From</p><p className="font-medium">{d.supplier.name}</p>{d.supplier.address && <p className="text-muted">{d.supplier.address}</p>}{gst && d.supplier.gstin && <p className="text-muted">GSTIN {d.supplier.gstin}</p>}</div>
@@ -62,6 +75,13 @@ export function BillPaper({ d }: { d: PaperData }) {
         </div>
       </div>
       {d.terms && <p className="border-t border-border/70 px-5 py-3 text-muted">{d.terms}</p>}
+      {signatureId && (
+        <div className="flex flex-col items-end px-5 pb-4 text-muted">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={attachmentUrl(signatureId)} alt="Signature" className="h-10 max-w-[140px] object-contain" />
+          <span className="border-t border-border/70 pt-0.5">Authorised signatory</span>
+        </div>
+      )}
     </div>
   );
 }

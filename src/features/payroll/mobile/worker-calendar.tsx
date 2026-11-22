@@ -1,4 +1,5 @@
 "use client";
+import { DatePickButton } from "@/ui/primitives/date-field";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { isoDate } from "@/shared/dates";
@@ -34,7 +35,7 @@ export function WorkerCalendar({ workerId, name }: { workerId: string; name: str
     <div className="mx-4 space-y-3">
       <div className="flex items-center justify-between">
         <button aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))} className="grid size-10 place-items-center rounded-full active:bg-surface"><ChevronLeft /></button>
-        <p className="font-semibold">{monthLabel(month)}</p>
+        <div className="flex items-center gap-1"><p className="font-semibold">{monthLabel(month)}</p><DatePickButton type="month" value={month} max={today.slice(0, 7)} label="Pick a month" className="size-9" onChange={setMonth} /></div>
         <button aria-label="Next month" disabled={month >= today.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))} className="grid size-10 place-items-center rounded-full active:bg-surface disabled:opacity-30"><ChevronRight /></button>
       </div>
 

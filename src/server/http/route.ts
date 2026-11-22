@@ -4,6 +4,7 @@ import { z, ZodError, type ZodType } from "zod";
 import { loadAdminCtx, loadTenantCtx, type AdminCtx, type TenantCtx } from "../auth/context";
 import type { Permission } from "../permissions";
 import { AppError } from "./errors";
+import { claimIdempotencyKey, completeIdempotencyKey, releaseIdempotencyKey } from "./idempotency";
 import { fail, ok } from "./respond";
 
 /** Return this from a list handler to get `{ data: items, meta: { nextCursor } }`. */
@@ -28,6 +29,11 @@ interface RouteOptions<A extends Auth, B, Q> {
   body?: B;
   /** Zod schema for the query string. */
   query?: Q;
+  /**
+   * Tenant routes only: honour an `Idempotency-Key` header. The first request runs; a repeat with the same key
+   * returns the stored response instead of running again (double taps, retries). Use on money-moving POSTs.
+   */
+  idempotent?: boolean;
   handler: (args: {
     ctx: CtxFor<A>;
     body: Out<B>;
@@ -65,12 +71,34 @@ export function route<A extends Auth, B extends ZodType | undefined = undefined,
       const query = opts.query ? opts.query.parse(Object.fromEntries(req.nextUrl.searchParams)) : undefined;
       const params = next?.params ? await next.params : {};
 
-      const result = await opts.handler({ ctx, body: body as Out<B>, query: query as Out<Q>, params, req });
+      let claimedKey: { orgId: string; key: string } | null = null;
+      if (opts.idempotent && opts.auth === "tenant") {
+        const key = req.headers.get("idempotency-key");
+        if (key) {
+          const orgId = (ctx as TenantCtx).orgId;
+          const claim = await claimIdempotencyKey(orgId, key, `${req.method} ${req.nextUrl.pathname}`);
+          if ("replay" in claim) {
+            return new Response(claim.replay.body, { status: claim.replay.status, headers: { "content-type": "application/json", "idempotent-replay": "true" } });
+          }
+          claimedKey = { orgId, key };
+        }
+      }
 
-      if (result instanceof Response) return result; // raw responses (files) pass through untouched
-      if (result instanceof Page) return ok(result.items, { meta: { nextCursor: result.nextCursor } });
-      if (result instanceof Created) return ok(result.data, { status: 201 });
-      return ok(result ?? { done: true });
+      let response: Response;
+      try {
+        const result = await opts.handler({ ctx, body: body as Out<B>, query: query as Out<Q>, params, req });
+        if (result instanceof Response) response = result; // raw responses (files) pass through untouched
+        else if (result instanceof Page) response = ok(result.items, { meta: { nextCursor: result.nextCursor } });
+        else if (result instanceof Created) response = ok(result.data, { status: 201 });
+        else response = ok(result ?? { done: true });
+      } catch (e) {
+        if (claimedKey) await releaseIdempotencyKey(claimedKey.orgId, claimedKey.key);
+        throw e;
+      }
+      if (claimedKey) {
+        await completeIdempotencyKey(claimedKey.orgId, claimedKey.key, { status: response.status, body: await response.clone().text() });
+      }
+      return response;
     } catch (e) {
       return fail(toAppError(e));
     }

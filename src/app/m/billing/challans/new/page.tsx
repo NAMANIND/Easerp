@@ -15,6 +15,7 @@ import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
 import { Chip } from "@/ui/primitives/chip";
 import { Field, Input } from "@/ui/primitives/input";
+import { PhotoField } from "@/features/uploads/photo-field";
 
 interface Line { name: string; qty: string; rate: string; unit?: string }
 const MODES = [["CASH", "Cash"], ["UPI", "UPI"], ["BANK", "Bank"], ["CHEQUE", "Cheque"]] as const;
@@ -35,6 +36,7 @@ function Flow() {
   const [lines, setLines] = useState<Line[]>([{ name: "", qty: "1", rate: "" }]);
   const [done, setDone] = useState<{ bookNo: string; billNo: string } | null>(null);
   const [paperOnly, setPaperOnly] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
   const [received, setReceived] = useState(false);
   const [recAmount, setRecAmount] = useState("");
   const [recMode, setRecMode] = useState<(typeof MODES)[number][0]>("CASH");
@@ -57,6 +59,7 @@ function Flow() {
   const m = useBillingMutation(() => api.post("/api/v1/challans", {
     customerId, bookNo: bk, billNo: bl, date,
     paperOnly,
+    attachmentId: photo ?? undefined,
     ...(amountOnly ? { amountOnly: toPaise(amount).toString() } : { items: lines.filter((l) => l.name && l.rate).map((l) => ({ name: l.name, qty: l.qty || "1", unit: l.unit || "nos", rate: toPaise(l.rate).toString() })) }),
     ...(received && Number(recAmount) > 0 ? { receivedNow: { amount: toPaise(recAmount).toString(), mode: recMode, accountId: account } } : {}),
   }));
@@ -68,7 +71,7 @@ function Flow() {
         <span className="grid size-20 place-items-center rounded-full bg-brand-soft text-brand"><Check size={40} strokeWidth={3} /></span>
         <div><h2 className="text-2xl font-bold">Challan {done.bookNo}/{done.billNo}</h2><p className="text-muted">{customer?.name}</p></div>
         <div className="w-full space-y-3">
-          <Button full size="lg" onClick={() => { setDone(null); setBillNo(""); setBookNo(""); setAmount(""); setLines([{ name: "", qty: "1", rate: "" }]); next.refetch(); }}>Add another for {customer?.name.split(" ")[0]}</Button>
+          <Button full size="lg" onClick={() => { setDone(null); setBillNo(""); setBookNo(""); setAmount(""); setPhoto(null); setLines([{ name: "", qty: "1", rate: "" }]); next.refetch(); }}>Add another for {customer?.name.split(" ")[0]}</Button>
           <Link href={`/billing/bills/new?customerId=${customerId}`} className="block rounded-xl border border-brand/30 bg-brand-soft py-3.5 font-semibold text-brand">Make the bill</Link>
           <Link href="/billing" className="block py-3 font-semibold text-muted">Done</Link>
         </div>
@@ -124,6 +127,7 @@ function Flow() {
           </div>
         )}
 
+        <PhotoField purpose="challan" label="Photo of the paper bill (optional)" hint="Take a picture of the paper challan, or choose one from your gallery." value={photo} onChange={setPhoto} />
         <div className="divide-y divide-border rounded-card border border-border">
           <label className="flex items-center justify-between px-4 py-3"><span><span className="block font-medium">Paper only</span><span className="block text-xs text-muted">No formal bill will be made for this challan</span></span><input type="checkbox" checked={paperOnly} onChange={(e) => setPaperOnly(e.target.checked)} className="size-5 accent-[var(--color-brand)]" /></label>
           <label className="flex items-center justify-between px-4 py-3"><span><span className="block font-medium">Money received now</span><span className="block text-xs text-muted">Record a payment along with this challan</span></span><input type="checkbox" checked={received} onChange={(e) => setReceived(e.target.checked)} className="size-5 accent-[var(--color-brand)]" /></label>

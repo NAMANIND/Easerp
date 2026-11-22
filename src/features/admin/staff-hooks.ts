@@ -14,3 +14,6 @@ export function useSetStaffActive() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (v: { id: string; active: boolean }) => api.patch(`/api/admin/admins/${v.id}`, { active: v.active }), onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-staff"] }) });
 }
+export function useResetStaffPassword() {
+  return useMutation({ mutationFn: (v: { id: string; password: string }) => api.post(`/api/admin/admins/${v.id}/password`, { password: v.password }) });
+}

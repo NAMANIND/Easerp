@@ -7,5 +7,5 @@ import { adminLogin } from "@/server/modules/auth/service";
 export const POST = route({
   auth: "public",
   body: adminLoginBody,
-  handler: ({ body, req }) => adminLogin(body.email, body.password, clientMeta(req)),
+  handler: ({ body, req }) => adminLogin(body.email, body.password, body.code, clientMeta(req)),
 });

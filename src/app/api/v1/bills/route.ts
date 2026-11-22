@@ -16,6 +16,7 @@ export const GET = route({
 /** POST /api/v1/bills — from challanIds and/or explicit items; GST invoice (CGST+SGST or IGST) or simple bill. */
 export const POST = route({
   auth: "tenant",
+  idempotent: true,
   permission: "billing:bill",
   body: createBillBody,
   handler: async ({ ctx, body }) => new Created(await createBill(ctx, body)),

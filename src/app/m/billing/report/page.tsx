@@ -1,4 +1,6 @@
 "use client";
+import { CalendarDays } from "lucide-react";
+import { DateRange } from "@/ui/primitives/date-field";
 import { useState } from "react";
 import { useBillingReport } from "@/features/billing/hooks";
 import { addDays, isoDate } from "@/shared/dates";
@@ -21,13 +23,15 @@ const PERIODS = [["month", "This month"], ["last", "Last month"], ["30", "Last 3
 /** Billing report: sales, GST, collected, outstanding, ageing, by customer, top items. */
 export default function BillingReportPage() {
   const [kind, setKind] = useState<string>("month");
-  const [from, to] = range(kind);
+  const [custom, setCustom] = useState({ from: isoDate(), to: isoDate() });
+  const [from, to] = kind === "custom" ? [custom.from, custom.to] : range(kind);
   const { data: r, isLoading } = useBillingReport(from, to);
   return (
     <>
       <AppBar back title="Billing report" />
       <main className="space-y-6 pb-8">
-        <div className="no-scrollbar flex gap-2 overflow-x-auto px-4">{PERIODS.map(([v, l]) => <Chip key={v} active={kind === v} onClick={() => setKind(v)}>{l}</Chip>)}</div>
+        <div className="no-scrollbar flex gap-2 overflow-x-auto px-4">{PERIODS.map(([v, l]) => <Chip key={v} active={kind === v} onClick={() => setKind(v)}>{l}</Chip>)}<Chip active={kind === "custom"} onClick={() => setKind("custom")}><CalendarDays size={14} className="mr-1.5 inline" />Custom</Chip></div>
+        {kind === "custom" && <div className="mx-4"><DateRange from={custom.from} to={custom.to} max={isoDate()} onChange={setCustom} /></div>}
         {isLoading || !r ? <ListSkeleton rows={4} /> : (
           <>
             <div className="mx-4 grid grid-cols-2 gap-3">

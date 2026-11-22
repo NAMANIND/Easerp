@@ -10,10 +10,21 @@ export class ApiError extends Error {
 
 export interface Paged<T> { items: T[]; nextCursor: string | null }
 
+/** A fresh unique key per write. Works on plain-http dev origins too, where crypto.randomUUID is unavailable. */
+function newIdempotencyKey(): string {
+  const c = globalThis.crypto;
+  if (typeof c?.randomUUID === "function") return c.randomUUID();
+  const b = c.getRandomValues(new Uint8Array(16));
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<{ data: T; meta?: { nextCursor?: string | null } }> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["content-type"] = "application/json";
+  if (method === "POST") headers["idempotency-key"] = newIdempotencyKey();
   const res = await fetch(path, {
     method,
-    headers: body === undefined ? undefined : { "content-type": "application/json" },
+    headers: Object.keys(headers).length ? headers : undefined,
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: "same-origin",
   });

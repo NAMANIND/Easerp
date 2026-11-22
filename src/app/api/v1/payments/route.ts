@@ -16,6 +16,7 @@ export const GET = route({
 /** POST /api/v1/payments — apply {mode:"oldest"} or {mode:"bill",billId}; creates a Fund; leftover is advance credit. */
 export const POST = route({
   auth: "tenant",
+  idempotent: true,
   permission: "billing:payment",
   body: createPaymentBody,
   handler: async ({ ctx, body }) => new Created(await createPayment(ctx, body)),

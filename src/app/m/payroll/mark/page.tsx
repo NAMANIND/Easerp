@@ -1,4 +1,5 @@
 "use client";
+import { DatePickButton } from "@/ui/primitives/date-field";
 import Link from "next/link";
 import { useState } from "react";
 import { Check, ChevronLeft, ChevronRight, HandCoins, MessageSquare, Plus, X } from "lucide-react";
@@ -216,7 +217,7 @@ export default function MarkAttendance() {
       <main className="space-y-6 px-4 pt-2">
         <div className="flex items-center justify-between rounded-card border border-border p-2">
           <button aria-label="Previous day" className="grid size-11 place-items-center rounded-full active:bg-surface" onClick={() => { setDate(addDays(date, -1)); reset(); }}><ChevronLeft /></button>
-          <div className="text-center"><p className="text-lg font-semibold">{dayLabel(date)}</p><p className="text-xs text-muted">{date}</p></div>
+          <div className="flex items-center gap-1"><DatePickButton value={date} max={isoDate()} label="Pick a date" onChange={(v) => { setDate(v); reset(); }} /><div className="text-center"><p className="text-lg font-semibold">{dayLabel(date)}</p><p className="text-xs text-muted">{date}</p></div></div>
           <button aria-label="Next day" className="grid size-11 place-items-center rounded-full active:bg-surface disabled:opacity-30" disabled={date >= isoDate()} onClick={() => { setDate(addDays(date, 1)); reset(); }}><ChevronRight /></button>
         </div>
         {overview && overview.sitesTotal > 0 && (

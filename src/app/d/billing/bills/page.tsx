@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { BillStatusPill, FilterTabs, downloadCsv, rupees, useDebounced } from "@/features/billing/desktop/common";
-import { useBillsList } from "@/features/billing/hooks";
+import { useBillPages } from "@/features/billing/desktop/lists";
 import { shortDate } from "@/shared/dates";
 import { DataTable, PageHeader, Panel } from "@/ui/desktop/page";
+import { LoadMore } from "@/ui/desktop/paging";
 import { Amount } from "@/ui/mobile/money";
 import { Button } from "@/ui/primitives/button";
 
@@ -16,11 +17,11 @@ export default function BillsPage() {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [f, setF] = useState<(typeof FILTERS)[number][0]>("");
-  const { data, isLoading } = useBillsList({ q: useDebounced(q), paymentStatus: f });
+  const { items: data, isLoading, hasMore, fetchingMore, loadMore } = useBillPages({ q: useDebounced(q), paymentStatus: f });
   const outstanding = (data ?? []).reduce((s, b) => s + (b.status === "ACTIVE" && b.payment ? BigInt(b.payment.outstanding) : 0n), 0n);
   return (
     <>
-      <PageHeader title="Bills" description={data ? `${data.length} shown · ₹${(Number(outstanding) / 100).toLocaleString("en-IN")} outstanding` : undefined}
+      <PageHeader title="Bills" description={data ? `${data.length}${hasMore ? "+" : ""} shown · ₹${(Number(outstanding) / 100).toLocaleString("en-IN")} outstanding` : undefined}
         actions={<>
           <Button size="sm" variant="outline" disabled={!data?.length} onClick={() => downloadCsv("bills.csv", ["Bill", "Customer", "Date", "Due", "Status", "Total", "Outstanding"], (data ?? []).map((b) => [b.number, b.customer.name, b.date.slice(0, 10), b.dueDate.slice(0, 10), b.status === "VOID" ? "Void" : b.payment?.status ?? "", rupees(b.total), b.payment && b.status === "ACTIVE" ? rupees(b.payment.outstanding) : "0.00"]))}>Export CSV</Button>
           <Link href="/billing/bills/new"><Button size="sm"><Plus size={16} />Make bill</Button></Link>
@@ -40,6 +41,7 @@ export default function BillsPage() {
             { key: "o", header: "Outstanding", align: "right", cell: (b) => b.payment && b.status === "ACTIVE" && BigInt(b.payment.outstanding) > 0n ? <Amount paise={b.payment.outstanding} /> : <span className="text-muted">—</span> },
             { key: "t", header: "Total", align: "right", cell: (b) => <Amount paise={b.total} className="font-semibold" /> },
           ]} />
+        <LoadMore count={data?.length ?? 0} hasMore={hasMore} loading={fetchingMore} onMore={loadMore} />
       </Panel>
     </>
   );

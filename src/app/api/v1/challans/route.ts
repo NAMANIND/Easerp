@@ -16,6 +16,7 @@ export const GET = route({
 /** POST /api/v1/challans — book + bill number (duplicates rejected), items or amountOnly, optional receivedNow payment. */
 export const POST = route({
   auth: "tenant",
+  idempotent: true,
   permission: "billing:challan",
   body: createChallanBody,
   handler: async ({ ctx, body }) => new Created(await createChallan(ctx, body)),

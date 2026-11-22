@@ -10,6 +10,7 @@ import { useAccounts } from "@/features/money/hooks";
 import { api, ApiError } from "@/shared/api-client";
 import { isoDate } from "@/shared/dates";
 import { toPaise } from "@/shared/money";
+import { PhotoField } from "@/features/uploads/photo-field";
 import { DField, DInput, DSelect, Toggle } from "@/ui/desktop/controls";
 import { PageHeader, Panel } from "@/ui/desktop/page";
 import { toast } from "@/ui/mobile/toast";
@@ -36,6 +37,7 @@ function Form() {
   const [amount, setAmount] = useState("");
   const [lines, setLines] = useState<Line[]>([blank()]);
   const [paperOnly, setPaperOnly] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
   const [received, setReceived] = useState(false);
   const [recAmount, setRecAmount] = useState("");
   const [recMode, setRecMode] = useState<(typeof MODES)[number][0]>("CASH");
@@ -57,13 +59,13 @@ function Form() {
   }
 
   const m = useBillingMutation(() => api.post("/api/v1/challans", {
-    customerId: customer!.id, bookNo: bk, billNo: bl, date, paperOnly,
+    customerId: customer!.id, bookNo: bk, billNo: bl, date, paperOnly, attachmentId: photo ?? undefined,
     ...(amountOnly ? { amountOnly: toPaise(amount).toString() } : { items: lines.filter((l) => l.name && Number(l.rate) > 0).map((l) => ({ name: l.name, qty: l.qty || "1", unit: l.unit || "nos", rate: toPaise(l.rate).toString() })) }),
     ...(received && Number(recAmount) > 0 ? { receivedNow: { amount: toPaise(recAmount).toString(), mode: recMode, accountId: account } } : {}),
   }));
   const valid = !!customer && !!bk && !!bl && total > 0 && (!received || Number(recAmount) > 0);
   const save = () => m.mutate(undefined as never, {
-    onSuccess: () => { setSaved(`${bk}/${bl}`); toast(`Challan ${bk}/${bl} saved`); setBillNo(""); setAmount(""); setRecAmount(""); setReceived(false); setLines([blank()]); next.refetch(); },
+    onSuccess: () => { setSaved(`${bk}/${bl}`); toast(`Challan ${bk}/${bl} saved`); setBillNo(""); setPhoto(null); setAmount(""); setRecAmount(""); setReceived(false); setLines([blank()]); next.refetch(); },
     onError: (e) => toast(e instanceof ApiError ? e.message : "Could not save", { tone: "error" }),
   });
 
@@ -111,6 +113,9 @@ function Form() {
         </div>
 
         <aside className="space-y-5 lg:sticky lg:top-20 lg:self-start">
+          <Panel title="Photo of the paper bill">
+            <div className="p-5"><PhotoField variant="desktop" purpose="challan" label="Attach a photo or PDF" hint="Optional. Opens full size from the challan later." value={photo} onChange={setPhoto} /></div>
+          </Panel>
           <Panel title="Options">
             <div className="space-y-4 p-5">
               <div className="flex items-center justify-between"><div><p className="text-sm font-medium">Paper only</p><p className="text-xs text-muted">No formal bill will be made</p></div><Toggle checked={paperOnly} onChange={setPaperOnly} label="Paper only" /></div>

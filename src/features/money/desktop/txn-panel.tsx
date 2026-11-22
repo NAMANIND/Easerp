@@ -9,6 +9,7 @@ import { formatINR, toPaise } from "@/shared/money";
 import { useMe } from "@/shared/use-me";
 import { useSites } from "@/features/payroll/hooks";
 import { Button } from "@/ui/primitives/button";
+import { AttachmentThumb } from "@/features/uploads/attachment-thumb";
 import { Amount } from "@/ui/mobile/money";
 import { toast } from "@/ui/mobile/toast";
 import { DField, DInput, DSelect } from "@/ui/desktop/controls";
@@ -52,6 +53,12 @@ function View({ txn, detail, go }: { txn: Txn; detail: TxnDetail | undefined; go
         ["Source", txn.source === "MANUAL" ? null : txn.source.charAt(0) + txn.source.slice(1).toLowerCase()],
         ["Voided", txn.voidedAt ? txn.voidReason ?? "Yes" : null],
       ]} />
+      {(txn as unknown as { attachmentId?: string | null }).attachmentId && (
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Bill photo</p>
+          <AttachmentThumb id={(txn as unknown as { attachmentId: string }).attachmentId} alt="Bill photo" className="h-32 w-full max-w-[220px]" />
+        </div>
+      )}
       {txn.direction === "IN" && txn.fund && (
         <div className="flex items-center gap-3 rounded-lg bg-brand-soft/60 p-4">
           <PiggyBank className="shrink-0 text-brand" />

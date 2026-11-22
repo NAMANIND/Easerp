@@ -1,7 +1,7 @@
 "use client";
 import { use, useState } from "react";
 import Link from "next/link";
-import { FilePlus2, FileText, HandCoins, Pencil, Share2 } from "lucide-react";
+import { FilePlus2, FileText, HandCoins, Pencil, Printer, Share2 } from "lucide-react";
 import { useBillsList, useChallans, useCustomerDetail, useBillingMutation, usePayments, useStatement } from "@/features/billing/hooks";
 import { CustomerSheet } from "@/features/billing/mobile/customer-sheet";
 import { PaymentSheet } from "@/features/billing/mobile/payment-sheet";
@@ -10,6 +10,7 @@ import { BillBadge } from "@/features/billing/mobile/bill-badge";
 import { api, ApiError } from "@/shared/api-client";
 import { shortDate } from "@/shared/dates";
 import { formatINR } from "@/shared/money";
+import { usePrintStatement } from "@/ui/desktop/print-statement";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Avatar, Badge, EmptyState, ListSkeleton, Row, Section } from "@/ui/mobile/list";
 import { Amount } from "@/ui/mobile/money";
@@ -38,6 +39,7 @@ async function shareText(title: string, text: string) {
 export default function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { data: s, isLoading } = useStatement(id);
+  const printStatement = usePrintStatement();
   const { data: detail } = useCustomerDetail(id);
   const [tab, setTab] = useState<Tab>("overview");
   const [pay, setPay] = useState(false);
@@ -79,7 +81,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
           {tab === "payments" && <PaymentsTab customerId={id} />}
           {tab === "statement" && (
             <>
-              <div className="px-4"><Button full variant="soft" onClick={() => shareText(`Statement ${s.customer.name}`, statementText(s))}><Share2 size={18} />Share statement</Button></div>
+              <div className="grid grid-cols-2 gap-2 px-4"><Button variant="soft" onClick={() => printStatement(s)}><Printer size={18} />Print</Button><Button variant="soft" onClick={() => shareText(`Statement ${s.customer.name}`, statementText(s))}><Share2 size={18} />Share</Button></div>
               <Section>
                 {[...s.entries].reverse().map((e, i) => (
                   <Row key={i} chevron={false} title={e.label} subtitle={shortDate(e.date)}

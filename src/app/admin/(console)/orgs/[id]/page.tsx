@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { use, useState } from "react";
-import { ChevronLeft, Eye, PauseCircle, PlayCircle } from "lucide-react";
+import { Archive, ChevronLeft, Eye, PauseCircle, PlayCircle, RotateCcw } from "lucide-react";
 import { useOrg, useOrgMutation } from "@/features/admin/orgs-hooks";
 import { api, ApiError } from "@/shared/api-client";
 import { Button } from "@/ui/primitives/button";
@@ -27,12 +27,16 @@ export default function OrgDetailPage({ params }: { params: Promise<{ id: string
   const [tab, setTab] = useState<Tab>("overview");
   const [viewAs, setViewAs] = useState(false);
   const [status, setStatus] = useState(false);
+  const [archiving, setArchiving] = useState(false);
 
   const impersonate = useOrgMutation(({ reason, readOnly }: { reason: string; readOnly: boolean }) => api.post(`/api/admin/orgs/${id}/impersonate`, { reason, readOnly }));
-  const toggle = useOrgMutation(({ reason }: { reason: string }) => api.post(`/api/admin/orgs/${id}/${org?.status === "ACTIVE" ? "suspend" : "reactivate"}`, { reason }));
+  // Active -> suspend, Archived -> restore, Suspended -> reactivate.
+  const toggle = useOrgMutation(({ reason }: { reason: string }) => api.post(`/api/admin/orgs/${id}/${org?.status === "ACTIVE" ? "suspend" : org?.status === "ARCHIVED" ? "restore" : "reactivate"}`, { reason }));
+  const archive = useOrgMutation(({ reason }: { reason: string }) => api.post(`/api/admin/orgs/${id}/archive`, { reason }));
 
   if (error instanceof ApiError) return <p className="py-20 text-center text-muted">{error.status === 404 ? "Organization not found." : error.message}</p>;
   const active = org?.status === "ACTIVE";
+  const archived = org?.status === "ARCHIVED";
 
   return (
     <>
@@ -47,7 +51,7 @@ export default function OrgDetailPage({ params }: { params: Promise<{ id: string
         {org && (
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" disabled={!active} onClick={() => setViewAs(true)}><Eye size={16} />View as org</Button>
-            <Button variant={active ? "outline" : "soft"} size="sm" onClick={() => setStatus(true)}>{active ? <><PauseCircle size={16} />Suspend</> : <><PlayCircle size={16} />Reactivate</>}</Button>
+            <Button variant={active ? "outline" : "soft"} size="sm" onClick={() => setStatus(true)}>{active ? <><PauseCircle size={16} />Suspend</> : archived ? <><RotateCcw size={16} />Restore</> : <><PlayCircle size={16} />Reactivate</>}</Button>
           </div>
         )}
       </header>
@@ -67,7 +71,7 @@ export default function OrgDetailPage({ params }: { params: Promise<{ id: string
           {tab === "users" && <UsersTab org={org} />}
           {tab === "settings" && <SettingsTab org={org} />}
           {tab === "audit" && <AuditTab orgId={org.id} />}
-          {tab === "danger" && <DangerTab org={org} onChangeStatus={() => setStatus(true)} />}
+          {tab === "danger" && <DangerTab org={org} onChangeStatus={() => setStatus(true)} onArchive={() => setArchiving(true)} />}
         </>
       )}
 
@@ -77,9 +81,12 @@ export default function OrgDetailPage({ params }: { params: Promise<{ id: string
           onSuccess: () => { setViewAs(false); window.open("/", "_blank"); toast("Opened in a new tab. End it from the audit trail or sign out of the tab."); },
           onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }),
         })} />
-      <ReasonModal open={status} onClose={() => setStatus(false)} title={active ? "Suspend organization" : "Reactivate organization"} danger={active} confirmLabel={active ? "Suspend" : "Reactivate"} busy={toggle.isPending}
-        description={active ? "Everyone in this business is signed out and cannot sign in. Their data is kept untouched." : "People in this business can sign in again."}
-        onConfirm={(reason) => toggle.mutate({ reason }, { onSuccess: () => { setStatus(false); toast(active ? "Organization suspended" : "Organization reactivated"); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })} />
+      <ReasonModal open={status} onClose={() => setStatus(false)} title={active ? "Suspend organization" : archived ? "Restore organization" : "Reactivate organization"} danger={active} confirmLabel={active ? "Suspend" : archived ? "Restore" : "Reactivate"} busy={toggle.isPending}
+        description={active ? "Everyone in this business is signed out and cannot sign in. Their data is kept untouched." : archived ? "The organization returns to Active and people can sign in again." : "People in this business can sign in again."}
+        onConfirm={(reason) => toggle.mutate({ reason }, { onSuccess: () => { setStatus(false); toast(active ? "Organization suspended" : archived ? "Organization restored" : "Organization reactivated"); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })} />
+      <ReasonModal open={archiving} onClose={() => setArchiving(false)} title="Archive organization" danger confirmLabel="Archive" busy={archive.isPending}
+        description="Archiving retires this business: everyone is signed out and it moves out of the main list. Nothing is deleted, and you can restore it later."
+        onConfirm={(reason) => archive.mutate({ reason }, { onSuccess: () => { setArchiving(false); toast("Organization archived"); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })} />
     </>
   );
 }

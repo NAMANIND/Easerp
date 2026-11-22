@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/ui/primitives/select";
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -7,7 +8,8 @@ import { useBill, useBillingMutation } from "@/features/billing/hooks";
 import { blankLine, isValidLine, paiseToRupees, pricingBody, type DiscountMode, type EditExtra, type EditLine } from "@/features/billing/mobile/edit-helpers";
 import type { BillFull, BillPreviewResult } from "@/features/billing/types";
 import { api, ApiError } from "@/shared/api-client";
-import { STATE_CODES } from "@/shared/gst";
+import { checkGstin, STATE_CODES } from "@/shared/gst";
+import { shipToForm, shipToPayload, shipToProblem, type ShipToForm } from "@/shared/ship-to";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { ListSkeleton } from "@/ui/mobile/list";
 import { Amount } from "@/ui/mobile/money";
@@ -47,6 +49,9 @@ function EditForm({ bill }: { bill: BillFull }) {
   const [poNo, setPoNo] = useState(bill.poNo ?? "");
   const [vehicle, setVehicle] = useState(bill.vehicleNo ?? "");
   const [eway, setEway] = useState(bill.ewayBillNo ?? "");
+  const [reverse, setReverse] = useState(bill.reverseCharge);
+  const [ship, setShip] = useState<ShipToForm>(shipToForm(bill.shipToSnapshot));
+  const shipProblem = gst ? shipToProblem(shipToPayload(ship)) : null;
   const [notes, setNotes] = useState(bill.notes ?? "");
   const [terms, setTerms] = useState(bill.terms ?? "");
 
@@ -62,7 +67,7 @@ function EditForm({ bill }: { bill: BillFull }) {
 
   const save = useBillingMutation(() => api.patch(`/api/v1/bills/${bill.id}`, {
     number: number.trim() || undefined, date, dueDate, mergeItems: merge, notes: notes.trim() || null, terms: terms.trim() || null,
-    ...(gst ? { poNo: poNo.trim() || null, vehicleNo: vehicle.trim() || null, ewayBillNo: eway.trim() || null } : {}),
+    ...(gst ? { poNo: poNo.trim() || null, vehicleNo: vehicle.trim() || null, ewayBillNo: eway.trim() || null, reverseCharge: reverse, shipTo: shipToPayload(ship) } : {}),
     ...pricing,
   }));
 
@@ -79,10 +84,10 @@ function EditForm({ bill }: { bill: BillFull }) {
           <Field label="Due date"><Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></Field>
           {gst && (
             <Field label="Place of supply">
-              <select value={place} onChange={(e) => setPlace(e.target.value)} className="h-12 w-full rounded-xl border border-border bg-bg px-3 text-base outline-none focus:border-brand">
+              <Select value={place} onChange={(e) => setPlace(e.target.value)}>
                 <option value="">Customer&apos;s state</option>
                 {Object.entries(STATE_CODES).map(([c, n]) => <option key={c} value={c}>{n}</option>)}
-              </select>
+              </Select>
             </Field>
           )}
         </div>
@@ -148,6 +153,36 @@ function EditForm({ bill }: { bill: BillFull }) {
             </div>
           </div>
         )}
+        {gst && (
+          <div className="space-y-3">
+            <label className="flex items-center justify-between rounded-card border border-border px-4 py-3">
+              <span><span className="block font-medium">Reverse charge</span><span className="block text-xs text-muted">The buyer pays the GST instead of you</span></span>
+              <input type="checkbox" checked={reverse} onChange={(e) => setReverse(e.target.checked)} className="size-5 accent-[var(--color-brand)]" />
+            </label>
+            <div className="space-y-3 rounded-card border border-border p-4">
+              <label className="flex items-center justify-between">
+                <span><span className="block font-medium">Deliver to the buyer&apos;s address</span><span className="block text-xs text-muted">Turn off to print a different ship-to</span></span>
+                <input type="checkbox" checked={ship.same} onChange={(e) => setShip({ ...ship, same: e.target.checked })} className="size-5 accent-[var(--color-brand)]" />
+              </label>
+              {!ship.same && (
+                <>
+                  <Field label="Deliver to (name)"><Input value={ship.name} onChange={(e) => setShip({ ...ship, name: e.target.value })} /></Field>
+                  <Field label="Delivery address"><textarea rows={2} value={ship.address} onChange={(e) => setShip({ ...ship, address: e.target.value })} className={area} /></Field>
+                  <Field label="Delivery GSTIN (optional)" error={ship.gstin && !checkGstin(ship.gstin.toUpperCase()).valid && ship.gstin.length === 15 ? "Not a valid GSTIN" : undefined}>
+                    <Input value={ship.gstin} maxLength={15} autoCapitalize="characters" onChange={(e) => setShip({ ...ship, gstin: e.target.value.toUpperCase() })} />
+                  </Field>
+                  <Field label="Delivery state">
+                    <Select value={ship.stateCode} onChange={(e) => setShip({ ...ship, stateCode: e.target.value })}>
+                      <option value="">Same as the GSTIN or buyer</option>
+                      {Object.entries(STATE_CODES).map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+                    </Select>
+                  </Field>
+                  {shipProblem && <p role="alert" className="text-sm text-danger">{shipProblem}</p>}
+                </>
+              )}
+            </div>
+          </div>
+        )}
         <Field label="Notes"><textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className={area} /></Field>
         <Field label="Terms for this bill"><textarea rows={3} value={terms} onChange={(e) => setTerms(e.target.value)} className={area} /></Field>
 
@@ -168,7 +203,7 @@ function EditForm({ bill }: { bill: BillFull }) {
             <p className="text-xs text-muted">{p.amountInWords}</p>
           </div>
         ) : <p className="text-center text-sm text-muted">{valid ? "Working out totals…" : "Add at least one item with a rate"}</p>}
-        <Button full size="lg" disabled={!valid || !p || save.isPending || !number.trim()}
+        <Button full size="lg" disabled={!valid || !p || save.isPending || !number.trim() || !!shipProblem}
           onClick={() => save.mutate(undefined as never, { onSuccess: () => { toast("Bill saved"); router.replace(`/billing/bills/${bill.id}`); }, onError: (e) => toast(e instanceof ApiError ? (e.fields ? Object.values(e.fields)[0]! : e.message) : "Could not save", { tone: "error" }) })}>
           Save changes
         </Button>

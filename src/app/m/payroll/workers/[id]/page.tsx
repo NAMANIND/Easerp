@@ -1,4 +1,5 @@
 "use client";
+import { DateRange } from "@/ui/primitives/date-field";
 import Link from "next/link";
 import { use, useState } from "react";
 import { CalendarDays, Gift, HandCoins, Pencil, Plus, Receipt, Share2, Undo2, Wallet } from "lucide-react";
@@ -21,10 +22,11 @@ import { Sheet } from "@/ui/primitives/sheet";
 
 type Tab = "overview" | "attendance" | "statement" | "details";
 type Sheets = null | "pay" | "advance" | "bonus" | "correction" | "returned" | "edit" | "left" | "site";
-type Range = "month" | "last" | "all";
+type Range = "month" | "last" | "all" | "custom";
 
-function rangeOf(r: Range): { from?: string; to?: string; label: string } {
+function rangeOf(r: Range, custom?: { from: string; to: string }): { from?: string; to?: string; label: string } {
   const month = isoDate().slice(0, 7);
+  if (r === "custom" && custom) return { from: custom.from, to: custom.to, label: `${custom.from} to ${custom.to}` };
   if (r === "month") return { from: `${month}-01`, label: "This month" };
   if (r === "last") { const m = shiftMonth(month, -1); return { from: `${m}-01`, to: `${m}-${daysInMonth(m)}`, label: "Last month" }; }
   return { label: "All" };
@@ -37,7 +39,8 @@ export default function WorkerPage({ params }: { params: Promise<{ id: string }>
   const [tab, setTab] = useState<Tab>("overview");
   const [sheet, setSheet] = useState<Sheets>(null);
   const [range, setRange] = useState<Range>("month");
-  const r = rangeOf(range);
+  const [custom, setCustom] = useState({ from: isoDate().slice(0, 7) + "-01", to: isoDate() });
+  const r = rangeOf(range, custom);
   const { data: statement } = useLedger(id, { from: r.from, to: r.to });
   const [entry, setEntry] = useState<LedgerEntry | null>(null);
   const [voidId, setVoidId] = useState<string | null>(null);
@@ -104,8 +107,10 @@ export default function WorkerPage({ params }: { params: Promise<{ id: string }>
           <>
             <div className="flex items-center gap-2 px-4">
               {(["month", "last", "all"] as const).map((v) => <Chip key={v} active={range === v} onClick={() => setRange(v)}>{rangeOf(v).label}</Chip>)}
+              <Chip active={range === "custom"} onClick={() => setRange("custom")}><CalendarDays size={14} className="mr-1.5 inline" />Custom</Chip>
               <button onClick={share} aria-label="Share statement" className="ml-auto grid size-10 place-items-center rounded-full text-brand active:bg-surface"><Share2 size={20} /></button>
             </div>
+            {range === "custom" && <div className="px-4"><DateRange from={custom.from} to={custom.to} max={isoDate()} onChange={setCustom} /></div>}
             {statement && BigInt(statement.openingBalance) !== 0n && <p className="px-5 text-sm text-muted">Balance brought forward <Amount paise={statement.openingBalance} className="font-semibold text-ink" /></p>}
             {stEntries.length === 0 ? <EmptyState title="No entries in this period" /> : <Section>{stEntries.map((e) => <EntryRow key={e.id} e={e} onClick={() => setEntry(e)} />)}</Section>}
           </>

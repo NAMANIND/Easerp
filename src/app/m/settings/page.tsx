@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Boxes, Building2, FileText, Landmark, LogOut, MapPin, ShieldCheck, Tags, UserPlus, Users, Link2 } from "lucide-react";
+import { Boxes, Building2, FileText, Landmark, KeyRound, LogOut, MapPin, ShieldCheck, Tags, UserPlus, Users, Link2 } from "lucide-react";
 import { useSettings } from "@/features/settings/hooks";
 import { api } from "@/shared/api-client";
 import { useMe } from "@/shared/use-me";
@@ -39,7 +39,8 @@ export default function SettingsHome() {
             <Row href="/settings/roles" leading={<ShieldCheck className="text-brand" />} title="Roles" subtitle="What each role can do" />
           </Section>
         )}
-        <Section>
+        <Section title="You">
+          <Row href="/settings/account" leading={<KeyRound className="text-brand" />} title="Account & password" subtitle="Change password, sign out other devices" />
           <Row onClick={async () => { await api.post("/api/v1/auth/logout"); router.replace("/login"); router.refresh(); }} chevron={false}
             leading={<LogOut className="text-danger" />} title={<span className="text-danger">Sign out</span>} subtitle={me?.user.email ?? undefined} />
         </Section>

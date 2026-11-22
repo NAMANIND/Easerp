@@ -1,5 +1,12 @@
 # Easerp – Build Specification (v0.4)
 
+> **Status note (read first).** This document is the original plan. The built app follows it closely, with these deliberate differences:
+> - **Auth** uses our own opaque-token sessions with argon2 passwords (`src/server/auth`), not Better Auth. Phone/email OTP is not built; login is email or phone + password, plus invite links.
+> - **Tenant isolation** is enforced by the organization-scoped Prisma client (`src/server/db/tenant.ts`), not by Postgres row-level security. RLS could be added later as a second layer.
+> - **Routing** uses Next.js 16 `proxy.ts` (formerly middleware) rewriting to `app/m/*` and `app/d/*`; Super Admin lives at `app/admin/*`.
+> - **Jobs / PDFs / files:** bill PDFs are rendered in-process with `@react-pdf/renderer`; there is no job queue. File uploads use a storage provider that defaults to local disk.
+> - **Models/endpoints** evolved (see `prisma/schema.prisma` and the route files). `docs/API-GUIDE.md` and `docs/STATUS.md` are the current truth.
+
 **Audience:** the engineer or AI session that will build the production app. This document is the single entry point. Nothing is built yet; `prototype/` is a clickable HTML reference only.
 
 **Source of truth, in order:** this document → [`schema.prisma`](schema.prisma) → the module specs ([PAYROLL](PAYROLL-SPEC.md), [BILLING](BILLING-SPEC.md), [EXPENSES](EXPENSES-SPEC.md), [QUICK-ENTRY](QUICK-ENTRY.md)) → [ARCHITECTURE.md](ARCHITECTURE.md) (v0.3, superseded where this file differs) → the `prototype/` screens for look and flow.

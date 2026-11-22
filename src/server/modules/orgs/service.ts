@@ -19,7 +19,8 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").repla
 
 export async function listOrgs(query: z.infer<typeof listOrgsQuery>) {
   const where: Prisma.OrganizationWhereInput = {
-    ...(query.status && { status: query.status }),
+    // Archived organizations are hidden unless asked for.
+    status: query.status ?? { not: "ARCHIVED" },
     ...(query.planId && { planId: query.planId }),
     ...(query.q && { OR: [{ name: { contains: query.q, mode: "insensitive" } }, { slug: { contains: query.q, mode: "insensitive" } }] }),
   };
@@ -98,7 +99,7 @@ export async function updateOrgSettings(ctx: AdminCtx, id: string, raw: OrgSetti
   return updated;
 }
 
-export async function setOrgStatus(ctx: AdminCtx, id: string, status: "ACTIVE" | "SUSPENDED" | "ARCHIVED", reason: string) {
+export async function setOrgStatus(ctx: AdminCtx, id: string, status: "ACTIVE" | "SUSPENDED" | "ARCHIVED", reason: string, action?: string) {
   const org = await getOrg(id);
   if (org.status === status) throw invalidState(`Organization is already ${status.toLowerCase()}`);
   const updated = await db.organization.update({
@@ -106,7 +107,7 @@ export async function setOrgStatus(ctx: AdminCtx, id: string, status: "ACTIVE" |
     data: { status, suspendedAt: status === "ACTIVE" ? null : new Date(), suspendReason: status === "ACTIVE" ? null : reason },
   });
   if (status !== "ACTIVE") await db.session.deleteMany({ where: { kind: "TENANT", activeOrgId: id } });
-  await audit({ orgId: id, actorUserId: ctx.user.id, actorIsAdmin: true, action: `org.${status === "ACTIVE" ? "reactivate" : status.toLowerCase()}`, entityType: "organization", entityId: id, before: { status: org.status }, after: { status }, reason });
+  await audit({ orgId: id, actorUserId: ctx.user.id, actorIsAdmin: true, action: action ?? `org.${status === "ACTIVE" ? "reactivate" : status.toLowerCase()}`, entityType: "organization", entityId: id, before: { status: org.status }, after: { status }, reason });
   return updated;
 }
 
@@ -175,4 +176,18 @@ export async function endImpersonation(ctx: AdminCtx) {
   await db.session.deleteMany({ where: { kind: "TENANT", userId: ctx.user.id, impersonationId: { not: null } } });
   for (const i of open) await audit({ orgId: i.orgId, actorUserId: ctx.user.id, actorIsAdmin: true, action: "impersonation.end", entityType: "organization", entityId: i.orgId });
   return { ended: open.length };
+}
+
+/** Retire an organization: like suspending (everyone signed out, no logins) but filed away from the main list. */
+export async function archiveOrg(ctx: AdminCtx, id: string, reason: string) {
+  const org = await getOrg(id);
+  if (org.status === "ARCHIVED") throw invalidState("Organization is already archived");
+  return setOrgStatus(ctx, id, "ARCHIVED", reason, "org.archive");
+}
+
+/** Bring an archived organization back to Active. */
+export async function restoreOrg(ctx: AdminCtx, id: string, reason: string) {
+  const org = await getOrg(id);
+  if (org.status !== "ARCHIVED") throw invalidState("Only an archived organization can be restored");
+  return setOrgStatus(ctx, id, "ACTIVE", reason, "org.restore");
 }

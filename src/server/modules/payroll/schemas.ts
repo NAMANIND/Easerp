@@ -119,6 +119,12 @@ export const advanceBody = z.object({ amount: paise, ...moneyOut });
 export const bonusBody = z.object({
   amount: paise,
   bonusKind: z.enum(["FESTIVAL", "PERFORMANCE", "ATTENDANCE", "OTHER"]),
+  /** true = hand the bonus over now: also records a payout of the same amount (and a pay slip). Default: wait for the next payout. */
+  payNow: z.boolean().optional(),
+  /** Only used with payNow. */
+  payMode: payMode.optional(),
+  accountId: z.string().optional(),
+  funds: fundsChoice,
   ...money,
 });
 export const cashReturnedBody = z.object({ amount: paise, ...money });

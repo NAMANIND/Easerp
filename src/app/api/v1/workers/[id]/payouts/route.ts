@@ -8,6 +8,7 @@ export const GET = route({ auth: "tenant", permission: "payroll:view", handler: 
 /** POST /api/v1/workers/:id/payouts { mode: due|full|custom, amount? (custom), payMode?, date?, note?, accountId?, funds? } — pays wages, returns the slip. */
 export const POST = route({
   auth: "tenant",
+  idempotent: true,
   permission: "payroll:pay",
   body: payoutBody,
   handler: async ({ ctx, params, body }) => new Created(await payOut(ctx, params.id!, body)),

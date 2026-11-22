@@ -25,6 +25,7 @@ export interface CustomerDetail {
 export interface BillFull {
   id: string; customerId: string; number: string; type: "GST_INVOICE" | "SIMPLE"; date: string; dueDate: string; status: "ACTIVE" | "VOID";
   taxMode: "NONE" | "CGST_SGST" | "IGST"; placeOfSupply: string | null; reverseCharge: boolean; poNo: string | null; vehicleNo: string | null; ewayBillNo: string | null;
+  shipToSnapshot?: { name: string; address?: string | null; gstin?: string | null; stateCode?: string | null } | null;
   templateKey: string; accentColor: string; mergeItems: boolean; discountPct: string | null; discountAmt: string; extraCharges: { label: string; amount: string; gstRate: number | null }[] | null;
   roundOff: string; subtotal: string; total: string; notes: string | null; terms: string | null;
   customer: { id: string; name: string };

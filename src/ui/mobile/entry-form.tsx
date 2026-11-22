@@ -10,6 +10,7 @@ import { AUTO, FundPicker, fundChoiceError, fundsParam, type FundChoice } from "
 import { useAccounts, useCategories, useContracts, useFunds } from "@/features/money/hooks";
 import { FUND_TYPES } from "@/features/money/types";
 import { useSites, useWorkers } from "@/features/payroll/hooks";
+import { PhotoField } from "@/features/uploads/photo-field";
 import { api, ApiError } from "@/shared/api-client";
 import { isoDate } from "@/shared/dates";
 import { cn } from "../cn";
@@ -54,6 +55,7 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
   const [contractId, setContractId] = useState("");
   const [newContract, setNewContract] = useState("");
   const [addingContract, setAddingContract] = useState(false);
+  const [billPhoto, setBillPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const { data: workers } = useWorkers({ q: outMode === "WORKER" ? q : "", filter: "all" });
@@ -70,7 +72,7 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
   function build(): EntryInput | null {
     const common = { date, note: note || undefined };
     const tag = { contractId: contractId || undefined, newContract: newContract || undefined };
-    if (tab === "out" && outMode === "EXPENSE") return { kind: "EXPENSE", amount, categoryId: categoryId || undefined, paidTo: party || undefined, accountId: account, siteId: siteId || undefined, payLater, funds: fundsParam(funds), ...common };
+    if (tab === "out" && outMode === "EXPENSE") return { kind: "EXPENSE", amount, categoryId: categoryId || undefined, paidTo: party || undefined, accountId: account, siteId: siteId || undefined, payLater, funds: fundsParam(funds), attachmentId: billPhoto ?? undefined, ...common };
     if (tab === "out") return workerId ? { kind: act === "ADVANCE" ? "WORKER_ADVANCE" : "WORKER_WAGES", workerId, amount, accountId: account, funds: fundsParam(funds), ...common } : null;
     if (isCustomer) return customerId ? { kind: "CUSTOMER_PAYMENT", customerId, amount, mode: accounts?.find((a) => a.id === account)?.kind === "BANK" ? "BANK" : "CASH", accountId: account, reference: reference || undefined, ...tag, ...common } : null;
     return { kind: "MONEY_IN", amount, fundType, from: party || undefined, accountId: account, reference: reference || undefined, fundName: fundName || undefined, ...tag, ...common };
@@ -86,7 +88,7 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
       await qc.invalidateQueries();
       const msg = tab === "in" ? "Saved as a new fund" : "Saved";
       toast(msg, undoTxnId ? { action: { label: "Undo", run: async () => { await api.post(`/api/v1/txns/${undoTxnId}/void`, { reason: "Undone right after saving" }); await qc.invalidateQueries(); toast("Entry removed"); } } } : {});
-      if (another) { setAmount(""); setParty(""); setNote(""); setReference(""); setFundName(""); setFunds(AUTO); setBusy(false); } else onDone();
+      if (another) { setAmount(""); setParty(""); setNote(""); setReference(""); setFundName(""); setFunds(AUTO); setBillPhoto(null); setBusy(false); } else onDone();
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "Could not save", { tone: "error" });
       setBusy(false);
@@ -152,6 +154,7 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
             <div><Label>Site (optional)</Label><div className="flex flex-wrap gap-2">{sites.map((s) => <Chip key={s.id} active={siteId === s.id} onClick={() => setSiteId(siteId === s.id ? "" : s.id)}>{s.name}</Chip>)}</div></div>
           )}
           <Input placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+          {outMode === "EXPENSE" && <PhotoField purpose="expense" label="Bill photo (optional)" hint="Keep a picture of the bill with this expense." value={billPhoto} onChange={setBillPhoto} />}
         </>
       )}
 

@@ -8,7 +8,7 @@ export const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/payroll", label: "Payroll", icon: Users, module: "PAYROLL", children: [
     { href: "/payroll", label: "Overview" }, { href: "/payroll/workers", label: "Workers" },
-    { href: "/payroll/attendance", label: "Attendance" }, { href: "/payroll/summary", label: "Summary" },
+    { href: "/payroll/attendance", label: "Attendance" }, { href: "/payroll/sites", label: "Sites" }, { href: "/payroll/summary", label: "Summary" },
   ] },
   { href: "/billing", label: "Billing", icon: FileText, module: "BILLING", children: [
     { href: "/billing", label: "Overview" }, { href: "/billing/customers", label: "Customers" }, { href: "/billing/challans", label: "Challans" },

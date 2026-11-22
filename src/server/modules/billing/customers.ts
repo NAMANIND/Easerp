@@ -65,7 +65,7 @@ export async function updateCustomer(ctx: TenantCtx, id: string, input: z.infer<
   if (!before) throw notFound("Customer");
   const data = withGstinDetails(input);
   const customer = await ctx.db.customer.update({ where: { id }, data: data as never });
-  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, action: "customer.update", entityType: "customer", entityId: id, before, after: data });
+  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "customer.update", entityType: "customer", entityId: id, before, after: data });
   return customer;
 }
 

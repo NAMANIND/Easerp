@@ -12,6 +12,9 @@ export const orgSettingsPatch = z
     email: z.string().email().nullable(),
     bankDetails: z.string().max(500).nullable(),
     upiId: z.string().max(100).nullable(),
+    /** Attachment ids from POST /attachments (purpose logo / signature). */
+    logoId: z.string().min(1).max(64).nullable(),
+    signatureId: z.string().min(1).max(64).nullable(),
     weekEndDay: z.number().int().min(0).max(6),
     hoursPerDay: z.number().int().min(1).max(24),
     overtimeMultiplier: z.number().min(0).max(10),

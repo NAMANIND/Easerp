@@ -1,5 +1,5 @@
 /** Shapes returned by /api/admin. */
-export interface AdminMe { id: string; name: string; email: string; adminId: string }
+export interface AdminMe { id: string; name: string; email: string; adminId: string; mfaEnabled: boolean; backupCodesLeft: number }
 export interface OrgRow {
   id: string; name: string; slug: string; status: "ACTIVE" | "SUSPENDED" | "ARCHIVED"; createdAt: string;
   plan: { id: string; name: string; code: string } | null; _count: { memberships: number; sites: number };

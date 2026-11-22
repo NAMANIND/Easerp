@@ -6,6 +6,7 @@ import { AppError, conflict, invalidState, notFound } from "../../http/errors";
 import { pageArgs, paginate } from "../../http/pagination";
 import { checkGstin, computeBill, taxModeFor, type ComputedBill, type LineInput } from "../../../shared/gst";
 import { amountInWords } from "../../../shared/money-words";
+import { shipToProblem } from "../../../shared/ship-to";
 import type { Tx } from "../money/posting";
 import { auditIn } from "./audit";
 import { defaultCreditDays, loadBooks } from "./books";
@@ -16,6 +17,12 @@ import type { createBillBody, listBillsQuery, previewBillBody, updateBillBody } 
 
 type Options = z.infer<typeof createBillBody> | z.infer<typeof updateBillBody>;
 const DAY = 86_400_000;
+
+/** A delivery address needs a name and a valid GSTIN/state when given. */
+function assertShipTo(shipTo: { name: string; address?: string | null; gstin?: string | null; stateCode?: string | null } | null | undefined) {
+  const problem = shipToProblem(shipTo);
+  if (problem) throw new AppError("VALIDATION", problem, { shipTo: problem });
+}
 const utcToday = () => { const n = new Date(); return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate())); };
 
 interface Extra { label: string; amount: bigint; gstRate?: number | null }
@@ -119,6 +126,7 @@ const itemRows = (billId: string, p: Priced) =>
 
 // ── create ──────────────────────────────────────────────────────────────────
 export async function createBill(ctx: TenantCtx, input: z.infer<typeof createBillBody>) {
+  assertShipTo(input.shipTo);
   try {
     return await ctx.db.$transaction(async (tx) => {
       const customer = await tx.customer.findFirst({ where: { id: input.customerId } });
@@ -261,6 +269,7 @@ export async function previewBill(ctx: TenantCtx, input: z.infer<typeof previewB
 const PRICING_KEYS = ["items", "discountPct", "discountAmt", "extraCharges", "roundOff", "placeOfSupply"] as const;
 
 export async function updateBill(ctx: TenantCtx, id: string, input: z.infer<typeof updateBillBody>) {
+  assertShipTo(input.shipTo);
   try {
     return await ctx.db.$transaction(async (tx) => {
       const bill = await tx.bill.findFirst({ where: { id }, include: { items: { orderBy: { position: "asc" } }, customer: true } });

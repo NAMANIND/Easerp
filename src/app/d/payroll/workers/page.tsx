@@ -3,13 +3,15 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Download, Plus, Search } from "lucide-react";
 import { AddWorkerDialog } from "@/features/payroll/desktop/dialogs";
-import { useSites, useWorkers } from "@/features/payroll/hooks";
+import { useWorkerPages } from "@/features/payroll/desktop/hooks";
+import { useSites } from "@/features/payroll/hooks";
 import type { WorkerListItem } from "@/features/payroll/types";
 import { formatINR } from "@/shared/money";
 import { Amount } from "@/ui/mobile/money";
 import { Button } from "@/ui/primitives/button";
 import { DInput, DSelect } from "@/ui/desktop/controls";
 import { DataTable, PageHeader, Panel } from "@/ui/desktop/page";
+import { LoadMore } from "@/ui/desktop/paging";
 import { InitialAvatar } from "@/ui/desktop/payroll-bits";
 import { FilterPill } from "@/ui/desktop/payroll-bits";
 
@@ -34,7 +36,7 @@ export default function WorkersPage() {
   const [siteId, setSiteId] = useState("");
   const [adding, setAdding] = useState(false);
   const { data: sites } = useSites();
-  const { data, isLoading } = useWorkers({ q, filter, siteId: siteId || undefined });
+  const { items: data, isLoading, hasMore, fetchingMore, loadMore } = useWorkerPages({ q, filter, siteId: siteId || undefined });
 
   return (
     <>
@@ -56,6 +58,7 @@ export default function WorkersPage() {
             { key: "bal", header: "Balance", align: "right", cell: (w) => BigInt(w.balance) < 0n ? <span className="text-danger"><Amount paise={(-BigInt(w.balance)).toString()} /> <span className="text-xs">advance</span></span> : <Amount paise={w.balance} className="text-muted" /> },
             { key: "st", header: "Status", cell: (w) => <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${w.leftOn ? "bg-surface text-muted" : "bg-green-50 text-success"}`}>{w.leftOn ? "Left" : "Active"}</span> },
           ]} />
+        <LoadMore count={data?.length ?? 0} hasMore={hasMore} loading={fetchingMore} onMore={loadMore} />
       </Panel>
       {adding && <AddWorkerDialog open onClose={() => setAdding(false)} />}
     </>

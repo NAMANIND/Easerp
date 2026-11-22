@@ -9,7 +9,7 @@ interface FundTag { contractId?: string; newContract?: string; fundName?: string
 
 /** What the New entry form can record. Each kind maps to one API call; all rules live server-side. */
 export type EntryInput =
-  | ({ kind: "EXPENSE"; amount: string; categoryId?: string; paidTo?: string; accountId: string; siteId?: string; payLater?: boolean; funds: Funds } & Common)
+  | ({ kind: "EXPENSE"; amount: string; categoryId?: string; paidTo?: string; accountId: string; siteId?: string; payLater?: boolean; funds: Funds; /** Photo of the bill (an attachment id). */ attachmentId?: string } & Common)
   | ({ kind: "WORKER_ADVANCE"; workerId: string; amount: string; accountId: string; funds: Funds } & Common)
   | ({ kind: "WORKER_WAGES"; workerId: string; amount: string; accountId: string; funds: Funds } & Common)
   | ({ kind: "MONEY_IN"; amount: string; fundType: string; from?: string; accountId: string; reference?: string } & FundTag & Common)
@@ -27,10 +27,10 @@ export async function submitEntry(e: EntryInput): Promise<{ undoTxnId?: string }
   switch (e.kind) {
     case "EXPENSE":
       if (e.payLater) {
-        await api.post("/api/v1/payables", { partyName: e.paidTo || "Supplier", amount, billDate: date, categoryId: e.categoryId, siteId: e.siteId, note: e.note });
+        await api.post("/api/v1/payables", { partyName: e.paidTo || "Supplier", amount, billDate: date, categoryId: e.categoryId, siteId: e.siteId, note: e.note, attachmentId: e.attachmentId });
         return {};
       }
-      return { undoTxnId: (await api.post<{ id: string }>("/api/v1/txns", { direction: "OUT", amount, date, accountId: e.accountId, categoryId: e.categoryId, siteId: e.siteId, counterpartyName: e.paidTo, note: e.note, funds: e.funds })).id };
+      return { undoTxnId: (await api.post<{ id: string }>("/api/v1/txns", { direction: "OUT", amount, date, accountId: e.accountId, categoryId: e.categoryId, siteId: e.siteId, counterpartyName: e.paidTo, note: e.note, funds: e.funds, attachmentId: e.attachmentId })).id };
     case "WORKER_ADVANCE":
       await api.post(`/api/v1/workers/${e.workerId}/advances`, { amount, date, accountId: e.accountId, note: e.note, funds: e.funds });
       return {};

@@ -25,7 +25,7 @@ export const useOrgOptions = () => useQuery({ queryKey: ["admin-orgs", "options"
 
 /** "org.suspend" → "Organization suspended". Unknown actions fall back to a tidied version. */
 const LABELS: Record<string, string> = {
-  "admin.login": "Staff signed in", "admin.create": "Staff added", "admin.activate": "Staff reactivated", "admin.deactivate": "Staff deactivated",
+  "admin.login": "Staff signed in", "admin.mfa.enable": "Two-step sign-in turned on", "admin.mfa.disable": "Two-step sign-in turned off", "admin.mfa.failed": "Wrong two-step code", "admin.mfa.backup_used": "Backup code used", "admin.password_reset": "Staff password reset", "org.archive": "Organization archived", "org.restore": "Organization restored", "admin.create": "Staff added", "admin.activate": "Staff reactivated", "admin.deactivate": "Staff deactivated",
   "org.create": "Organization created", "org.update": "Organization edited", "org.suspend": "Organization suspended", "org.reactivate": "Organization reactivated", "org.archived": "Organization archived",
   "org.modules.update": "Modules changed", "org.settings.update": "Settings edited (support)", "org.invite": "Owner invite issued",
   "impersonation.start": "Started viewing as organization", "impersonation.end": "Stopped viewing as organization",

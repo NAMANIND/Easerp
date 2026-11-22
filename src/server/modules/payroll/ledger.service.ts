@@ -4,7 +4,7 @@ import { audit } from "../../audit";
 import type { TenantCtx } from "../../auth/context";
 import { AppError, invalidState, notFound } from "../../http/errors";
 import { db } from "../../db/client";
-import { postMoneyOut, voidTxn } from "../money/posting";
+import { postMoneyOut, voidTxn, type Tx } from "../money/posting";
 import { payoutLimits, runningBalance, todayIST, toPayNow } from "./calc";
 import { buildSlip } from "./slip";
 import type { advanceBody, bonusBody, cashReturnedBody, correctionBody, ledgerQuery, payoutBody } from "./schemas";
@@ -59,9 +59,52 @@ async function simpleEntry(
   return entry;
 }
 
-/** Bonus: extra earning. The money leaves when it is paid out, not now. */
-export const addBonus = (ctx: TenantCtx, workerId: string, i: z.infer<typeof bonusBody>) =>
-  simpleEntry(ctx, workerId, { type: "BONUS", amount: i.amount, date: i.date, note: i.note, bonusKind: i.bonusKind });
+/** Next pay-slip number ("PS-0007") from the org's PAYSLIP series. Must run inside the caller's transaction. */
+async function nextSlipNo(tx: Tx, orgId: string) {
+  const series = await tx.numberSeries.upsert({
+    where: { orgId_key: { orgId, key: "PAYSLIP" } },
+    create: { orgId, key: "PAYSLIP", prefix: "PS-", padding: 4, next: 2 },
+    update: { next: { increment: 1 } },
+  });
+  return `${series.prefix}${String(series.next - 1).padStart(series.padding, "0")}`;
+}
+
+/**
+ * Bonus: extra earning. By default the money leaves when it is paid out later.
+ * With `payNow` it is handed over immediately: the bonus and a payout of the same amount are written in ONE transaction
+ * (one money-out, one slip), so the worker's balance is unchanged. The payout limits do not apply, because the net effect is zero.
+ * Voiding the payout later leaves the bonus owed; voiding the bonus entry removes the extra earning.
+ */
+export async function addBonus(ctx: TenantCtx, workerId: string, i: z.infer<typeof bonusBody>) {
+  if (!i.payNow) return simpleEntry(ctx, workerId, { type: "BONUS", amount: i.amount, date: i.date, note: i.note, bonusKind: i.bonusKind });
+
+  const worker = await requireWorker(ctx, workerId);
+  const settings = await ctx.db.orgSettings.findFirstOrThrow({});
+  const [accountId, categoryId] = await Promise.all([resolveAccountId(ctx, i.accountId), payrollCategoryId(ctx)]);
+  const date = i.date ?? todayIST();
+  const previous = await lastPayoutDate(ctx, workerId);
+
+  return ctx.db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM workers WHERE id = ${workerId} FOR UPDATE`;
+    const bonus = await tx.workerLedgerEntry.create({
+      data: { workerId, type: "BONUS", amount: i.amount, date, note: i.note ?? null, bonusKind: i.bonusKind, createdById: ctx.user.id } as never,
+    });
+    const slipNo = await nextSlipNo(tx, ctx.orgId);
+    const payout = await tx.payout.create({
+      data: { workerId, slipNo, amount: i.amount, mode: i.payMode ?? settings.defaultPayMode, date, periodFrom: previous, periodTo: date, note: i.note ?? "Bonus", createdById: ctx.user.id } as never,
+    });
+    const { txn, links } = await postMoneyOut(tx, ctx, {
+      amount: i.amount, date, accountId, categoryId, source: "PAYROLL", sourceId: payout.id, note: i.note ?? `Bonus ${slipNo}`,
+      counterpartyName: worker.name, counterpartyType: "worker", counterpartyId: worker.id, funds: i.funds,
+    });
+    await tx.payout.update({ where: { id: payout.id }, data: { txnId: txn.id } });
+    const paid = await tx.workerLedgerEntry.create({
+      data: { workerId, type: "PAYOUT", amount: -i.amount, date, note: i.note ?? "Bonus paid", payoutId: payout.id, txnId: txn.id, createdById: ctx.user.id } as never,
+    });
+    await audit({ ...who(ctx), action: "payroll.bonus", entityType: "worker_ledger_entry", entityId: bonus.id, after: { workerId, amount: money(i.amount), payNow: true, slipNo, txnId: txn.id } }, tx as never);
+    return { ...bonus, payout: { ...payout, txnId: txn.id }, paidEntry: paid, links };
+  });
+}
 
 /** Cash the worker handed back (reduces what they owe us). Ledger only; no money row is created. */
 export const addCashReturned = (ctx: TenantCtx, workerId: string, i: z.infer<typeof cashReturnedBody>) =>
@@ -114,12 +157,7 @@ export async function payOut(ctx: TenantCtx, workerId: string, i: z.infer<typeof
     if (amount <= 0n) throw invalidState("Nothing is owed to this worker right now");
     if (amount > max) throw new AppError("OVERPAY", "That is more than the worker is owed", { amount: `At most ${max.toString()} paise` });
 
-    const series = await tx.numberSeries.upsert({
-      where: { orgId_key: { orgId: ctx.orgId, key: "PAYSLIP" } },
-      create: { orgId: ctx.orgId, key: "PAYSLIP", prefix: "PS-", padding: 4, next: 2 },
-      update: { next: { increment: 1 } },
-    });
-    const slipNo = `${series.prefix}${String(series.next - 1).padStart(series.padding, "0")}`;
+    const slipNo = await nextSlipNo(tx, ctx.orgId);
 
     const payout = await tx.payout.create({
       data: { workerId, slipNo, amount, mode: i.payMode ?? settings.defaultPayMode, date, periodFrom: previous, periodTo: date, note: i.note ?? null, createdById: ctx.user.id } as never,

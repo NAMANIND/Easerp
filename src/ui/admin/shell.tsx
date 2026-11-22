@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Building2, LayoutDashboard, LogOut, ScrollText, ShieldCheck, Layers } from "lucide-react";
+import { Building2, KeyRound, LayoutDashboard, LogOut, ScrollText, ShieldCheck, Layers } from "lucide-react";
 import { useAdminMe } from "@/features/admin/hooks";
 import { api } from "@/shared/api-client";
 import { cn } from "../cn";
@@ -14,6 +14,7 @@ const NAV = [
   { href: "/admin/plans", label: "Plans", icon: Layers },
   { href: "/admin/staff", label: "Platform staff", icon: ShieldCheck },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText },
+  { href: "/admin/security", label: "Security", icon: KeyRound },
 ];
 
 /** Super admin console: sidebar + content. Signs out to /admin/login when there is no admin session. */

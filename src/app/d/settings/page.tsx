@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Boxes, Building2, FileText, Landmark, Link2, LogOut, MapPin, ShieldCheck, Tags, UserPlus, Users } from "lucide-react";
+import { Boxes, Building2, FileText, Landmark, Link2, KeyRound, LogOut, MapPin, ShieldCheck, Tags, UserPlus, Users } from "lucide-react";
 import { useAllAccounts, useAllCategories } from "@/features/money/hooks";
 import { useSettings } from "@/features/settings/hooks";
 import { useMembers, useRoles } from "@/features/team/hooks";
@@ -34,6 +34,7 @@ export default function SettingsOverview() {
     { href: "/settings/categories", title: "Categories", text: "What money is spent on.", icon: Tags, show: hasModule("MONEY"), status: categories.data ? `${categories.data.length} categories` : undefined },
     { href: "/settings/link-types", title: "Link types", text: "How transactions are related to each other.", icon: Link2, show: hasModule("MONEY") },
     { href: "/settings/team", title: "Team", text: "Invite people and turn their access on or off.", icon: UserPlus, show: owner, status: members.data ? `${members.data.members.length} people` : undefined },
+    { href: "/settings/account", title: "Account & password", text: "Change your password and sign out other devices.", icon: KeyRound },
     { href: "/settings/roles", title: "Roles", text: "What each role is allowed to do.", icon: ShieldCheck, show: owner, status: roles.data ? `${roles.data.length} roles` : undefined },
   ];
 

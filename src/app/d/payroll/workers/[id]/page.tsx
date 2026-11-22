@@ -1,4 +1,5 @@
 "use client";
+import { DInput } from "@/ui/desktop/controls";
 import Link from "next/link";
 import { use, useState } from "react";
 import { ArrowLeft, Pencil, Plus, Printer, Receipt, Share2, Undo2 } from "lucide-react";
@@ -17,10 +18,11 @@ import { FilterPill, Tabs } from "@/ui/desktop/payroll-bits";
 
 type Tab = "overview" | "days" | "statement" | "details";
 type Dlg = null | "pay" | "advance" | "bonus" | "correction" | "returned" | "edit" | "left" | "site";
-type Range = "month" | "last" | "all";
+type Range = "month" | "last" | "all" | "custom";
 
-function rangeOf(r: Range): { from?: string; to?: string; label: string } {
+function rangeOf(r: Range, custom?: { from: string; to: string }): { from?: string; to?: string; label: string } {
   const month = isoDate().slice(0, 7);
+  if (r === "custom" && custom) return { from: custom.from, to: custom.to, label: `${custom.from} to ${custom.to}` };
   if (r === "month") return { from: `${month}-01`, label: "This month" };
   if (r === "last") { const m = shiftMonth(month, -1); return { from: `${m}-01`, to: `${m}-${daysInMonth(m)}`, label: "Last month" }; }
   return { label: "All time" };
@@ -34,7 +36,8 @@ export default function WorkerProfile({ params }: { params: Promise<{ id: string
   const [tab, setTab] = useState<Tab>("overview");
   const [dlg, setDlg] = useState<Dlg>(null);
   const [range, setRange] = useState<Range>("month");
-  const r = rangeOf(range);
+  const [custom, setCustom] = useState({ from: isoDate().slice(0, 7) + "-01", to: isoDate() });
+  const r = rangeOf(range, custom);
   const { data: statement } = useLedger(id, { from: r.from, to: r.to });
   const [voidId, setVoidId] = useState<string | null>(null);
   const [siteEdit, setSiteEdit] = useState<string | undefined>();
@@ -113,6 +116,8 @@ export default function WorkerProfile({ params }: { params: Promise<{ id: string
           <Panel title="Statement" action={
             <div className="no-print flex items-center gap-2">
               {(["month", "last", "all"] as const).map((v) => <FilterPill key={v} active={range === v} onClick={() => setRange(v)}>{rangeOf(v).label}</FilterPill>)}
+              <FilterPill active={range === "custom"} onClick={() => setRange("custom")}>Custom…</FilterPill>
+              {range === "custom" && <span className="flex items-center gap-2"><DInput type="date" className="w-40" value={custom.from} max={custom.to} onChange={(e) => e.target.value && setCustom({ ...custom, from: e.target.value })} aria-label="From" /><span className="text-muted">to</span><DInput type="date" className="w-40" value={custom.to} min={custom.from} max={isoDate()} onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value })} aria-label="To" /></span>}
               <Button size="sm" variant="outline" onClick={share}><Share2 size={14} />Share</Button><Button size="sm" variant="outline" onClick={() => window.print()}><Printer size={14} />Print</Button>
             </div>}>
             {statement && BigInt(statement.openingBalance) !== 0n && <p className="border-b border-border px-5 py-2.5 text-sm text-muted">Balance brought forward <Amount paise={statement.openingBalance} className="font-semibold text-ink" /></p>}

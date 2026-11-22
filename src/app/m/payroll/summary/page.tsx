@@ -1,4 +1,6 @@
 "use client";
+import { CalendarDays } from "lucide-react";
+import { DateRange } from "@/ui/primitives/date-field";
 import Link from "next/link";
 import { useState } from "react";
 import { Printer } from "lucide-react";
@@ -17,8 +19,9 @@ const PRINT_CSS = `@media print { header, nav, [aria-live], .no-print { display:
 /** Payroll summary for a period: totals, cost per site and a row per worker. */
 export default function PayrollSummary() {
   const { data: settings } = useSettings();
-  const [kind, setKind] = useState<PeriodKind>("this_week");
-  const { from, to } = periodRange(kind, isoDate(), settings?.weekEndDay ?? 6);
+  const [kind, setKind] = useState<PeriodKind | "custom">("this_week");
+  const [custom, setCustom] = useState({ from: isoDate(), to: isoDate() });
+  const { from, to } = kind === "custom" ? custom : periodRange(kind, isoDate(), settings?.weekEndDay ?? 6);
   const { data, isLoading } = usePayrollSummary(from, to);
   const cards: [string, string][] = data ? [["Earned", data.totals.earned], ["Bonus", data.totals.bonus], ["Advances", data.totals.advances], ["Paid", data.totals.paid]] : [];
   return (
@@ -26,7 +29,8 @@ export default function PayrollSummary() {
       <style>{PRINT_CSS}</style>
       <AppBar back title="Payroll summary" action={<button onClick={() => window.print()} aria-label="Print" className="no-print grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Printer size={20} /></button>} />
       <main className="space-y-5 pb-8">
-        <div className="no-print no-scrollbar flex gap-2 overflow-x-auto px-4">{PERIODS.map(([v, l]) => <Chip key={v} active={kind === v} onClick={() => setKind(v)}>{l}</Chip>)}</div>
+        <div className="no-print no-scrollbar flex gap-2 overflow-x-auto px-4">{PERIODS.map(([v, l]) => <Chip key={v} active={kind === v} onClick={() => setKind(v)}>{l}</Chip>)}<Chip active={kind === "custom"} onClick={() => setKind("custom")}><CalendarDays size={14} className="mr-1.5 inline" />Custom</Chip></div>
+        {kind === "custom" && <div className="no-print mx-4"><DateRange from={custom.from} to={custom.to} max={isoDate()} onChange={setCustom} /></div>}
         <p className="px-5 text-sm text-muted">{shortDate(from)} – {shortDate(to)}</p>
         {isLoading || !data ? <ListSkeleton /> : (
           <>

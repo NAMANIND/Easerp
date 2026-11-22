@@ -1,12 +1,20 @@
 "use client";
 import { cn } from "../cn";
+import { DateInput } from "../primitives/date-field";
+import { Select } from "../primitives/select";
 
 /** Dense desktop form controls (the mobile primitives are tall and touch-sized). */
 const base = "w-full rounded-lg border border-border bg-bg px-3 text-sm outline-none placeholder:text-muted/60 focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-surface disabled:text-muted";
 
-export const DInput = ({ className, ...p }: React.InputHTMLAttributes<HTMLInputElement>) => <input className={cn(base, "h-10", className)} {...p} />;
+export function DInput({ className, ...p }: React.InputHTMLAttributes<HTMLInputElement>) {
+  if (p.type === "date" || p.type === "month") {
+    const { type, size: _size, ...rest } = p;
+    return <DateInput type={type as "date" | "month"} size="md" className={className} {...rest} />;
+  }
+  return <input className={cn(base, "h-10", className)} {...p} />;
+}
 export const DTextarea = ({ className, ...p }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cn(base, "py-2", className)} {...p} />;
-export const DSelect = ({ className, children, ...p }: React.SelectHTMLAttributes<HTMLSelectElement>) => <select className={cn(base, "h-10 pr-8", className)} {...p}>{children}</select>;
+export const DSelect = ({ className, children, size: _size, ...p }: React.SelectHTMLAttributes<HTMLSelectElement>) => <Select size="md" className={className} {...p}>{children}</Select>;
 
 export function DField({ label, hint, error, children, className }: { label: string; hint?: string; error?: string; children: React.ReactNode; className?: string }) {
   return (

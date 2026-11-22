@@ -6,6 +6,7 @@ import { PiggyBank } from "lucide-react";
 import { api, ApiError } from "@/shared/api-client";
 import { shortDate } from "@/shared/dates";
 import { formatINR, toPaise } from "@/shared/money";
+import { AttachmentThumb } from "@/features/uploads/attachment-thumb";
 import { Amount } from "@/ui/mobile/money";
 import { Row } from "@/ui/mobile/list";
 import { toast } from "@/ui/mobile/toast";
@@ -54,6 +55,13 @@ export function TxnSheet({ txn, onClose }: { txn: Txn | null; onClose: () => voi
             {txn.note && <Row chevron={false} title="Note" trailing={txn.note} />}
             {txn.voidedAt && <Row chevron={false} title="Voided" subtitle={txn.voidReason ?? undefined} />}
           </div>
+          {(txn as unknown as { attachmentId?: string | null }).attachmentId && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Bill photo</p>
+              <AttachmentThumb id={(txn as unknown as { attachmentId: string }).attachmentId} alt="Bill photo" className="h-32 w-full max-w-[220px]" />
+            </div>
+          )}
+          
 
           {txn.direction === "IN" && txn.fund && (
             <div className="flex items-center gap-3 rounded-xl bg-brand-soft/60 p-4">

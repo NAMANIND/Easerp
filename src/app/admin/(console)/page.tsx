@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { actionLabel } from "@/features/admin/audit-hooks";
-import { usePlans, useRecentAudit, useRecentOrgs, useStats } from "@/features/admin/hooks";
+import { useAdminMe, usePlans, useRecentAudit, useRecentOrgs, useStats } from "@/features/admin/hooks";
 import { Button } from "@/ui/primitives/button";
 import { DataTable, PageHeader, Panel, StatCard, StatusPill, relTime } from "@/ui/desktop/page";
 import { Skeleton } from "@/ui/mobile/list";
@@ -11,6 +11,7 @@ import { Skeleton } from "@/ui/mobile/list";
 /** Overview: how the platform is doing at a glance. */
 export default function AdminOverview() {
   const router = useRouter();
+  const me = useAdminMe();
   const stats = useStats();
   const orgs = useRecentOrgs(6);
   const audit = useRecentAudit(8);
@@ -23,6 +24,13 @@ export default function AdminOverview() {
     <>
       <PageHeader title="Overview" description="Clients, plans and recent activity across the platform."
         actions={<Link href="/admin/orgs/new"><Button size="sm"><Plus size={16} />New organization</Button></Link>} />
+
+      {me.data && !me.data.mfaEnabled && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3.5 text-sm">
+          <span className="text-warning"><b>Two-step sign-in is off.</b> This console can see every client, so protect it with an authenticator app.</span>
+          <Link href="/admin/security" className="font-semibold text-brand underline">Set it up</Link>
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Active organizations" value={s?.orgs.active} loading={stats.isLoading} hint={s ? `${totalOrgs} in total` : undefined} />

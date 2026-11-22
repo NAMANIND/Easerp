@@ -55,4 +55,17 @@ describe("buildSlip", () => {
     const rows = [row("ADVANCE", -50000, "2026-11-01"), row("EARNING", 20000, "2026-11-02"), row("PAYOUT", -0, "2026-11-03", { payoutId: "p1" })];
     expect(buildSlip(rows, "p1")!.balanceBefore).toBe(-30000n);
   });
+
+  it("a bonus paid now nets to zero: the balance is the same after the slip as before the bonus", () => {
+    const rows = [
+      row("EARNING", 100000, "2026-11-01"),
+      row("BONUS", 10000, "2026-11-02"),
+      row("PAYOUT", -10000, "2026-11-02", { payoutId: "p1" }),
+    ];
+    const s = buildSlip(rows, "p1")!;
+    expect(s.lines.map((l) => l.type)).toEqual(["EARNING", "BONUS"]);
+    expect(s.balanceBefore).toBe(110000n);
+    expect(s.amountPaid).toBe(10000n);
+    expect(s.balanceAfter).toBe(100000n);
+  });
 });

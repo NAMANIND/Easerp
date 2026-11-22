@@ -1,9 +1,10 @@
+import { attachmentUrl } from "@/features/uploads/upload";
 import { formatINR } from "@/shared/money";
 import { cn } from "@/ui/cn";
 
 export interface PreviewBill {
   number: string; type: "GST_INVOICE" | "SIMPLE"; templateKey: string; accentColor: string; taxMode: string;
-  supplierSnapshot: { name: string; address?: string | null; gstin?: string | null };
+  supplierSnapshot: { name: string; address?: string | null; gstin?: string | null; logoId?: string | null; signatureId?: string | null };
   buyerSnapshot: { name: string; address?: string | null; gstin?: string | null };
   date: string; total: string; subtotal: string; cgst: string; sgst: string; igst: string;
   items: { id: string; description: string; qty: string; unit: string; amount: string }[];
@@ -20,7 +21,13 @@ export function BillPreview({ bill }: { bill: PreviewBill }) {
     <div className="mx-4 overflow-hidden rounded-xl border border-border bg-white shadow-sm">
       <div className={cn("flex items-start justify-between gap-3 p-4", t === "classic" && "border-b-2")} style={{ borderColor: a, background: t === "modern" ? a : undefined, color: t === "modern" ? "#fff" : undefined }}>
         <div><p className={cn("font-bold", t === "compact" ? "text-sm" : "text-lg")}>{gst ? "TAX INVOICE" : "BILL"}</p><p className="text-xs opacity-70">{bill.number} · {day(bill.date)}</p></div>
-        <p className="text-right text-sm font-bold">{bill.supplierSnapshot.name}</p>
+        <div className="flex flex-col items-end gap-1">
+          {bill.supplierSnapshot.logoId && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={attachmentUrl(bill.supplierSnapshot.logoId)} alt="Company logo" className="h-8 max-w-[110px] object-contain" />
+          )}
+          <p className="text-right text-sm font-bold">{bill.supplierSnapshot.name}</p>
+        </div>
       </div>
       <div className={cn("grid grid-cols-2 gap-3 px-4 py-3", t === "compact" ? "text-[10px]" : "text-xs")}>
         <div><p className="font-bold uppercase" style={{ color: a }}>From</p><p>{bill.supplierSnapshot.name}</p>{bill.supplierSnapshot.gstin && gst && <p className="text-muted">GSTIN {bill.supplierSnapshot.gstin}</p>}</div>
@@ -37,6 +44,13 @@ export function BillPreview({ bill }: { bill: PreviewBill }) {
           {bill.taxMode === "IGST" && <p className="text-muted">IGST {inr(bill.igst)}</p>}
           <p className="text-base font-bold" style={{ color: a }}>Total {inr(bill.total)}</p>
         </div>
+        {bill.supplierSnapshot.signatureId && (
+          <div className="flex flex-col items-end px-4 pb-3 text-muted">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={attachmentUrl(bill.supplierSnapshot.signatureId)} alt="Signature" className="h-9 max-w-[120px] object-contain" />
+            <span className="border-t border-border pt-0.5 text-[10px]">Authorised signatory</span>
+          </div>
+        )}
       </div>
     </div>
   );

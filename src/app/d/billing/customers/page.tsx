@@ -4,8 +4,9 @@ import { Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { CustomerDialog } from "@/features/billing/desktop/customer-dialog";
 import { FilterTabs, Pill, downloadCsv, rupees, useDebounced } from "@/features/billing/desktop/common";
-import { useCustomers } from "@/features/billing/hooks";
+import { useCustomerPages } from "@/features/billing/desktop/lists";
 import { DataTable, PageHeader, Panel } from "@/ui/desktop/page";
+import { LoadMore } from "@/ui/desktop/paging";
 import { Amount } from "@/ui/mobile/money";
 import { Button } from "@/ui/primitives/button";
 
@@ -16,11 +17,11 @@ export default function CustomersPage() {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("");
   const [adding, setAdding] = useState(false);
-  const { data, isLoading } = useCustomers({ q: useDebounced(q), filter });
+  const { items: data, isLoading, hasMore, fetchingMore, loadMore } = useCustomerPages({ q: useDebounced(q), filter });
   const totalDue = (data ?? []).reduce((s, c) => s + BigInt(c.balance), 0n);
   return (
     <>
-      <PageHeader title="Customers" description={data ? `${data.length} shown · ${(Number(totalDue) / 100).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 })} due` : undefined}
+      <PageHeader title="Customers" description={data ? `${data.length}${hasMore ? "+" : ""} shown · ${(Number(totalDue) / 100).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 })} due` : undefined}
         actions={<>
           <Button size="sm" variant="outline" disabled={!data?.length} onClick={() => downloadCsv("customers.csv", ["Name", "Phone", "GSTIN", "Due", "Credit", "Overdue", "Unbilled"], (data ?? []).map((c) => [c.name, c.phone ?? "", c.gstin ?? "", rupees(c.balance), rupees(c.credit), rupees(c.overdueTotal), rupees(c.unbilledTotal)]))}>Export CSV</Button>
           <Button size="sm" onClick={() => setAdding(true)}><Plus size={16} />Add customer</Button>
@@ -38,6 +39,7 @@ export default function CustomersPage() {
             { key: "o", header: "Overdue", align: "right", cell: (c) => BigInt(c.overdueTotal) > 0n ? <Amount paise={c.overdueTotal} className="font-semibold text-danger" /> : <span className="text-muted">—</span> },
             { key: "u", header: "Unbilled", align: "right", cell: (c) => c.unbilledCount > 0 ? <span className="inline-flex items-center gap-2"><Pill tone="amber">{c.unbilledCount}</Pill><Amount paise={c.unbilledTotal} /></span> : <span className="text-muted">—</span> },
           ]} />
+        <LoadMore count={data?.length ?? 0} hasMore={hasMore} loading={fetchingMore} onMore={loadMore} />
       </Panel>
       {adding && <CustomerDialog open onClose={() => setAdding(false)} onSaved={(id) => router.push(`/billing/customers/${id}`)} />}
     </>

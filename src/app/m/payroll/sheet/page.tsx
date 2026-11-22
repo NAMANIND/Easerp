@@ -1,4 +1,5 @@
 "use client";
+import { DatePickButton } from "@/ui/primitives/date-field";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { shiftMonth, monthLabel } from "@/features/payroll/calendar";
@@ -31,7 +32,7 @@ export default function AttendanceSheet() {
         <div className="no-scrollbar flex gap-2 overflow-x-auto px-4">{sites?.map((s) => <Chip key={s.id} active={site === s.id} onClick={() => setSiteId(s.id)}>{s.name}</Chip>)}</div>
         <div className="flex items-center justify-between px-4">
           <button aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))} className="grid size-10 place-items-center rounded-full active:bg-surface"><ChevronLeft /></button>
-          <p className="font-semibold">{monthLabel(month)}</p>
+          <div className="flex items-center gap-1"><p className="font-semibold">{monthLabel(month)}</p><DatePickButton type="month" value={month} max={today.slice(0, 7)} label="Pick a month" className="size-9" onChange={setMonth} /></div>
           <button aria-label="Next month" disabled={month >= today.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))} className="grid size-10 place-items-center rounded-full active:bg-surface disabled:opacity-30"><ChevronRight /></button>
         </div>
         {sites && sites.length === 0 ? <EmptyState title="No sites yet" hint="Add a site in Settings first." /> : isLoading || !data ? <ListSkeleton rows={4} /> : data.workers.length === 0 ? (

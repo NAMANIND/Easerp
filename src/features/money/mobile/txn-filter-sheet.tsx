@@ -1,4 +1,5 @@
 "use client";
+import { DateChip } from "@/ui/primitives/date-chip";
 import { useAccounts, useCategories } from "../hooks";
 import { monthBounds, monthLabel, monthRangeOf } from "../period";
 import type { TxnFilters } from "../types";
@@ -40,10 +41,7 @@ export function TxnFilterSheet({ open, value, onChange, onClose }: { open: boole
             <Chip active={p === "all"} onClick={() => set({ from: undefined, to: undefined })}>All time</Chip>
             <Chip active={p === "this"} onClick={() => set(monthBounds(0))}>This month</Chip>
             <Chip active={p === "last"} onClick={() => set(monthBounds(1))}>Last month</Chip>
-            <label className={cn("relative inline-flex h-10 items-center rounded-full border px-4 text-sm font-medium", p === "other" ? "border-brand bg-brand-soft text-brand" : "border-border")}>
-              {p === "other" && ym ? monthLabel(ym) : "Pick month…"}
-              <input type="month" value={ym} max={monthBounds(0).from.slice(0, 7)} onChange={(e) => e.target.value && set(monthRangeOf(e.target.value))} className="absolute inset-0 opacity-0" aria-label="Pick a month" />
-            </label>
+            <DateChip type="month" value={ym} active={p === "other"} placeholder="Pick month" max={monthBounds(0).from.slice(0, 7)} display={ym ? monthLabel(ym) : ""} onChange={(v) => set(monthRangeOf(v))} />
           </div>
         </div>
         <div><Label>Category</Label><div className="flex flex-wrap gap-2">{categories?.map((c) => <Chip key={c.id} active={value.categoryId === c.id} onClick={() => toggle("categoryId", c.id)}>{c.name}</Chip>)}</div></div>

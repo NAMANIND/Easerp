@@ -1,5 +1,5 @@
 import path from "node:path";
-import { Document, Font, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { formatINR } from "@/shared/money";
 
 const fontDir = (w: string) => path.join(process.cwd(), "node_modules/@expo-google-fonts/noto-sans", w);
@@ -15,7 +15,12 @@ Font.register({
 export type TemplateKey = "classic" | "modern" | "compact";
 export type CopyLabel = "Original for Recipient" | "Duplicate for Transporter" | "Triplicate for Supplier" | null;
 
+/** An image the PDF can embed (react-pdf supports PNG and JPEG). */
+export interface PdfImage { data: Buffer; format: "png" | "jpg" }
+
 export interface PdfBill {
+  /** Company logo and signature, loaded by the renderer; either can be missing. */
+  logo?: PdfImage | null; signature?: PdfImage | null;
   number: string; type: "GST_INVOICE" | "SIMPLE"; date: string; dueDate: string; taxMode: "NONE" | "CGST_SGST" | "IGST";
   templateKey: TemplateKey; accentColor: string; placeOfSupply: string | null; reverseCharge: boolean;
   poNo: string | null; vehicleNo: string | null; ewayBillNo: string | null;
@@ -68,6 +73,7 @@ export function BillDocument({ bill, copies }: { bill: PdfBill; copies: CopyLabe
                 <Text style={[s.muted, { marginTop: 2 }]}>No. {bill.number} · {fmtDate(bill.date)}{bill.dueDate ? ` · Due ${fmtDate(bill.dueDate)}` : ""}</Text>
               </View>
               <View style={{ alignItems: "flex-end" }}>
+                {bill.logo && <Image src={bill.logo} style={{ height: t === "compact" ? 24 : 34, width: 130, objectFit: "contain", objectPositionX: "right", marginBottom: 4 }} />}
                 <Text style={{ fontSize: base + 3, fontWeight: 700 }}>{bill.supplier.name}</Text>
                 {copy && <Text style={[s.muted, { marginTop: 2 }]}>{copy}</Text>}
               </View>
@@ -174,7 +180,7 @@ export function BillDocument({ bill, copies }: { bill: PdfBill; copies: CopyLabe
             </View>
             <View style={{ width: 170, alignItems: "flex-end", justifyContent: "flex-end" }}>
               <Text style={s.mutedDark}>For {bill.supplier.name}</Text>
-              <View style={{ height: 34 }} />
+              {bill.signature ? <Image src={bill.signature} style={{ height: 34, width: 120, objectFit: "contain", objectPositionX: "right" }} /> : <View style={{ height: 34 }} />}
               <Text style={{ borderTopWidth: 0.5, borderTopColor: "#94a3b8", paddingTop: 2 }}>Authorised signatory</Text>
             </View>
           </View>

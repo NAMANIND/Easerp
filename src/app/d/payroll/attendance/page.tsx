@@ -1,4 +1,5 @@
 "use client";
+import { DatePickButton } from "@/ui/primitives/date-field";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, HandCoins, Plus } from "lucide-react";
@@ -185,7 +186,7 @@ function MonthSheet() {
         <DSelect value={siteId ?? ""} onChange={(e) => setSite(e.target.value)} className="w-52">{sites?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</DSelect>
         <div className="flex items-center gap-2">
           <button aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))} className="grid size-9 place-items-center rounded-lg border border-border hover:bg-surface"><ChevronLeft size={16} /></button>
-          <p className="min-w-36 text-center font-semibold">{monthLabel(month)}</p>
+          <p className="min-w-36 text-center font-semibold">{monthLabel(month)}</p><DatePickButton type="month" value={month} max={today.slice(0, 7)} label="Pick a month" className="size-9 rounded-lg border border-border" onChange={setMonth} />
           <button aria-label="Next month" disabled={month >= today.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))} className="grid size-9 place-items-center rounded-lg border border-border hover:bg-surface disabled:opacity-30"><ChevronRight size={16} /></button>
         </div>
         <p className="ml-auto text-xs text-muted">P present · H half day · A absent · click a cell to mark or fix that day</p>
