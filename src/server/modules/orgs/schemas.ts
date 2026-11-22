@@ -15,6 +15,8 @@ export const createOrgBody = z
   .object({
     name: z.string().min(2).max(120),
     slug: slug.optional(),
+    /** Add this as another firm of an existing client (up to 3 firms). Leave out to start a new client whose primary firm this is. */
+    clientId: z.string().optional(),
     planId: z.string().optional(),
     /** Defaults to the plan's modules, or all modules when there is no plan. */
     modules: z.array(moduleKey).optional(),

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LogOut, Menu, Plus, Search, Smartphone, X } from "lucide-react";
+import { LogOut, Menu, Plus, Search, Smartphone, X, ChevronRight } from "lucide-react";
 import { closeEntry, openEntry, useEntryStore } from "@/features/money/entry-store";
 import { api } from "@/shared/api-client";
 import { useMe } from "@/shared/use-me";
@@ -14,6 +14,7 @@ import { Toaster } from "../mobile/toast";
 import { Button } from "../primitives/button";
 import { NAV, type NavItem } from "./nav";
 import { CommandPalette } from "./command-palette";
+import { FirmMenu } from "./firm-menu";
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
 
@@ -86,10 +87,7 @@ function SidebarContent({ me, items, path, onNavigate }: { me: Me; items: NavIte
   const router = useRouter();
   return (
     <>
-      <div className="flex items-center gap-3 px-5 py-5">
-        <span className="grid size-9 place-items-center rounded-xl bg-brand text-lg font-bold text-brand-ink">{me.org.name.slice(0, 1)}</span>
-        <div className="min-w-0 leading-tight"><p className="truncate font-semibold">{me.org.name}</p><p className="text-xs text-muted">Easerp</p></div>
-      </div>
+      <div className={onNavigate ? "pr-9" : ""}><FirmMenu /></div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4" aria-label="Main">
         {items.map((n) => {
           const active = isActive(path, n.href) && (n.href !== "/" || path === "/");
@@ -98,13 +96,25 @@ function SidebarContent({ me, items, path, onNavigate }: { me: Me; items: NavIte
               <Link href={n.href} onClick={onNavigate} aria-current={active ? "page" : undefined}
                 className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition", active ? "bg-brand-soft text-brand" : "text-muted hover:bg-surface hover:text-ink")}>
                 <n.icon size={18} />{n.label}
+                {n.children && <ChevronRight size={15} aria-hidden className={cn("ml-auto transition-transform duration-300 ease-out motion-reduce:transition-none", active ? "rotate-90" : "opacity-50")} />}
               </Link>
-              {active && n.children && (
-                <div className="ml-5 mt-1 space-y-0.5 border-l border-border pl-3">
-                  {n.children.map((c) => {
-                    const on = c.href === n.href ? path === c.href : isActive(path, c.href);
-                    return <Link key={c.href} href={c.href} onClick={onNavigate} className={cn("block rounded-md px-3 py-1.5 text-[13px]", on ? "font-semibold text-ink" : "text-muted hover:text-ink")}>{c.label}</Link>;
-                  })}
+              {n.children && (
+                /* The group is always in the page and opens by animating its height (grid rows 0fr to 1fr), so it slides open
+                   and closed instead of popping. `inert` keeps the hidden links out of keyboard and screen-reader reach. */
+                <div className={cn("grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none", active ? "grid-rows-[1fr]" : "grid-rows-[0fr]")} inert={!active} aria-hidden={!active}>
+                  <div className="overflow-hidden">
+                    <div className="ml-5 mt-1 space-y-0.5 border-l border-border pl-3">
+                      {n.children.map((c, i) => {
+                        const on = c.href === n.href ? path === c.href : isActive(path, c.href);
+                        return (
+                          <Link key={c.href} href={c.href} onClick={onNavigate} style={{ transitionDelay: active ? `${80 + i * 30}ms` : "0ms" }}
+                            className={cn("block rounded-md px-3 py-1.5 text-[13px] transition-[opacity,transform,color] duration-300 ease-out motion-reduce:transition-none", active ? "translate-x-0 opacity-100" : "-translate-x-2 opacity-0", on ? "font-semibold text-ink" : "text-muted hover:text-ink")}>
+                            {c.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

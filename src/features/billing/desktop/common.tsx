@@ -1,6 +1,6 @@
+"use client";
 import { shareBill } from "@/features/share/bill-share";
 import { openShare } from "@/features/share/store";
-"use client";
 import { useEffect, useRef, useState } from "react";
 import { Download, Printer, Share2 } from "lucide-react";
 import { addDays, isoDate } from "@/shared/dates";

@@ -7,7 +7,8 @@ import type { AdminCtx } from "../../auth/context";
 import { createSession } from "../../auth/session";
 import { conflict, invalidState, notFound } from "../../http/errors";
 import { pageArgs, paginate } from "../../http/pagination";
-import { ALL_MODULES, seedOrganization } from "../core/org-defaults";
+import { ALL_MODULES } from "../core/org-defaults";
+import { assertRoomForFirm, createFirmRow, primaryDefaults } from "../firms/core";
 import { hashToken } from "../auth/service";
 import type { createOrgBody, listOrgsQuery, updateOrgBody } from "./schemas";
 import { normalizeSettingsPatch } from "../core/settings.normalize";
@@ -27,7 +28,7 @@ export async function listOrgs(query: z.infer<typeof listOrgsQuery>) {
   const rows = await db.organization.findMany({
     where,
     orderBy: { createdAt: "desc" },
-    include: { plan: { select: { id: true, name: true, code: true } }, _count: { select: { memberships: true, sites: true } } },
+    include: { plan: { select: { id: true, name: true, code: true } }, client: { select: { id: true, name: true, maxFirms: true, firms: { select: { status: true } } } }, _count: { select: { memberships: true, sites: true } } },
     ...pageArgs(query),
   });
   return paginate(rows, query.limit);
@@ -40,6 +41,7 @@ export async function getOrg(id: string) {
       plan: true,
       modules: true,
       settings: true,
+      client: { include: { firms: { select: { id: true, name: true, slug: true, status: true, isPrimary: true }, orderBy: [{ isPrimary: "desc" as const }, { createdAt: "asc" as const }] } } },
       _count: { select: { memberships: true, sites: true, workers: true, customers: true } },
     },
   });
@@ -54,14 +56,27 @@ export async function createOrg(ctx: AdminCtx, input: z.infer<typeof createOrgBo
 
   const plan = input.planId ? await db.plan.findUnique({ where: { id: input.planId } }) : null;
   if (input.planId && !plan) throw notFound("Plan");
-  const modules: ModuleKey[] = input.modules ?? (plan?.modules.length ? plan.modules : ALL_MODULES);
 
   const profile = input.profile ? normalizeSettingsPatch(input.profile) : undefined; // validates GSTIN, fills state and PAN
   const rawToken = randomBytes(24).toString("base64url");
 
   const org = await db.$transaction(async (tx) => {
-    const created = await tx.organization.create({ data: { name: input.name, slug, planId: plan?.id ?? null } });
-    const { ownerRoleId } = await seedOrganization(tx, created.id, modules, profile as Prisma.OrgSettingsUncheckedCreateInput);
+    // Either a new client (this becomes its primary firm) or one more firm for an existing client (up to the cap).
+    let clientId = input.clientId;
+    let isPrimary = false;
+    let planId = plan?.id ?? null;
+    let modules: ModuleKey[] = input.modules ?? (plan?.modules.length ? plan.modules : ALL_MODULES);
+    if (clientId) {
+      await assertRoomForFirm(tx, clientId);
+      const base = await primaryDefaults(tx, clientId);
+      planId = plan?.id ?? base.planId;
+      modules = input.modules ?? (plan?.modules.length ? plan.modules : base.modules);
+    } else {
+      clientId = (await tx.client.create({ data: { name: input.name } })).id;
+      isPrimary = true;
+    }
+
+    const { org: created, ownerRoleId } = await createFirmRow(tx, { clientId, name: input.name, slug, isPrimary, planId, modules, profile: profile as Prisma.OrgSettingsUncheckedCreateInput | undefined });
     await tx.invite.create({
       data: {
         orgId: created.id,
@@ -73,7 +88,7 @@ export async function createOrg(ctx: AdminCtx, input: z.infer<typeof createOrgBo
         invitedById: ctx.user.id,
       },
     });
-    await audit({ orgId: created.id, actorUserId: ctx.user.id, actorIsAdmin: true, action: "org.create", entityType: "organization", entityId: created.id, after: { name: created.name, slug, modules, owner: input.owner } }, tx);
+    await audit({ orgId: created.id, actorUserId: ctx.user.id, actorIsAdmin: true, action: isPrimary ? "org.create" : "firm.create", entityType: "organization", entityId: created.id, after: { name: created.name, slug, modules, clientId, owner: input.owner } }, tx);
     return created;
   });
 

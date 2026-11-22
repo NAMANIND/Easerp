@@ -38,3 +38,14 @@ body { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 input.date-input::-webkit-calendar-picker-indicator { opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 input.date-input::-webkit-date-and-time-value { text-align: left; }
 input.date-input { min-width: 0; -webkit-appearance: none; appearance: none; }
+
+/* Chart palette (used by src/ui/chart.tsx and the dashboard). */
+:root {
+  --chart-1: #0f766e; /* teal: money in, collected */
+  --chart-2: #f43f5e; /* rose: money out */
+  --chart-3: #3b82f6; /* blue: sales */
+  --chart-4: #f59e0b; /* amber */
+  --chart-5: #8b5cf6; /* violet */
+  --chart-6: #94a3b8; /* slate: everything else */
+}
+.recharts-wrapper:focus, .recharts-wrapper *:focus { outline: none; }

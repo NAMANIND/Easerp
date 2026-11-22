@@ -22,6 +22,6 @@ export const NAV: NavItem[] = [
     { href: "/settings", label: "Overview" }, { href: "/settings/business", label: "Business" }, { href: "/settings/billing", label: "Bills & template" },
     { href: "/settings/items", label: "Items & GST" }, { href: "/settings/sites", label: "Sites" }, { href: "/settings/payroll", label: "Payroll rules" },
     { href: "/settings/accounts", label: "Accounts" }, { href: "/settings/categories", label: "Categories" }, { href: "/settings/link-types", label: "Link types" },
-    { href: "/settings/team", label: "Team" }, { href: "/settings/roles", label: "Roles" },
+    { href: "/settings/firms", label: "Firms" }, { href: "/settings/team", label: "Team" }, { href: "/settings/roles", label: "Roles" },
   ] },
 ];

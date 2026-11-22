@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Check, FilePlus2, Layers, Plus, Trash2 } from "lucide-react";
 import { useBillingMutation, useCatalog, useChallans, useCustomers } from "@/features/billing/hooks";
 import { useSettings } from "@/features/settings/hooks";
@@ -29,6 +29,7 @@ function GstinNotice() {
 
 /** Make a bill from a customer's open challans. */
 function ChallanFlow({ presetCustomer }: { presetCustomer: string | null }) {
+  const router = useRouter();
   const [customerId, setCustomerId] = useState<string | null>(presetCustomer);
   const { data: customers, isLoading: loadingC } = useCustomers({ q: "", filter: "unbilled" });
   const { data: challans, isLoading } = useChallans(customerId, "OPEN");
@@ -38,7 +39,6 @@ function ChallanFlow({ presetCustomer }: { presetCustomer: string | null }) {
   const hasGstin = !!settings?.gstin;
   const type = chosenType ?? (settings && !hasGstin ? "SIMPLE" : "GST_INVOICE");
   const needsGstin = type === "GST_INVOICE" && !!settings && !hasGstin;
-  const [made, setMade] = useState<{ id: string; number: string; total: string } | null>(null);
   const [period, setPeriod] = useState<"all" | "week" | "month">("all");
   const today = isoDate();
   const weekStart = addDays(today, -((new Date().getDay() + 6) % 7)); // Monday
@@ -51,19 +51,6 @@ function ChallanFlow({ presetCustomer }: { presetCustomer: string | null }) {
   const m = useBillingMutation(() => api.post<{ id: string; number: string; total: string }>("/api/v1/bills", { customerId, type, challanIds: picked.map((c) => c.id) }));
   const customer = customers?.find((c) => c.id === customerId);
 
-  if (made) return (
-    <>
-      <AppBar title="Bill created" />
-      <main className="flex flex-col items-center gap-6 px-6 pt-10 text-center">
-        <span className="grid size-20 place-items-center rounded-full bg-brand-soft text-brand"><Check size={40} strokeWidth={3} /></span>
-        <div><h2 className="text-2xl font-bold">{made.number}</h2><Amount paise={made.total} className="text-3xl font-bold" /></div>
-        <div className="w-full space-y-3">
-          <Link href={`/billing/bills/${made.id}`} className="block rounded-xl bg-brand py-3.5 font-semibold text-brand-ink">View bill</Link>
-          <Link href={`/billing/customers/${customerId}`} className="block py-3 font-semibold text-brand">Record a payment</Link>
-        </div>
-      </main>
-    </>
-  );
 
   if (!customerId) return (
     <>
@@ -105,7 +92,7 @@ function ChallanFlow({ presetCustomer }: { presetCustomer: string | null }) {
       <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 p-4 backdrop-blur">
         <p className="text-center text-sm text-muted">{picked.length} selected · <Amount paise={total} className="font-semibold text-ink" /> before tax</p>
         <Button full size="lg" disabled={!picked.length || needsGstin || m.isPending}
-          onClick={() => m.mutate(undefined as never, { onSuccess: (b) => setMade(b as never), onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>
+          onClick={() => m.mutate(undefined as never, { onSuccess: (b) => { const made = b as { id: string; number: string }; toast(`Bill ${made.number} created`); router.replace(`/billing/bills/${made.id}?created=1`); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>
           Create bill
         </Button>
       </div>
@@ -119,6 +106,7 @@ const GST_RATES = ["0", "5", "12", "18", "28"];
 
 /** A bill with no challan behind it: pick the customer, type or pick the items. */
 function ManualFlow({ presetCustomer }: { presetCustomer: string | null }) {
+  const router = useRouter();
   const [customerId, setCustomerId] = useState<string | null>(presetCustomer);
   const [q, setQ] = useState("");
   const { data: customers, isLoading } = useCustomers({ q, filter: "" });
@@ -129,7 +117,6 @@ function ManualFlow({ presetCustomer }: { presetCustomer: string | null }) {
   const type = chosenType ?? (settings && !hasGstin ? "SIMPLE" : "GST_INVOICE");
   const needsGstin = type === "GST_INVOICE" && !!settings && !hasGstin;
   const [lines, setLines] = useState<Line[]>([blank()]);
-  const [made, setMade] = useState<{ id: string; number: string; total: string } | null>(null);
   const customer = customers?.find((c) => c.id === customerId);
   const gst = type === "GST_INVOICE";
   const valid = lines.filter((l) => l.description.trim() && Number(l.rate) > 0 && Number(l.qty) > 0);
@@ -140,19 +127,6 @@ function ManualFlow({ presetCustomer }: { presetCustomer: string | null }) {
     items: valid.map((l) => ({ description: l.description.trim(), qty: l.qty, unit: l.unit, rate: toPaise(l.rate).toString(), ...(gst && l.hsn ? { hsn: l.hsn } : {}), ...(gst && l.gstRate !== "" ? { gstRate: Number(l.gstRate) } : {}) })),
   }));
 
-  if (made) return (
-    <>
-      <AppBar title="Bill created" />
-      <main className="flex flex-col items-center gap-6 px-6 pt-10 text-center">
-        <span className="grid size-20 place-items-center rounded-full bg-brand-soft text-brand"><Check size={40} strokeWidth={3} /></span>
-        <div><h2 className="text-2xl font-bold">{made.number}</h2><Amount paise={made.total} className="text-3xl font-bold" /></div>
-        <div className="w-full space-y-3">
-          <Link href={`/billing/bills/${made.id}`} className="block rounded-xl bg-brand py-3.5 font-semibold text-brand-ink">View bill</Link>
-          <Link href={`/billing/customers/${customerId}`} className="block py-3 font-semibold text-brand">Record a payment</Link>
-        </div>
-      </main>
-    </>
-  );
 
   if (!customerId) return (
     <>
@@ -202,7 +176,7 @@ function ManualFlow({ presetCustomer }: { presetCustomer: string | null }) {
       <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 p-4 backdrop-blur">
         <p className="text-center text-sm text-muted">{valid.length} item{valid.length === 1 ? "" : "s"} · {formatINR(BigInt(Math.round(subtotal * 100)))} before tax</p>
         <Button full size="lg" disabled={!valid.length || needsGstin || m.isPending}
-          onClick={() => m.mutate(undefined as never, { onSuccess: (b) => setMade(b as never), onError: (e) => toast(e instanceof ApiError ? (e.fields ? Object.values(e.fields)[0]! : e.message) : "Failed", { tone: "error" }) })}>
+          onClick={() => m.mutate(undefined as never, { onSuccess: (b) => { const made = b as { id: string; number: string }; toast(`Bill ${made.number} created`); router.replace(`/billing/bills/${made.id}?created=1`); }, onError: (e) => toast(e instanceof ApiError ? (e.fields ? Object.values(e.fields)[0]! : e.message) : "Failed", { tone: "error" }) })}>
           Create bill
         </Button>
       </div>

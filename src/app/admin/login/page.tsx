@@ -1,4 +1,5 @@
 "use client";
+import { LogoMark } from "@/ui/logo";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/shared/api-client";
@@ -33,7 +34,7 @@ export default function AdminLogin() {
     <main className="grid min-h-dvh place-items-center bg-surface/60 px-4">
       <form onSubmit={submit} className="w-full max-w-sm space-y-5 rounded-2xl border border-border bg-bg p-8 shadow-sm">
         <div>
-          <span className="mb-4 grid size-11 place-items-center rounded-xl bg-brand text-xl font-bold text-brand-ink">E</span>
+          <LogoMark size={48} className="mb-4" />
           <h1 className="text-xl font-semibold tracking-tight">Super admin</h1>
           <p className="mt-1 text-sm text-muted">{needsCode ? "Two-step sign-in" : "Platform staff only."}</p>
         </div>

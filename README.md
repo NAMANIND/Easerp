@@ -10,6 +10,8 @@ Three clients on one API:
 | **Desktop app** | `/` on a computer | Dashboard, tables, bill editor, reports, settings |
 | **Super admin** | `/admin` | Platform staff: create organizations, plans, modules, audit |
 
+A **client** can run up to three separate **firms** (the first is the Primary firm); see `docs/FIRMS.md`.
+
 The proxy (`src/proxy.ts`) serves the mobile or desktop page set for the same URL. `Mobile view` / `Desktop view` links set an `ease_view` cookie to override it.
 
 ## Run it

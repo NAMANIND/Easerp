@@ -1,4 +1,5 @@
 "use client";
+import { CreatedBanner } from "@/features/billing/created-banner";
 import { use, useState } from "react";
 import Link from "next/link";
 import { HandCoins, Pencil } from "lucide-react";
@@ -41,6 +42,7 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
       <AppBar back title={b?.number ?? "Bill"} action={b?.status === "ACTIVE" && <Link href={`/billing/bills/${id}/edit`} aria-label="Edit bill" className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Pencil size={20} /></Link>} />
       {isLoading || !b ? <ListSkeleton rows={3} /> : (
         <main className="space-y-5 pb-10">
+          <div className="px-4 pt-2 empty:hidden"><CreatedBanner bill={{ id: b.id, number: b.number }} /></div>
           <div className="space-y-1 px-5 text-center">
             <p className="text-muted">{b.customer.name}</p>
             <Amount paise={b.total} className="block text-4xl font-bold" />

@@ -7,6 +7,7 @@ import { Panel } from "@/ui/desktop/page";
 export function DangerTab({ org, onChangeStatus, onArchive }: { org: OrgDetail; onChangeStatus: () => void; onArchive: () => void }) {
   const active = org.status === "ACTIVE";
   const archived = org.status === "ARCHIVED";
+  const siblings = (org.client?.firms ?? []).filter((f) => f.id !== org.id && f.status !== "ARCHIVED");
   return (
     <div className="max-w-2xl space-y-6">
       <Panel title={active ? "Suspend this organization" : archived ? "Restore this organization" : "Reactivate this organization"} className="border-red-200">
@@ -23,6 +24,10 @@ export function DangerTab({ org, onChangeStatus, onArchive }: { org: OrgDetail; 
             <ul className="list-disc space-y-1 pl-5 text-muted">
               <li>For a client that has left. It works like a suspension, but the organization is filed away from the main list.</li>
               <li>Nothing is deleted. You can restore it any time from the Archived filter.</li>
+              <li>An archived firm no longer counts toward the client&apos;s firm limit.</li>
+              {org.isPrimary && siblings.length > 0 && (
+                <li className="font-medium text-warning">This is the client&apos;s Primary firm. Archiving it does not touch the client&apos;s other {siblings.length === 1 ? "firm" : `${siblings.length} firms`} ({siblings.map((f) => f.name).join(", ")}): they stay active, and the client&apos;s Primary owner will lose the ability to add firms or manage their teams until the Primary firm is restored.</li>
+              )}
             </ul>
             <Button variant="outline" size="sm" onClick={onArchive}>Archive organization</Button>
           </div>

@@ -117,7 +117,7 @@ export function BillEditor({ bill, presetCustomer, presetMode }: Props) {
   const shipProblem = gst ? shipToProblem(shipToPayload(ship)) : null;
   const canSave = !!customer && valid && !!p && !save.isPending && !needsGstin && !shipProblem && (!editing || !!number.trim());
   const doSave = () => save.mutate(undefined as never, {
-    onSuccess: (b) => { toast(editing ? "Bill saved" : "Bill created"); router.replace(`/billing/bills/${(b as { id: string }).id}`); },
+    onSuccess: (b) => { toast(editing ? "Bill saved" : "Bill created"); router.replace(`/billing/bills/${(b as { id: string }).id}${editing ? "" : "?created=1"}`); },
     onError: (e) => toast(e instanceof ApiError ? (e.fields ? Object.values(e.fields)[0]! : e.message) : "Could not save", { tone: "error" }),
   });
 

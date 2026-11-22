@@ -1,6 +1,6 @@
 # Status: what is built, what is open
 
-Last updated after the desktop app, uploads, Super Admin two-step sign-in, integration tests and the UI gap pass.
+Last updated after the dashboard charts, firms, sharing and the bill-created flow.
 
 ## Built
 
@@ -8,10 +8,13 @@ Last updated after the desktop app, uploads, Super Admin two-step sign-in, integ
 - **Payroll:** worker ledger, pay cycles, rates with history, attendance (day, month sheet, per-worker calendar), advances, bonuses (optionally paid now), corrections, cash returned, payouts with pay slips, summary.
 - **Billing:** customers, challans (book/bill number, photo), GST or simple bills (editable, live totals, ship-to, reverse charge), payments allocated to bills, ageing, reports, bill PDF with three templates, logo and signature, copies (original/duplicate/triplicate).
 - **Money:** every money-in is a fund, expenses draw from funds, links, contracts, payables, transfers, reports, transaction edit and void.
+- **Firms:** a client can run up to 3 separate firms (the first is Primary); the primary firm's Owner adds firms and manages every firm's team, Super Admin can do all of it. See `docs/FIRMS.md`.
 - **Platform:** organizations with plans and modules, invites, roles and permissions, team, audit log, read-only "view as org", archive/restore, platform staff, TOTP two-step sign-in with backup codes.
 - **Sharing:** one Share menu everywhere (WhatsApp, Email, Copy link, device share). Bills share a signed public link with a no-login page and PDF download. Ship-to prints on the bill, preview and PDF.
 - **Safety:** tenant-scoped database client, permission checks, login rate limits, idempotency keys on money writes, change password, health check, security headers, error pages.
-- **Tests:** 130 unit tests (`pnpm test`) and 74 integration tests against a separate `*_test` database (`pnpm test:int`).
+- **Dashboard:** desktop dashboard with trend cards, area/bar/donut charts and 7D/30D/90D/12M periods (`/api/v1/reports/dashboard`). After a bill is created you land on the bill page with a "ready, share it" banner.
+- **App icon:** favicon, home-screen icon and web manifest.
+- **Tests:** 144 unit tests (`pnpm test`) and 92 integration tests against a separate `*_test` database (`pnpm test:int`). A production build (`pnpm build`) passes.
 
 ## Postponed on purpose
 
@@ -26,4 +29,5 @@ Login upgrades (phone/email codes, forgot-password), cloud file storage, deploy 
 - **Deploy:** no Dockerfile, CI workflow or backup/restore docs yet. No job queue (PDFs render in-process).
 - **Sharing:** a bill link is a signed 30-day link and cannot be revoked early (voiding the bill disables it).
 - **UI:** Mobile has no challan details screen or `/billing/challans` and `/billing/payments` lists. A few lists on desktop show a capped number of rows ("Load more" where paging exists). Print output depends on the browser. No end-to-end browser tests yet.
+- **Demo data:** no script yet to fill a business with a few months of realistic activity, so the dashboard charts look sparse on the dev database.
 - **Data:** the development database contains test data from building and testing; the seed only creates the platform admin and two plans.

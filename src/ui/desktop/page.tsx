@@ -13,12 +13,12 @@ export function PageHeader({ title, description, actions }: { title: string; des
   );
 }
 
-export function StatCard({ label, value, hint, loading }: { label: string; value: React.ReactNode; hint?: string; loading?: boolean }) {
+export function StatCard({ label, value, hint, loading, compact }: { label: string; value: React.ReactNode; hint?: string; loading?: boolean; compact?: boolean }) {
   return (
-    <div className="rounded-xl border border-border bg-bg p-5">
-      <p className="text-sm text-muted">{label}</p>
-      {loading ? <Skeleton className="mt-2 h-8 w-20" /> : <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{value}</p>}
-      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+    <div className={cn("rounded-xl border border-border bg-bg", compact ? "p-4" : "p-5")}>
+      <p className="truncate text-sm text-muted">{label}</p>
+      {loading ? <Skeleton className="mt-2 h-8 w-20" /> : <p className={cn("mt-1 font-semibold tracking-tight tabular-nums", compact ? "text-xl" : "text-3xl")}>{value}</p>}
+      {hint && <p className="mt-1 truncate text-xs text-muted">{hint}</p>}
     </div>
   );
 }

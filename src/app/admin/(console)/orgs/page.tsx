@@ -8,6 +8,8 @@ import { usePlans } from "@/features/admin/hooks";
 import { Button } from "@/ui/primitives/button";
 import { DInput, DSelect } from "@/ui/desktop/controls";
 import { DataTable, PageHeader, Panel, StatusPill, relTime } from "@/ui/desktop/page";
+import { PrimaryBadge, firmsText } from "@/ui/admin/firm-badge";
+import { firmLimit } from "@/shared/firms";
 
 /** Organizations: every client business on the platform. */
 export default function OrgsPage() {
@@ -40,6 +42,10 @@ export default function OrgsPage() {
           empty={q || status || planId ? "No organizations match these filters." : "No organizations yet. Create the first one."}
           columns={[
             { key: "name", header: "Organization", cell: (o) => <div><p className="font-medium">{o.name}</p><p className="text-xs text-muted">{o.slug}</p></div> },
+            { key: "client", header: "Client", cell: (o) => o.client ? (
+              <div><div className="flex items-center gap-2"><Link href={`/admin/clients/${o.client.id}`} onClick={(e) => e.stopPropagation()} className="font-medium text-brand hover:underline">{o.client.name}</Link>{o.isPrimary && <PrimaryBadge />}</div>
+                <p className="text-xs text-muted">{firmsText(o.client.firms.filter((f) => f.status !== "ARCHIVED").length, firmLimit(o.client.maxFirms))}</p></div>
+            ) : <span className="text-muted">—</span> },
             { key: "plan", header: "Plan", cell: (o) => o.plan?.name ?? <span className="text-muted">No plan</span> },
             { key: "status", header: "Status", cell: (o) => <StatusPill status={o.status} /> },
             { key: "people", header: "People", align: "right", cell: (o) => <span className="tabular-nums">{o._count.memberships}</span> },

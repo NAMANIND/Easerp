@@ -16,6 +16,11 @@ export interface TenantCtx {
   kind: "tenant";
   user: User;
   orgId: string;
+  /** The client (customer account) this firm belongs to, and whether it is the primary firm. */
+  clientId: string;
+  isPrimary: boolean;
+  /** Name of the signed-in user's role in this firm ("Owner" for an admin viewing as support). */
+  roleName: string;
   session: Session;
   permissions: ReadonlySet<Permission>;
   modules: ReadonlySet<ModuleKey>;
@@ -45,6 +50,7 @@ export async function loadTenantCtx(): Promise<TenantCtx> {
   let orgId = session.activeOrgId;
   let permissions: Permission[] = [];
   let readOnly = false;
+  let roleName = "Owner";
   let actingAdminId: string | null = null;
 
   if (session.impersonationId) {
@@ -61,6 +67,7 @@ export async function loadTenantCtx(): Promise<TenantCtx> {
       include: { role: true },
     });
     if (!membership || membership.status !== "ACTIVE") throw forbidden("No access to this organization");
+    roleName = membership.role.name;
     permissions = membership.role.permissions.filter((p): p is Permission =>
       (PERMISSIONS as readonly string[]).includes(p),
     );
@@ -80,6 +87,9 @@ export async function loadTenantCtx(): Promise<TenantCtx> {
     kind: "tenant",
     user: session.user,
     orgId,
+    clientId: org.clientId,
+    isPrimary: org.isPrimary,
+    roleName,
     session,
     permissions: perms,
     modules,

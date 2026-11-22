@@ -1,4 +1,5 @@
 "use client";
+import { LogoMark } from "@/ui/logo";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/shared/api-client";
@@ -29,7 +30,7 @@ export default function LoginPage() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-8 px-6">
       <div>
-        <div className="mb-4 grid size-12 place-items-center rounded-2xl bg-brand text-xl font-bold text-brand-ink">E</div>
+        <LogoMark size={52} className="mb-4" />
         <h1 className="text-3xl font-semibold tracking-tight">Welcome back</h1>
         <p className="mt-1 text-muted">Sign in to your business.</p>
       </div>

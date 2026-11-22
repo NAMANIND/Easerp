@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Boxes, Building2, FileText, Landmark, KeyRound, LogOut, MapPin, ShieldCheck, Tags, UserPlus, Users, Link2 } from "lucide-react";
+import { Boxes, Building2, Building, FileText, Landmark, KeyRound, LogOut, MapPin, ShieldCheck, Tags, UserPlus, Users, Link2 } from "lucide-react";
+import { useFirms } from "@/features/firms/hooks";
 import { useSettings } from "@/features/settings/hooks";
 import { api } from "@/shared/api-client";
 import { useMe } from "@/shared/use-me";
@@ -12,6 +13,8 @@ export default function SettingsHome() {
   const router = useRouter();
   const { data: s } = useSettings();
   const { data: me, hasModule, can } = useMe();
+  const { data: firms } = useFirms();
+  const showFirms = !!firms && (firms.canManage || firms.firms.length > 1);
   return (
     <>
       <AppBar back title="Settings" />
@@ -31,6 +34,11 @@ export default function SettingsHome() {
             <Row href="/settings/accounts" leading={<Landmark className="text-brand" />} title="Accounts" subtitle="Cash, bank and opening balances" />
             <Row href="/settings/categories" leading={<Tags className="text-brand" />} title="Categories" subtitle="What money is spent on" />
             <Row href="/settings/link-types" leading={<Link2 className="text-brand" />} title="Link types" subtitle="How transactions are related" />
+          </Section>
+        )}
+        {showFirms && (
+          <Section title="Firms">
+            <Row href="/settings/firms" leading={<Building className="text-brand" />} title="Your firms" subtitle={`${firms!.cap.used} of ${firms!.cap.max} firms${firms!.canManage ? " · add firms and manage their teams" : ""}`} />
           </Section>
         )}
         {can("users:manage") && (

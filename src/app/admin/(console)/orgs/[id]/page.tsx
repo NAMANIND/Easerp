@@ -17,8 +17,10 @@ import { OverviewTab } from "./_tabs/overview";
 import { PlanTab } from "./_tabs/plan";
 import { SettingsTab } from "./_tabs/settings";
 import { UsersTab } from "./_tabs/users";
+import { FirmsTab } from "./_tabs/firms";
+import { PrimaryBadge } from "@/ui/admin/firm-badge";
 
-const TABS = [["overview", "Overview"], ["modules", "Modules"], ["plan", "Plan & limits"], ["users", "Users"], ["settings", "Settings"], ["audit", "Audit"], ["danger", "Danger"]] as const;
+const TABS = [["overview", "Overview"], ["modules", "Modules"], ["plan", "Plan & limits"], ["firms", "Firms"], ["users", "Users"], ["settings", "Settings"], ["audit", "Audit"], ["danger", "Danger"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 export default function OrgDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -44,8 +46,8 @@ export default function OrgDetailPage({ params }: { params: Promise<{ id: string
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         {isLoading || !org ? <Skeleton className="h-14 w-72" /> : (
           <div>
-            <div className="flex items-center gap-3"><h1 className="text-2xl font-semibold tracking-tight">{org.name}</h1><StatusPill status={org.status} /></div>
-            <p className="mt-1 text-sm text-muted">{org.slug} · {org.plan?.name ?? "No plan"} · created {relTime(org.createdAt)}</p>
+            <div className="flex items-center gap-3"><h1 className="text-2xl font-semibold tracking-tight">{org.name}</h1><StatusPill status={org.status} />{org.isPrimary && <PrimaryBadge className="text-xs" />}</div>
+            <p className="mt-1 text-sm text-muted">{org.client && <><Link href={`/admin/clients/${org.client.id}`} className="font-medium text-brand hover:underline">{org.client.name}</Link> · </>}{org.slug} · {org.plan?.name ?? "No plan"} · created {relTime(org.createdAt)}</p>
           </div>
         )}
         {org && (
@@ -68,6 +70,7 @@ export default function OrgDetailPage({ params }: { params: Promise<{ id: string
           {tab === "overview" && <OverviewTab org={org} />}
           {tab === "modules" && <ModulesTab org={org} />}
           {tab === "plan" && <PlanTab org={org} />}
+          {tab === "firms" && <FirmsTab org={org} />}
           {tab === "users" && <UsersTab org={org} />}
           {tab === "settings" && <SettingsTab org={org} />}
           {tab === "audit" && <AuditTab orgId={org.id} />}

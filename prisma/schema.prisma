@@ -234,11 +234,29 @@ model Plan {
 
 // ───────────────────────── Tenant core ─────────────────────────
 
+/// A customer of ours. It owns up to 3 firms (each firm is an Organization with completely separate books).
+/// The first firm created is the PRIMARY firm; its Owner can add the other firms and manage their teams.
+model Client {
+  id        String   @id @default(cuid())
+  name      String
+  /// How many firms this client may have, 1 to 3. The platform-wide hard cap is MAX_FIRMS in src/shared/firms.ts.
+  maxFirms  Int      @default(3)
+  createdAt DateTime @default(now())
+
+  firms Organization[]
+
+  @@map("clients")
+}
+
 model Organization {
   id            String    @id @default(cuid())
   name          String
   slug          String    @unique
   status        OrgStatus @default(ACTIVE)
+  clientId      String
+  client        Client    @relation(fields: [clientId], references: [id])
+  /// True for the client's first (primary) firm.
+  isPrimary     Boolean   @default(false)
   planId        String?
   plan          Plan?     @relation(fields: [planId], references: [id])
   suspendedAt   DateTime?
@@ -284,6 +302,7 @@ model Organization {
   txnLinks   TxnLink[]
   payables   Payable[]
 
+  @@index([clientId])
   @@map("organizations")
 }
 

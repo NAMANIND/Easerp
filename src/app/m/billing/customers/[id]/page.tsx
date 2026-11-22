@@ -1,5 +1,5 @@
-import { openShare } from "@/features/share/store";
 "use client";
+import { openShare } from "@/features/share/store";
 import { use, useState } from "react";
 import Link from "next/link";
 import { FilePlus2, FileText, HandCoins, Pencil, Printer, Share2 } from "lucide-react";

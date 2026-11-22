@@ -14,12 +14,14 @@ import type { createInviteBody, createRoleBody, createSiteBody, listSitesQuery, 
 export async function getMe(ctx: TenantCtx) {
   const [org, memberships] = await Promise.all([
     db.organization.findUniqueOrThrow({ where: { id: ctx.orgId }, select: { id: true, name: true, slug: true } }),
-    db.membership.findMany({ where: { userId: ctx.user.id, status: "ACTIVE", org: { status: "ACTIVE" } }, include: { org: { select: { id: true, name: true } } } }),
+    db.membership.findMany({ where: { userId: ctx.user.id, status: "ACTIVE", org: { status: "ACTIVE" } }, include: { org: { select: { id: true, name: true, isPrimary: true, clientId: true } } } }),
   ]);
   return {
     user: { id: ctx.user.id, name: ctx.user.name, email: ctx.user.email, phone: ctx.user.phone },
     org,
-    orgs: memberships.map((m) => m.org),
+    /** Every firm this person can switch into (across clients, if they belong to several). */
+    orgs: memberships.map((m) => ({ id: m.org.id, name: m.org.name, isPrimary: m.org.isPrimary, clientId: m.org.clientId })),
+    firm: { id: ctx.orgId, isPrimary: ctx.isPrimary, clientId: ctx.clientId, roleName: ctx.roleName },
     permissions: [...ctx.permissions].filter((p) => ctx.can(p)),
     modules: [...ctx.modules],
     readOnly: ctx.readOnly,

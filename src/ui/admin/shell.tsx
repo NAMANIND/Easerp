@@ -1,8 +1,9 @@
 "use client";
+import { LogoMark } from "../logo";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Building2, KeyRound, LayoutDashboard, LogOut, ScrollText, ShieldCheck, Layers } from "lucide-react";
+import { Building2, KeyRound, LayoutDashboard, LogOut, ScrollText, ShieldCheck, Layers, Users } from "lucide-react";
 import { useAdminMe } from "@/features/admin/hooks";
 import { api } from "@/shared/api-client";
 import { cn } from "../cn";
@@ -11,6 +12,7 @@ import { Toaster } from "../mobile/toast";
 const NAV = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/orgs", label: "Organizations", icon: Building2 },
+  { href: "/admin/clients", label: "Clients", icon: Users },
   { href: "/admin/plans", label: "Plans", icon: Layers },
   { href: "/admin/staff", label: "Platform staff", icon: ShieldCheck },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText },
@@ -30,7 +32,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-dvh bg-surface/40">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-border bg-bg lg:flex">
         <div className="flex items-center gap-3 px-6 py-5">
-          <span className="grid size-9 place-items-center rounded-xl bg-brand text-lg font-bold text-brand-ink">E</span>
+          <LogoMark size={36} />
           <div className="leading-tight"><p className="font-semibold">Easerp</p><p className="text-xs text-muted">Super admin</p></div>
         </div>
         <nav className="flex-1 space-y-1 px-3" aria-label="Admin">

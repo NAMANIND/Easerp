@@ -8,7 +8,9 @@ export interface OrgSettingsFull {
   bankDetails: string | null; upiId: string | null; weekEndDay: number; hoursPerDay: number; overtimeMultiplier: string; defaultPayMode: string;
   defaultCreditDays: number; defaultTemplate: string; accentColor: string; defaultTaxRate: string | null; billTerms: string | null; billFooter: string | null; billDeclaration: string | null;
 }
-export interface OrgDetail extends Omit<OrgRow, "_count" | "plan"> {
+export interface ClientFirm { id: string; name: string; slug: string; status: "ACTIVE" | "SUSPENDED" | "ARCHIVED"; isPrimary: boolean }
+export interface OrgDetail extends Omit<OrgRow, "_count" | "plan" | "client"> {
+  client: { id: string; name: string; maxFirms: number; firms: ClientFirm[] } | null;
   planId: string | null; suspendedAt: string | null; suspendReason: string | null;
   plan: { id: string; name: string; code: string; maxUsers: number | null; maxSites: number | null; modules: string[] } | null;
   modules: { module: string; enabled: boolean }[]; settings: OrgSettingsFull | null;
@@ -44,6 +46,6 @@ export function useOrgMutation<TBody, TOut = unknown>(run: (b: TBody) => Promise
   const qc = useQueryClient();
   return useMutation({
     mutationFn: run,
-    onSuccess: () => { for (const k of ["admin-orgs", "admin-org", "admin-org-members", "admin-org-audit", "admin-stats", "admin-audit"]) qc.invalidateQueries({ queryKey: [k] }); },
+    onSuccess: () => { for (const k of ["admin-orgs", "admin-org", "admin-org-members", "admin-org-audit", "admin-stats", "admin-audit", "admin-clients", "admin-client"]) qc.invalidateQueries({ queryKey: [k] }); },
   });
 }
