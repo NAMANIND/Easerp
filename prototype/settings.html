@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payroll settings – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const st=S.settings;
+layout({title:'Payroll settings',back:'payroll.html',body:`<form class="card" id="f"><label style="margin-top:0">Pay week ends on</label><select name="weekEnd">${DAYN.map((d,i)=>`<option value="${i}" ${st.weekEnd===i?'selected':''}>${d}</option>`).join('')}</select><small class="mu">Weekly workers become due on this day.</small>
+<div class="g2"><div><label>Working hours in a day</label><input name="otHours" type="number" min="1" value="${st.otHours}"></div><div><label>Overtime pay multiplier</label><input name="otMult" type="number" min="0.5" step="0.25" value="${st.otMult}"></div></div><small class="mu">Overtime pay = day rate ÷ hours × multiplier, per hour.</small>
+<label>Default payment mode</label><select name="payMode">${['Cash','UPI','Bank'].map(x=>`<option ${st.payMode===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn pri" style="margin-top:14px">Save settings</button></form>`});
+$('#f').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));S.settings={weekEnd:+d.weekEnd,otHours:+d.otHours||8,otMult:+d.otMult||1,payMode:d.payMode};save();toast('Saved')};
+</script></body></html>

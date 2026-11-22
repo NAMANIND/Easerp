@@ -1,0 +1,287 @@
+import { Prisma } from "@prisma/client";
+import type { z } from "zod";
+import type { TenantCtx } from "../../auth/context";
+import { db as rawDb } from "../../db/client";
+import { AppError, conflict, invalidState, notFound } from "../../http/errors";
+import { pageArgs, paginate } from "../../http/pagination";
+import { checkGstin, computeBill, taxModeFor, type ComputedBill, type LineInput } from "../../../shared/gst";
+import { amountInWords } from "../../../shared/money-words";
+import type { Tx } from "../money/posting";
+import { auditIn } from "./audit";
+import { defaultCreditDays, loadBooks } from "./books";
+import { buildStatement } from "./ledger";
+import { nextSeriesNumber } from "./numbering";
+import type { createBillBody, listBillsQuery, updateBillBody } from "./schemas";
+
+type Options = z.infer<typeof createBillBody> | z.infer<typeof updateBillBody>;
+const DAY = 86_400_000;
+const utcToday = () => { const n = new Date(); return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate())); };
+
+interface Extra { label: string; amount: bigint; gstRate?: number | null }
+const extrasToJson = (e: Extra[]) => e.map((x) => ({ label: x.label, amount: x.amount.toString(), gstRate: x.gstRate ?? null }));
+const extrasFromJson = (j: unknown): Extra[] => ((j as { label: string; amount: string; gstRate: number | null }[] | null) ?? []).map((x) => ({ label: x.label, amount: BigInt(x.amount), gstRate: x.gstRate }));
+
+/** Supplier block frozen onto every bill. */
+async function loadSupplier(tx: Tx, ctx: TenantCtx) {
+  const [org, s] = await Promise.all([rawDb.organization.findUniqueOrThrow({ where: { id: ctx.orgId }, select: { name: true } }), tx.orgSettings.findFirstOrThrow({})]);
+  const g = s.gstin ? checkGstin(s.gstin) : null;
+  return {
+    settings: s,
+    snapshot: {
+      name: s.legalName ?? org.name, gstin: s.gstin, pan: s.pan ?? (g?.valid ? g.pan : null), stateCode: s.stateCode ?? (g?.valid ? g.stateCode : null),
+      address: s.address, phone: s.phone, email: s.email, bankDetails: s.bankDetails, upiId: s.upiId, signatureId: s.signatureId, logoId: s.logoId,
+    },
+  };
+}
+
+interface Priced {
+  computed: ComputedBill;
+  lines: (LineInput & { description: string; unit: string })[];
+  placeOfSupply: string | null;
+  supplierSnapshot: Awaited<ReturnType<typeof loadSupplier>>["snapshot"];
+  buyerSnapshot: object;
+}
+
+/** Shared by create and update: validate GST rules, fill HSN/GST from the catalog, run the calculator. */
+async function price(
+  tx: Tx, ctx: TenantCtx,
+  a: {
+    type: "GST_INVOICE" | "SIMPLE";
+    customer: { name: string; address: string | null; gstin: string | null; stateCode: string | null; pan: string | null; phone: string | null };
+    lines: { description: string; hsn?: string | null; qty: string; unit: string; rate: bigint; discountPct?: number | null; gstRate?: number | null }[];
+    placeOfSupply?: string | null; discountPct?: number | null; discountAmt?: bigint | null; extraCharges?: Extra[]; autoRoundOff: boolean;
+  },
+): Promise<Priced> {
+  const { settings, snapshot } = await loadSupplier(tx, ctx);
+  const isGst = a.type === "GST_INVOICE";
+
+  if (isGst) {
+    const sup = snapshot.gstin ? checkGstin(snapshot.gstin) : null;
+    if (!sup?.valid) throw invalidState("Add a valid GSTIN in Settings before making GST tax invoices");
+    if (a.customer.gstin) {
+      const buyer = checkGstin(a.customer.gstin);
+      if (!buyer.valid) throw new AppError("VALIDATION", "The customer's GSTIN is not valid. Fix or clear it first.", { gstin: buyer.reason });
+    }
+  }
+
+  const catalog = isGst ? await tx.catalogItem.findMany({ where: { active: true } }) : [];
+  const byName = new Map(catalog.map((c) => [c.name.toLowerCase(), c]));
+  const lines = a.lines.map((l) => {
+    const c = byName.get(l.description.toLowerCase());
+    return {
+      ...l,
+      hsn: l.hsn ?? c?.hsn ?? null,
+      gstRate: isGst ? (l.gstRate ?? (c?.gstRate != null ? Number(c.gstRate) : settings.defaultTaxRate != null ? Number(settings.defaultTaxRate) : 0)) : 0,
+    };
+  });
+
+  const placeOfSupply = isGst ? (a.placeOfSupply ?? a.customer.stateCode ?? snapshot.stateCode ?? null) : null;
+  const taxMode = isGst ? taxModeFor(snapshot.stateCode, placeOfSupply) : "NONE";
+  const computed = computeBill({ taxMode, lines, discountAmt: a.discountAmt, discountPct: a.discountPct, extraCharges: a.extraCharges, autoRoundOff: a.autoRoundOff });
+  return {
+    computed, lines, placeOfSupply, supplierSnapshot: snapshot,
+    buyerSnapshot: { name: a.customer.name, address: a.customer.address, gstin: a.customer.gstin, stateCode: a.customer.stateCode, pan: a.customer.pan, phone: a.customer.phone },
+  };
+}
+
+/** Lines from challans: "merge" sums same item+unit+rate, otherwise challan-wise. */
+function linesFromChallans(challans: { bookNo: string; billNo: string; items: { name: string; qty: Prisma.Decimal; unit: string; rate: bigint }[] }[], merge: boolean) {
+  const out: { description: string; qty: string; unit: string; rate: bigint }[] = [];
+  const merged = new Map<string, { description: string; qty: bigint; unit: string; rate: bigint }>();
+  for (const c of challans) {
+    for (const i of c.items) {
+      const milli = BigInt(i.qty.mul(1000).toFixed(0));
+      if (merge) {
+        const k = `${i.name.toLowerCase()}|${i.unit}|${i.rate}`;
+        const m = merged.get(k);
+        if (m) m.qty += milli; else merged.set(k, { description: i.name, qty: milli, unit: i.unit, rate: i.rate });
+      } else {
+        out.push({ description: `${i.name} (Challan ${c.bookNo}/${c.billNo})`, qty: milliToQty(milli), unit: i.unit, rate: i.rate });
+      }
+    }
+  }
+  if (merge) for (const m of merged.values()) out.push({ description: m.description, qty: milliToQty(m.qty), unit: m.unit, rate: m.rate });
+  return out;
+}
+const milliToQty = (m: bigint) => `${m / 1000n}.${(m % 1000n).toString().padStart(3, "0")}`;
+
+const billData = (p: Priced) => ({
+  subtotal: p.computed.subtotal, taxableValue: p.computed.taxableValue, cgst: p.computed.cgst, sgst: p.computed.sgst, igst: p.computed.igst,
+  roundOff: p.computed.roundOff, total: p.computed.total, discountAmt: p.computed.discountAmt, taxMode: p.computed.taxMode,
+  placeOfSupply: p.placeOfSupply, supplierSnapshot: p.supplierSnapshot, buyerSnapshot: p.buyerSnapshot,
+});
+const itemRows = (billId: string, p: Priced) =>
+  p.lines.map((l, position) => {
+    const c = p.computed.lines[position]!;
+    return { billId, position, description: l.description, hsn: l.hsn ?? null, qty: l.qty, unit: l.unit, rate: l.rate, discountPct: l.discountPct ?? null, taxable: c.taxable, gstRate: c.gstRate, tax: c.tax, amount: c.amount };
+  });
+
+// ── create ──────────────────────────────────────────────────────────────────
+export async function createBill(ctx: TenantCtx, input: z.infer<typeof createBillBody>) {
+  try {
+    return await ctx.db.$transaction(async (tx) => {
+      const customer = await tx.customer.findFirst({ where: { id: input.customerId } });
+      if (!customer) throw notFound("Customer");
+
+      const challanIds = [...new Set(input.challanIds ?? [])];
+      const challans = challanIds.length ? await tx.challan.findMany({ where: { id: { in: challanIds }, customerId: customer.id }, include: { items: { orderBy: { position: "asc" } } }, orderBy: { date: "asc" } }) : [];
+      if (challans.length !== challanIds.length) throw notFound("Challan");
+      const notOpen = challans.find((c) => c.status !== "OPEN");
+      if (notOpen) throw invalidState(`Challan ${notOpen.bookNo}/${notOpen.billNo} is not open (${notOpen.status.toLowerCase()})`);
+
+      const lines = input.items ?? linesFromChallans(challans, input.mergeItems ?? true);
+      const date = input.date ?? utcToday();
+      const settings = await tx.orgSettings.findFirstOrThrow({ select: { defaultCreditDays: true, defaultTemplate: true, accentColor: true } });
+      const dueDate = input.dueDate ?? new Date(+date + (customer.creditDays ?? settings.defaultCreditDays) * DAY);
+
+      const priced = await price(tx, ctx, {
+        type: input.type, customer, lines, placeOfSupply: input.placeOfSupply, discountPct: input.discountPct, discountAmt: input.discountAmt,
+        extraCharges: input.extraCharges, autoRoundOff: input.roundOff ?? true,
+      });
+
+      const number = await nextSeriesNumber(tx, ctx.orgId, "BILL", date);
+      const bill = await tx.bill.create({
+        data: {
+          customerId: customer.id, type: input.type, number, date, dueDate, ...billData(priced),
+          reverseCharge: input.reverseCharge ?? false, poNo: input.poNo ?? null, vehicleNo: input.vehicleNo ?? null, ewayBillNo: input.ewayBillNo ?? null,
+          shipToSnapshot: input.shipTo ?? undefined, templateKey: input.templateKey ?? settings.defaultTemplate, accentColor: input.accentColor ?? settings.accentColor,
+          mergeItems: input.mergeItems ?? true, discountPct: input.discountPct ?? null,
+          extraCharges: input.extraCharges?.length ? extrasToJson(input.extraCharges) : undefined,
+          notes: input.notes ?? null, terms: input.terms ?? null, createdById: ctx.user.id,
+        } as never,
+      });
+      await tx.billItem.createMany({ data: itemRows(bill.id, priced) as never });
+
+      if (challans.length) {
+        await tx.billChallan.createMany({ data: challans.map((c) => ({ billId: bill.id, challanId: c.id })) as never });
+        await tx.challan.updateMany({ where: { id: { in: challanIds } }, data: { status: "BILLED" } });
+        // money already applied to those challans now belongs to the bill that replaces them
+        await tx.paymentAllocation.updateMany({ where: { challanId: { in: challanIds } }, data: { billId: bill.id, challanId: null } });
+      }
+      if (input.includePreviousBalance) {
+        const [books, days] = await Promise.all([loadBooks(tx, [customer.id]), defaultCreditDays(tx)]);
+        const s = buildStatement(books[0]!, days, new Date());
+        await tx.bill.update({ where: { id: bill.id }, data: { previousBalance: s.balance - bill.total } });
+      }
+      await auditIn(tx, ctx, { action: "bill.create", entityType: "bill", entityId: bill.id, after: { number, customerId: customer.id, total: bill.total, challans: challanIds } });
+      return presentBill(tx, bill.id);
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw conflict("That bill number already exists");
+    throw e;
+  }
+}
+
+// ── read ────────────────────────────────────────────────────────────────────
+async function presentBill(db: TenantCtx["db"] | Tx, id: string) {
+  const bill = await db.bill.findFirst({
+    where: { id },
+    include: {
+      customer: { select: { id: true, name: true } },
+      items: { orderBy: { position: "asc" } },
+      challans: { include: { challan: { select: { id: true, bookNo: true, billNo: true, date: true, total: true } } } },
+    },
+  });
+  if (!bill) throw notFound("Bill");
+
+  // payment status from the customer's ledger
+  const [books, days] = await Promise.all([loadBooks(db, [bill.customerId]), defaultCreditDays(db)]);
+  const doc = buildStatement(books[0]!, days, new Date()).docs.find((d) => d.id === bill.id);
+
+  const recomputed = computeBill({
+    taxMode: bill.taxMode, discountAmt: bill.discountAmt, extraCharges: extrasFromJson(bill.extraCharges),
+    lines: bill.items.map((i) => ({ qty: i.qty.toString(), rate: i.rate, hsn: i.hsn, discountPct: i.discountPct != null ? Number(i.discountPct) : null, gstRate: i.gstRate != null ? Number(i.gstRate) : null })),
+  });
+  return {
+    ...bill,
+    challans: bill.challans.map((c) => c.challan),
+    payment: bill.status === "ACTIVE" && doc ? { paid: doc.paid, outstanding: doc.outstanding, status: doc.status, daysOverdue: doc.daysOverdue } : null,
+    hsnSummary: recomputed.hsnSummary,
+    amountInWords: amountInWords(bill.total),
+  };
+}
+
+export const getBill = (ctx: TenantCtx, id: string) => presentBill(ctx.db, id);
+
+export async function listBills(ctx: TenantCtx, q: z.infer<typeof listBillsQuery>) {
+  const where: Prisma.BillWhereInput = {
+    ...(q.customerId ? { customerId: q.customerId } : {}),
+    ...(q.status ? { status: q.status } : {}),
+    ...(q.q ? { number: { contains: q.q, mode: "insensitive" } } : {}),
+    ...(q.from || q.to ? { date: { ...(q.from ? { gte: q.from } : {}), ...(q.to ? { lte: q.to } : {}) } } : {}),
+  };
+  const rows = await ctx.db.bill.findMany({
+    where, orderBy: [{ date: "desc" }, { id: "desc" }],
+    select: { id: true, number: true, type: true, date: true, dueDate: true, total: true, status: true, customer: { select: { id: true, name: true } } },
+    ...pageArgs(q),
+  });
+  return paginate(rows, q.limit);
+}
+
+// ── update ──────────────────────────────────────────────────────────────────
+const PRICING_KEYS = ["items", "discountPct", "discountAmt", "extraCharges", "roundOff", "placeOfSupply"] as const;
+
+export async function updateBill(ctx: TenantCtx, id: string, input: z.infer<typeof updateBillBody>) {
+  try {
+    return await ctx.db.$transaction(async (tx) => {
+      const bill = await tx.bill.findFirst({ where: { id }, include: { items: { orderBy: { position: "asc" } }, customer: true } });
+      if (!bill) throw notFound("Bill");
+      if (bill.status !== "ACTIVE") throw invalidState("A voided bill cannot be edited");
+      if (input.number && input.number !== bill.number && (await tx.bill.findFirst({ where: { number: input.number } }))) throw conflict("That bill number already exists");
+
+      const { items, number, roundOff, ...rest } = input;
+      const header: Record<string, unknown> = {
+        ...(number ? { number } : {}),
+        ...(rest.date ? { date: rest.date } : {}), ...(rest.dueDate ? { dueDate: rest.dueDate } : {}),
+        ...(rest.reverseCharge !== undefined ? { reverseCharge: rest.reverseCharge } : {}),
+        ...(rest.poNo !== undefined ? { poNo: rest.poNo } : {}), ...(rest.vehicleNo !== undefined ? { vehicleNo: rest.vehicleNo } : {}), ...(rest.ewayBillNo !== undefined ? { ewayBillNo: rest.ewayBillNo } : {}),
+        ...(rest.shipTo !== undefined ? { shipToSnapshot: rest.shipTo ?? Prisma.DbNull } : {}),
+        ...(rest.templateKey ? { templateKey: rest.templateKey } : {}), ...(rest.accentColor ? { accentColor: rest.accentColor } : {}),
+        ...(rest.mergeItems !== undefined ? { mergeItems: rest.mergeItems } : {}),
+        ...(rest.notes !== undefined ? { notes: rest.notes } : {}), ...(rest.terms !== undefined ? { terms: rest.terms } : {}),
+      };
+
+      const before = { total: bill.total, number: bill.number };
+      if (PRICING_KEYS.some((k) => (input as Record<string, unknown>)[k] !== undefined)) {
+        const lines = items ?? bill.items.map((i) => ({ description: i.description, hsn: i.hsn, qty: i.qty.toString(), unit: i.unit, rate: i.rate, discountPct: i.discountPct != null ? Number(i.discountPct) : null, gstRate: i.gstRate != null ? Number(i.gstRate) : null }));
+        const extra = input.extraCharges ?? extrasFromJson(bill.extraCharges);
+        const discountPct = input.discountPct !== undefined ? input.discountPct : bill.discountPct != null ? Number(bill.discountPct) : null;
+        // a fixed discount stays fixed unless the caller changes either discount field
+        const keepFixed = input.discountPct === undefined && input.discountAmt === undefined && discountPct == null;
+        const priced = await price(tx, ctx, {
+          type: bill.type, customer: bill.customer, lines, placeOfSupply: input.placeOfSupply ?? bill.placeOfSupply,
+          discountPct, discountAmt: input.discountAmt !== undefined ? input.discountAmt : keepFixed ? bill.discountAmt : null,
+          extraCharges: extra, autoRoundOff: roundOff ?? (bill.roundOff !== 0n || bill.total % 100n === 0n),
+        });
+        Object.assign(header, billData(priced), { discountPct, extraCharges: extra.length ? extrasToJson(extra) : Prisma.DbNull });
+        await tx.billItem.deleteMany({ where: { billId: id } });
+        await tx.billItem.createMany({ data: itemRows(id, priced) as never });
+      }
+      if (Object.keys(header).length) await tx.bill.update({ where: { id }, data: header as never });
+      const after = await tx.bill.findFirstOrThrow({ where: { id }, select: { total: true, number: true } });
+      await auditIn(tx, ctx, { action: "bill.update", entityType: "bill", entityId: id, before, after });
+      return presentBill(tx, id);
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw conflict("That bill number already exists");
+    throw e;
+  }
+}
+
+// ── void ────────────────────────────────────────────────────────────────────
+export async function voidBill(ctx: TenantCtx, id: string, reason: string) {
+  return ctx.db.$transaction(async (tx) => {
+    const bill = await tx.bill.findFirst({ where: { id }, include: { challans: true } });
+    if (!bill) throw notFound("Bill");
+    if (bill.status === "VOID") return presentBill(tx, id);
+    await tx.bill.update({ where: { id }, data: { status: "VOID", voidedAt: new Date(), voidReason: reason } });
+    // challans go back to Open so they can be billed again
+    await tx.challan.updateMany({ where: { id: { in: bill.challans.map((c) => c.challanId) }, status: "BILLED" }, data: { status: "OPEN" } });
+    // money applied to this bill is no longer allocated: it shows as customer credit
+    await tx.paymentAllocation.deleteMany({ where: { billId: id } });
+    await auditIn(tx, ctx, { action: "bill.void", entityType: "bill", entityId: id, reason, before: { total: bill.total, number: bill.number } });
+    return presentBill(tx, id);
+  });
+}
+
+/** PDF rendering is out of scope for now. */

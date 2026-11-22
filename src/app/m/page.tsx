@@ -1,0 +1,43 @@
+"use client";
+import Link from "next/link";
+import { Banknote, ChevronRight, FileText, Users } from "lucide-react";
+import { useMe } from "@/shared/use-me";
+import { AppBar } from "@/ui/mobile/app-bar";
+import { Skeleton } from "@/ui/mobile/list";
+import { ViewSwitch } from "@/ui/mobile/view-switch";
+
+const MODULES = [
+  { key: "PAYROLL", href: "/payroll", label: "Payroll", hint: "Attendance, workers, pay", icon: Users },
+  { key: "BILLING", href: "/billing", label: "Billing", hint: "Challans, bills, payments", icon: FileText },
+  { key: "MONEY", href: "/money", label: "Expenses", hint: "Money in, money out", icon: Banknote },
+] as const;
+
+/** Mobile Home: input-first. Greeting + module tiles. No numbers (those live on Summary and desktop). */
+export default function MobileHome() {
+  const { data: me, isLoading } = useMe();
+  return (
+    <>
+      <AppBar large title={isLoading ? "Hello" : `Hello, ${me?.user.name.split(" ")[0]}`} subtitle={me?.org.name} />
+      <main className="space-y-3 px-4 pt-2">
+        {me?.impersonating && (
+          <p className="rounded-xl bg-brand-soft px-4 py-3 text-sm font-medium text-brand">Viewing as support{me.readOnly ? " (read-only)" : ""}</p>
+        )}
+        {isLoading && [0, 1, 2].map((i) => <Skeleton key={i} className="h-20 w-full rounded-card" />)}
+        {MODULES.filter((m) => me?.modules.includes(m.key)).map(({ href, label, hint, icon: Icon }) => (
+          <Link key={href} href={href} className="flex items-center gap-4 rounded-card border border-border bg-bg p-4 transition active:scale-[0.99] active:bg-surface">
+            <span className="grid size-14 place-items-center rounded-2xl bg-brand-soft text-brand"><Icon size={28} /></span>
+            <span className="flex-1">
+              <span className="block text-lg font-semibold">{label}</span>
+              <span className="block text-sm text-muted">{hint}</span>
+            </span>
+            <ChevronRight className="text-muted/60" />
+          </Link>
+        ))}
+        <div className="flex items-center justify-between pt-3">
+          <Link href="/summary" className="text-sm font-semibold text-brand">See summary</Link>
+          <ViewSwitch to="desktop" />
+        </div>
+      </main>
+    </>
+  );
+}

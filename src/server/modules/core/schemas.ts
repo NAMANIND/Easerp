@@ -1,0 +1,23 @@
+import { z } from "zod";
+import { pageQuery } from "../../http/pagination";
+import { PERMISSIONS } from "../../permissions";
+
+export const createSiteBody = z.object({ name: z.string().min(1).max(100), address: z.string().max(300).optional() });
+export const updateSiteBody = createSiteBody.partial().extend({ active: z.boolean().optional() });
+export const listSitesQuery = pageQuery.extend({ active: z.enum(["true", "false"]).optional() });
+
+export const createRoleBody = z.object({
+  name: z.string().min(2).max(50),
+  permissions: z.array(z.enum(PERMISSIONS)).min(1),
+});
+export const updateRoleBody = createRoleBody.partial();
+
+export const updateMemberBody = z.object({
+  roleId: z.string().optional(),
+  status: z.enum(["ACTIVE", "DISABLED"]).optional(),
+  siteIds: z.array(z.string()).optional(),
+});
+
+export const createInviteBody = z
+  .object({ email: z.string().email().optional(), phone: z.string().min(8).max(20).optional(), roleId: z.string() })
+  .refine((b) => b.email || b.phone, "Give an email or a phone");

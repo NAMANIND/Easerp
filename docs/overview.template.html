@@ -1,0 +1,340 @@
+<title>Easerp Walkthrough</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: a calm, light reading page. One column of text, phone screenshots in rows, wide screenshots full width. */
+:root{
+ --bg:#f6f7f9; --card:#ffffff; --ink:#14181f; --mut:#566070; --line:#e3e6ec;
+ --acc:#4f46e5; --acc-s:#eceafd; --ok:#067647; --ok-s:#e3f6ec; --wn:#b54708; --wn-s:#fdf0d5; --er:#b42318; --er-s:#fde8e6;
+ --head:"Space Grotesk","Inter",system-ui,sans-serif; --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+ color-scheme:light;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 var(--body);margin:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+*{box-sizing:border-box}
+.wrap{max-width:1020px;margin:0 auto;padding-block:0 72px}
+h1,h2,h3{font-family:var(--head);color:var(--ink);text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,6vw,56px);line-height:1.05;letter-spacing:-.02em;font-weight:700}
+h2{font-size:clamp(25px,4vw,34px);line-height:1.15;letter-spacing:-.01em;font-weight:700}
+h3{font-size:19px;line-height:1.3;font-weight:600}
+p{margin:0 0 14px;max-width:68ch}
+.mut{color:var(--mut)}
+a{color:var(--acc)}
+.eyebrow{font-size:12.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);margin-bottom:10px}
+
+/* top bar */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:rgba(246,247,249,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);margin:0 calc(-1*max(16px,env(safe-area-inset-left,0px)));padding:10px max(16px,env(safe-area-inset-left,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+.bar nav{max-width:1020px;margin:0 auto;display:flex;gap:6px;align-items:center;overflow-x:auto;white-space:nowrap}
+.bar b{font-family:var(--head);font-size:17px;margin-right:10px}
+.bar a{font-size:14px;color:var(--mut);text-decoration:none;padding:6px 11px;border-radius:99px}
+.bar a:hover{background:var(--acc-s);color:var(--acc)}
+
+/* hero */
+.hero{padding:56px 0 36px}
+.hero p.lead{font-size:clamp(18px,2.4vw,22px);line-height:1.5;color:var(--mut);margin-top:16px;max-width:60ch}
+.hero .note{margin-top:22px}
+
+section{padding-top:56px;scroll-margin-top:70px}
+.lead{font-size:18px;color:var(--mut)}
+
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:22px}
+.grid3 .card h3{margin-bottom:6px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--acc-s);color:var(--acc);margin-bottom:10px}
+.tag.ok{background:var(--ok-s);color:var(--ok)}.tag.wn{background:var(--wn-s);color:var(--wn)}
+
+.note{background:var(--acc-s);border-radius:12px;padding:16px 20px;color:#2b2778;max-width:76ch}
+.note p:last-child{margin-bottom:0}
+.note b{color:#1f1b66}
+
+ul.tick{list-style:none;padding:0;margin:0 0 14px;max-width:70ch}
+ul.tick li{position:relative;padding-left:28px;margin-bottom:9px}
+ul.tick li::before{content:"";position:absolute;left:2px;top:.55em;width:14px;height:8px;border-left:2.5px solid var(--ok);border-bottom:2.5px solid var(--ok);transform:rotate(-45deg) translateY(-50%)}
+ul.cross li::before{border-color:var(--er);border-left:0;border-bottom:0;width:0;height:0;content:"×";color:var(--er);font-weight:700;transform:none;top:0;left:5px;font-size:18px}
+
+/* flow diagram */
+.flow{display:grid;grid-template-columns:1fr 34px 1fr 34px 1.1fr 34px 1fr;gap:0;align-items:stretch;margin-top:26px}
+.flow .n{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.flow .n small{color:var(--mut);font-size:13.5px;line-height:1.45}
+.flow .n b{font-family:var(--head);font-size:16px}
+.flow .ar{display:grid;place-items:center;color:var(--acc);font-size:22px}
+.flow .stack{display:grid;gap:10px}
+.flow .stack .n{padding:12px 14px}
+.flow .n.hl{border-color:var(--acc);background:var(--acc-s)}
+@media(max-width:820px){.flow{grid-template-columns:1fr}.flow .ar{height:30px;transform:rotate(90deg)}}
+
+/* screenshots */
+.shots{display:flex;flex-wrap:wrap;gap:26px;margin:28px 0 8px}
+figure{margin:0}
+.ph{width:min(100%,238px)}
+.frame{border:1px solid var(--line);background:#fff;border-radius:26px;padding:7px;box-shadow:0 10px 30px rgba(20,24,31,.08)}
+.frame img{display:block;width:100%;height:auto;border-radius:20px}
+.ph figcaption,.wide figcaption{font-size:14px;color:var(--mut);margin-top:12px;line-height:1.5}
+.ph figcaption b,.wide figcaption b{color:var(--ink);display:block;font-size:14.5px;margin-bottom:2px}
+.wide{margin:26px 0 8px}
+.wide .frame{border-radius:14px;padding:6px}.wide .frame img{border-radius:10px}
+
+/* example tables */
+.ex{margin:22px 0;max-width:640px;overflow:hidden;padding:0}
+.ex h3{padding:16px 22px 4px}
+.ex .sub{padding:0 22px 8px;color:var(--mut);font-size:14px}
+.row{display:flex;justify-content:space-between;gap:16px;padding:11px 22px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.row.tot{background:#fafbfc;font-weight:600}
+.row .neg{color:var(--er)}.row .pos{color:var(--ok)}
+
+/* steps */
+ol.steps{list-style:none;counter-reset:s;padding:0;margin:22px 0;max-width:760px;display:grid;gap:12px}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:38px 1fr;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+ol.steps li::before{content:counter(s);width:32px;height:32px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px;margin-top:2px}
+ol.steps li b{display:block}
+ol.steps li span{color:var(--mut);font-size:15px}
+
+/* tables */
+.tw{overflow-x:auto;margin:22px 0;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:15px}
+th,td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:0}
+td.y{color:var(--ok);font-weight:600}td.n{color:#98a1b0}
+
+dl.gl{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:0;margin:22px 0;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden;max-width:820px}
+dl.gl dt{padding:13px 18px;font-weight:600;border-top:1px solid var(--line);font-family:var(--head)}
+dl.gl dd{margin:0;padding:13px 18px;border-top:1px solid var(--line);color:var(--mut)}
+dl.gl dt:first-of-type,dl.gl dd:first-of-type{border-top:0}
+@media(max-width:560px){dl.gl{grid-template-columns:1fr}dl.gl dt{border-bottom:0;padding-bottom:0}dl.gl dd{border-top:0;padding-top:4px}}
+
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin:18px 0}
+.q{display:grid;gap:10px;margin:18px 0;max-width:760px}
+.q div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--line);color:var(--mut);font-size:14px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:6px}
+</style>
+
+<header class="bar"><nav><b>Easerp</b><a href="#big-picture">Big picture</a><a href="#payroll">Payroll</a><a href="#expenses">Expenses</a><a href="#billing">Billing</a><a href="#week">A normal week</a><a href="#people">Who can do what</a><a href="#next">What's next</a><a href="#words">Words we use</a></nav></header>
+
+<div class="wrap">
+
+<div class="hero">
+ <div class="eyebrow">Plan and walkthrough</div>
+ <h1>Your workers, your money and your bills in one simple app.</h1>
+ <p class="lead">This page explains what we are building and how it works, in plain words. Every screen below comes from a working prototype filled with sample data from a business like yours.</p>
+ <div class="note"><p><b>Made for a business that</b> runs several sites at once, pays some workers daily and some weekly, sells to customers on credit, and still writes paper bills.</p></div>
+</div>
+
+<section id="big-picture" style="padding-top:24px">
+ <div class="eyebrow">The big picture</div>
+ <h2>Three parts that work together</h2>
+ <div class="grid3">
+  <div class="card"><span class="tag">Payroll</span><h3>Mark who came. Know who to pay.</h3><p class="mut" style="margin:0">Attendance by site, each worker's running balance, advances, bonuses and payouts.</p></div>
+  <div class="card"><span class="tag">Expenses</span><h3>Follow every rupee.</h3><p class="mut" style="margin:0">Each payment you receive is tracked until the last rupee is spent, so you can always say where it went.</p></div>
+  <div class="card"><span class="tag">Billing</span><h3>Paper bills to proper GST invoices.</h3><p class="mut" style="margin:0">Record the paper challan, make the weekly bill in a few taps, and keep every customer's dues.</p></div>
+ </div>
+
+ <h3 style="margin-top:40px">What goes wrong today</h3>
+ <ul class="tick cross" style="margin-top:12px">
+  <li>Attendance sits on paper, and nobody is sure what each worker is owed today.</li>
+  <li>A worker asks for ₹300 on the spot, and a week later it is forgotten.</li>
+  <li>Money comes in and goes out, but nobody can say which money paid for what.</li>
+  <li>Weekly bills are copied from paper bills by hand.</li>
+  <li>Who owes how much lives in someone's memory.</li>
+ </ul>
+
+ <h3 style="margin-top:34px">How the parts connect</h3>
+ <p class="mut" style="margin-top:6px">The parts share one set of numbers, so you enter something once and it shows up everywhere it matters.</p>
+ <div class="flow">
+  <div class="n"><b>Billing</b><small>A customer pays a bill</small></div><div class="ar">→</div>
+  <div class="n hl"><b>A new fund</b><small>Every payment you receive becomes its own fund</small></div><div class="ar">→</div>
+  <div class="stack"><div class="n"><b>Payroll</b><small>Wages and advances</small></div><div class="n"><b>Expenses</b><small>Materials, fuel, rent, credit payments</small></div></div><div class="ar">→</div>
+  <div class="n"><b>Where did it go?</b><small>Open any fund and see every rupee spent from it</small></div>
+ </div>
+</section>
+
+<section id="payroll">
+ <div class="eyebrow">Part 1</div>
+ <h2>Payroll: mark who came, know who to pay</h2>
+ <p class="lead">On a normal day, all anyone does is pick a site, tap the names and press save.</p>
+
+ <h3 style="margin-top:30px">Marking attendance</h3>
+ <div class="shots">
+  <figure class="ph"><div class="frame"><img src="{{IMG:payroll}}" alt="Payroll home with two big buttons"></div><figcaption><b>Start here</b>Two big choices: mark attendance, or look up a worker.</figcaption></figure>
+  <figure class="ph"><div class="frame"><img src="{{IMG:attendance}}" alt="List of sites to choose from"></div><figcaption><b>Pick the site</b>Each site shows whether today's attendance is done.</figcaption></figure>
+  <figure class="ph"><div class="frame"><img src="{{IMG:mark}}" alt="Worker list with Present, Half day and Absent buttons at the bottom"></div><figcaption><b>Tap names, then press a button</b>Select people, then Present, Half day or Absent. Save when you are done.</figcaption></figure>
+ </div>
+ <ul class="tick" style="margin-top:22px">
+  <li><b>Fast.</b> Select everyone, mark them present, then fix the few who were absent.</li>
+  <li><b>Honest.</b> You can save part of the list. People you did not mark stay "not marked", they are not counted absent.</li>
+  <li><b>Flexible.</b> Go back to yesterday, copy yesterday's list, or mark a worker from another site for just today.</li>
+  <li><b>Fair.</b> A worker's rate is set once per site, so someone working at two sites can have two different rates.</li>
+ </ul>
+
+ <h3 style="margin-top:38px">Every worker has a running balance</h3>
+ <p>Open any worker to see what you owe them right now. There is no separate list to keep and no calculation to do.</p>
+ <div class="shots">
+  <figure class="ph"><div class="frame"><img src="{{IMG:worker}}" alt="Worker profile showing amount to pay now"></div><figcaption><b>The worker's page</b>What is due now, what is coming, advances given, and quick buttons.</figcaption></figure>
+  <figure class="ph"><div class="frame"><img src="{{IMG:pay}}" alt="Pay out screen showing how the amount is worked out"></div><figcaption><b>Paying out</b>The screen shows how the amount is worked out. Pay what is due, the full balance, or any amount.</figcaption></figure>
+ </div>
+ <div class="note" style="margin-top:22px"><p><b>The one rule:</b> what you owe a worker = what they earned + bonuses − advances − what you have already paid.</p></div>
+ <div class="card ex">
+  <h3>Example: Mohan Lal, this week</h3><div class="sub">Works at Site A (₹600 a day), paid weekly</div>
+  <div class="row"><span>Earned this week</span><span>₹3,540</span></div>
+  <div class="row"><span>Advance given on Wednesday</span><span class="neg">− ₹500</span></div>
+  <div class="row tot"><span>You pay him on Saturday</span><span>₹3,040</span></div>
+ </div>
+ <ul class="tick">
+  <li><b>Weekly, daily or monthly.</b> Each worker is paid on their own cycle, and "to pay now" only counts days that are due.</li>
+  <li><b>Advances fix themselves.</b> "Give me ₹300 today" is recorded in seconds and taken off the next payout automatically.</li>
+  <li><b>Bonus and overtime.</b> Add a festival bonus, or overtime hours on any day.</li>
+  <li><b>Part payments.</b> Pay any amount. The rest stays on the worker's balance.</li>
+  <li><b>Mistakes are safe.</b> Fix an old day, or cancel an entry with a reason. Nothing is deleted.</li>
+  <li><b>Proof.</b> A pay slip and a full statement for every worker, ready to print or send.</li>
+ </ul>
+</section>
+
+<section id="expenses">
+ <div class="eyebrow">Part 2</div>
+ <h2>Expenses: know where every rupee came from and went</h2>
+ <p class="lead">Cash in hand and Bank show where your money sits. Funds show whose money it is.</p>
+
+ <div class="two">
+  <div class="card"><h3>What is a fund?</h3><p class="mut" style="margin-top:8px">Each payment you receive is its own fund. If Gupta Associates pays you three times, you have three funds, each tracked separately. A fund can have a short name, like "Instalment 1", and can belong to a contract.</p></div>
+  <div class="card"><h3>Why it helps</h3><p class="mut" style="margin-top:8px">When you spend, you say which fund the money came from. Later you can open any fund and see exactly what was bought with it, and how much is still left.</p></div>
+ </div>
+ <div class="card ex">
+  <h3>Example: one payment, followed to the end</h3><div class="sub">Gupta Associates paid ₹1,90,000 on 27 October (Instalment 1)</div>
+  <div class="row"><span>Cement, 135 bags</span><span class="neg">− ₹50,000</span></div>
+  <div class="row"><span>Diesel for machines</span><span class="neg">− ₹10,000</span></div>
+  <div class="row"><span>Two wage payouts</span><span class="neg">− ₹28,664</span></div>
+  <div class="row tot"><span>Still left in this fund</span><span class="pos">₹1,01,336</span></div>
+ </div>
+
+ <div class="shots">
+  <figure class="ph"><div class="frame"><img src="{{IMG:expenses}}" alt="Expenses home with cash, bank and funds"></div><figcaption><b>Expenses home</b>Balances, two big buttons, and your funds with how much is left in each.</figcaption></figure>
+  <figure class="ph"><div class="frame"><img src="{{IMG:fund-pick}}" alt="Choosing which fund an expense comes from"></div><figcaption><b>Adding an expense</b>Pick the fund it comes from. Tap two funds to split it.</figcaption></figure>
+  <figure class="ph"><div class="frame"><img src="{{IMG:funds}}" alt="List of funds grouped by contract"></div><figcaption><b>Funds, by contract</b>Gupta's two instalments sit together with one running total.</figcaption></figure>
+  <figure class="ph"><div class="frame"><img src="{{IMG:trace}}" alt="Statement of where one fund went"></div><figcaption><b>Where it went</b>The full story of one fund. Share it or print it.</figcaption></figure>
+ </div>
+ <ul class="tick" style="margin-top:22px">
+  <li><b>Split when needed.</b> One bill can be paid from two funds.</li>
+  <li><b>Funds finish.</b> When a fund is empty it moves to "Finished", and you can still look back at it.</li>
+  <li><b>Contracts add up.</b> Several funds under one contract show one total: received, spent, left.</li>
+  <li><b>Buy now, pay later.</b> Credit purchases wait in a "to pay" list until you pay them.</li>
+  <li><b>Cash and bank.</b> Moving cash from the bank is recorded as a move, not as new money.</li>
+  <li><b>Wages included.</b> Payroll payouts and advances appear here automatically.</li>
+ </ul>
+</section>
+
+<section id="billing">
+ <div class="eyebrow">Part 3</div>
+ <h2>Billing: from paper challan to GST invoice</h2>
+ <p class="lead">Keep giving paper bills with the goods. Easerp turns them into a proper invoice at the end of the week.</p>
+
+ <ol class="steps">
+  <li><div><b>Add the challan</b><span>Enter the paper bill as written: book number, bill number, items. Rates you charged before are filled in.</span></div></li>
+  <li><div><b>Make the bill</b><span>Tick the challans for a customer. The bill is built for you, with HSN codes and GST worked out.</span></div></li>
+  <li><div><b>Check and change anything</b><span>The preview is the bill itself. Click any text to edit it.</span></div></li>
+  <li><div><b>Print, send, record the payment</b><span>Print three copies, share it, and note what the customer paid. Their dues update at once.</span></div></li>
+ </ol>
+
+ <div class="shots">
+  <figure class="ph"><div class="frame"><img src="{{IMG:billing}}" alt="Billing home with three big buttons"></div><figcaption><b>Billing home</b>Add a challan, make a bill, or open a customer.</figcaption></figure>
+  <figure class="ph"><div class="frame"><img src="{{IMG:challan}}" alt="Adding a paper challan with items"></div><figcaption><b>Adding a challan</b>Book and bill number, quick item buttons, total as you go.</figcaption></figure>
+  <figure class="ph"><div class="frame"><img src="{{IMG:customer}}" alt="Customer page showing dues and aging"></div><figcaption><b>A customer's page</b>What they owe, how late it is, and a Record payment button.</figcaption></figure>
+ </div>
+
+ <figure class="wide"><div class="frame"><img src="{{IMG:editor}}" alt="The editable GST bill with an intra-state banner"></div><figcaption><b>The preview is the form</b>Click any field on the bill to change it. HSN codes and GST rates fill in from your item list. The banner says whether CGST + SGST or IGST applies, and the totals update as you type.</figcaption></figure>
+ <figure class="wide"><div class="frame"><img src="{{IMG:invoice}}" alt="A finished GST tax invoice"></div><figcaption><b>The finished GST tax invoice</b>Supplier and buyer GSTIN, HSN code on every line, CGST and SGST totals, an HSN-wise tax summary, amount in words, bank details, declaration and signature.</figcaption></figure>
+
+ <h3 style="margin-top:34px">What happens automatically</h3>
+ <ul class="tick" style="margin-top:12px">
+  <li><b>Tax type.</b> Same state as you means CGST + SGST. Another state means IGST.</li>
+  <li><b>GSTIN checks.</b> A wrong GSTIN is flagged. A correct one fills in the state and PAN.</li>
+  <li><b>HSN and GST rate</b> come from your item list, and you can still change them on any bill.</li>
+  <li><b>Extras.</b> Add transport or loading with its own GST. Add a discount per line.</li>
+  <li><b>Copies.</b> Print the Original, Duplicate and Triplicate in one go.</li>
+  <li><b>Your look.</b> Change colours, font, logo and wording, choose which sections to show, and keep several templates.</li>
+  <li><b>Not registered?</b> Switch any bill to a simple bill with no GST.</li>
+ </ul>
+ <div class="note" style="margin-top:8px"><p><b>Customers pay, and it flows on.</b> When you record a customer's payment, it becomes a new fund in Expenses, ready to be spent and followed.</p></div>
+</section>
+
+<section id="week">
+ <div class="eyebrow">Putting it together</div>
+ <h2>A normal week</h2>
+ <ol class="steps">
+  <li><div><b>Monday morning: attendance</b><span>The site supervisor marks Site A in under a minute.</span></div></li>
+  <li><div><b>Tuesday: a worker asks for ₹300</b><span>You record it as an advance. It comes off his next payout.</span></div></li>
+  <li><div><b>Wednesday: cement arrives</b><span>You add the expense and pick Gupta's fund as the source.</span></div></li>
+  <li><div><b>Saturday: wages</b><span>"Payments due" shows who to pay and how much. You pay and print slips.</span></div></li>
+  <li><div><b>Saturday: the weekly bill</b><span>Three challans for one customer become one GST invoice in a few taps.</span></div></li>
+  <li><div><b>Next week: the customer pays</b><span>You record the payment. It becomes a new fund and the customer's dues drop.</span></div></li>
+  <li><div><b>Any time: "where did that money go?"</b><span>Open the fund and show the whole list.</span></div></li>
+ </ol>
+</section>
+
+<section id="people">
+ <div class="eyebrow">People and safety</div>
+ <h2>Who can do what</h2>
+ <p>Each person logs in and sees only what their job needs. The owner decides who gets which role.</p>
+ <div class="tw"><table>
+  <thead><tr><th>What</th><th>Owner</th><th>Accountant</th><th>Site supervisor</th><th>Billing clerk</th></tr></thead>
+  <tbody>
+   <tr><td>Mark attendance, give advances</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">No</td></tr>
+   <tr><td>Pay wages, change rates</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">No</td><td class="n">No</td></tr>
+   <tr><td>Challans, bills, customers</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">No</td><td class="y">Yes</td></tr>
+   <tr><td>Money in, expenses, funds</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">No</td><td class="n">No</td></tr>
+   <tr><td>Reports for the whole business</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">No</td><td class="n">No</td></tr>
+   <tr><td>Team and settings</td><td class="y">Yes</td><td class="n">No</td><td class="n">No</td><td class="n">No</td></tr>
+  </tbody></table></div>
+ <h3 style="margin-top:30px">Built to be trusted</h3>
+ <ul class="tick" style="margin-top:12px">
+  <li><b>Nothing is deleted.</b> A mistake is cancelled with a reason, and the record stays, so numbers always add up.</li>
+  <li><b>Every number can be explained.</b> Tap a balance and see the lines behind it.</li>
+  <li><b>Works on a phone.</b> Big buttons, few steps, English to start.</li>
+  <li><b>One business, one set of data.</b> When we serve more than one business, each one's information stays completely separate.</li>
+ </ul>
+</section>
+
+<section id="next">
+ <div class="eyebrow">Status</div>
+ <h2>What is ready and what is next</h2>
+ <div class="two">
+  <div class="card"><span class="tag ok">Ready to try</span><h3>The working prototype</h3><ul class="tick" style="margin:12px 0 0"><li>Payroll, Expenses and Billing, all clickable.</li><li>Sample data, so you can try every screen.</li><li>Light theme, built for phones.</li></ul></div>
+  <div class="card"><span class="tag wn">Still to build</span><h3>Before real use</h3><ul class="tick" style="margin:12px 0 0"><li>Logins and the roles above.</li><li>Storing your data safely online.</li><li>Sending bills and slips on WhatsApp.</li><li>GST return export (GSTR-1) and e-invoice.</li><li>Setting up a new business in minutes.</li></ul></div>
+ </div>
+</section>
+
+<section id="questions">
+ <div class="eyebrow">Your turn</div>
+ <h2>Questions we would like you to answer</h2>
+ <div class="q">
+  <div><b>Pay week.</b> Which day does your pay week end? We assumed Saturday.</div>
+  <div><b>Overtime.</b> Should an overtime hour pay the day rate divided by 8? Or something else?</div>
+  <div><b>Bonus.</b> Is a bonus paid with the next payout, or sometimes on the spot?</div>
+  <div><b>Credit days.</b> Is 15 days right for most customers? Who gets less?</div>
+  <div><b>GST items.</b> Please share the HSN codes and GST rates you use. The ones in the demo are examples.</div>
+  <div><b>Anything missing?</b> What do you do every week that we have not shown?</div>
+ </div>
+</section>
+
+<section id="words">
+ <div class="eyebrow">Reference</div>
+ <h2>Words we use</h2>
+ <dl class="gl">
+  <dt>Challan</dt><dd>The paper bill you give with the goods, with a book number and a bill number.</dd>
+  <dt>Fund</dt><dd>One payment you received. Expenses are taken from funds, and a fund finishes when it is empty.</dd>
+  <dt>Contract</dt><dd>An optional name that groups funds, such as a job for one client.</dd>
+  <dt>Advance</dt><dd>Money given to a worker before it is earned. It is taken off the next payout.</dd>
+  <dt>Balance</dt><dd>What you owe a worker, or what a customer owes you, right now.</dd>
+  <dt>Pay later</dt><dd>Something you bought on credit and will pay for later.</dd>
+  <dt>HSN / SAC</dt><dd>The code for a type of goods or services, printed on a GST invoice.</dd>
+  <dt>CGST, SGST, IGST</dt><dd>The GST parts. CGST and SGST apply within your state, IGST applies to another state.</dd>
+  <dt>Void</dt><dd>Cancel an entry with a reason. It stays visible but no longer counts.</dd>
+ </dl>
+</section>
+
+<footer>Screens shown are from the prototype and use sample names and numbers for a business called Patel Constructions &amp; Suppliers. GST rates and HSN codes in the demo are examples. Please confirm the real ones with your accountant.</footer>
+</div>

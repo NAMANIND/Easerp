@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Billing settings – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script src="bill.js"></script><script>
+const render=()=>{
+ const b=BS(),z=b.biz;
+ layout({title:'Billing settings',back:'billing.html',body:`
+ <form class="card" id="f"><b>Your business (printed on bills)</b><label>Business name</label><input name="name" value="${esc(z.name)}"><label>Address</label><input name="addr" value="${esc(z.addr)}">
+  <div class="g2"><div><label>Phone</label><input name="phone" value="${esc(z.phone)}"></div><div><label>Email</label><input name="email" value="${esc(z.email||'')}"></div></div>
+  <label>GSTIN <span id="gv" style="font-weight:400"></span></label><input name="gstin" id="gs" value="${esc(z.gstin)}" placeholder="15-character GSTIN" style="text-transform:uppercase">
+  <div class="g2"><div><label>State (auto from GSTIN)</label><select name="stateCode" id="sc">${stateOpts(z.stateCode)}</select></div><div><label>PAN (auto from GSTIN)</label><input name="pan" id="pn" value="${esc(z.pan||'')}"></div></div>
+  <small class="mu">State decides CGST + SGST (same state) or IGST (other state) on every bill.</small>
+  <b style="display:block;margin-top:14px">Bill defaults</b>
+  <label>Default bill type</label><div class="opt"><label><input type="radio" name="mode" value="gst" ${b.mode==='gst'?'checked':''}><span>GST tax invoice</span></label><label><input type="radio" name="mode" value="simple" ${b.mode==='simple'?'checked':''}><span>Simple bill</span></label></div>
+  <div class="g3"><div><label>Default GST %</label><input name="defGst" type="number" value="${b.defGst}"></div><div><label>Invoice prefix</label><input name="prefix" value="${esc(b.prefix)}"></div><div><label>Next no.</label><input name="next" type="number" value="${b.next}"></div></div>
+  <small class="mu">Next bill: <b>${esc(b.prefix)}${String(b.next).padStart(3,'0')}</b></small>
+  <label>Credit days (default)</label><input name="dueDays" type="number" value="${b.dueDays}">
+  <label>Terms &amp; conditions</label><textarea name="terms" rows="3" style="width:100%">${esc(b.terms)}</textarea>
+  <label>Declaration (GST invoice)</label><textarea name="declaration" rows="2" style="width:100%">${esc(b.declaration)}</textarea>
+  <label>Bank &amp; UPI details</label><textarea name="bank" rows="4" style="width:100%" placeholder="Bank, A/c name, A/c no., IFSC, UPI">${esc(b.bank)}</textarea>
+  <div class="g2"><div><label>Footer line</label><input name="footer" value="${esc(b.footer)}"></div><div><label>Signature label</label><input name="sign" value="${esc(b.sign)}"></div></div>
+  <button class="btn pri" style="margin-top:14px">Save settings</button></form>
+ <a class="btn" href="billing-template.html" style="margin-bottom:12px">Edit bill template (look &amp; layout)</a>
+ <div class="card"><div class="tabs"><b>Item catalog</b><button class="btn sm" id="ai">+ Add</button></div><p class="sub" style="margin:2px 0 6px">HSN and GST % fill in automatically on bills. Please confirm rates with your CA.</p>
+  ${S.items.map(i=>`<div class="ln"><span>${i.d}<br><small class="mu">${i.unit} · ${money(i.rate)} · HSN ${i.hsn||'—'} · GST ${i.gst!=null?i.gst+'%':'—'}</small></span><span class="r"><a href="#" data-e="${i.id}">Edit</a> · <a href="#" data-d="${i.id}" class="dng">Remove</a></span></div>`).join('')||'<small class="mu">No items</small>'}</div>`});
+ const gs=$('#gs'),upd=()=>{const v=gs.value.toUpperCase().trim();$('#gv').innerHTML=gvText(v);if(validGstin(v)){$('#sc').value=gstState(v);$('#pn').value=gstPan(v)}};gs.oninput=upd;upd();
+ $('#f').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+  Object.assign(b,{mode:d.mode,defGst:+d.defGst||0,prefix:d.prefix,next:+d.next||1,dueDays:+d.dueDays||15,terms:d.terms,declaration:d.declaration,bank:d.bank,footer:d.footer,sign:d.sign,biz:{name:d.name,addr:d.addr,phone:d.phone,email:d.email,gstin:d.gstin.toUpperCase().trim(),pan:d.pan,stateCode:d.stateCode}});save();toast('Saved');render()};
+ const sheetItem=i=>sheet(i?'Edit item':'Add item',`<label>Item name</label><input name="d" value="${esc(i?i.d:'')}"><div class="g2"><div><label>Unit</label><input name="u" value="${esc(i?i.unit:'')}" placeholder="bag, kg, brass…"></div><div><label>Usual rate (₹)</label><input name="r" type="number" value="${i?i.rate:''}"></div></div><div class="g2"><div><label>HSN / SAC</label><input name="h" value="${esc(i?i.hsn||'':'')}" placeholder="e.g. 2523"></div><div><label>GST %</label><input name="g" type="number" value="${i&&i.gst!=null?i.gst:b.defGst}"></div></div>`,d=>{
+  if(!d.d.trim())return 'Enter the item name';const o={d:d.d.trim(),unit:d.u,rate:+d.r||0,hsn:d.h,gst:+d.g||0};if(i)Object.assign(i,o);else S.items.push({id:uid('i'),...o});save();render()});
+ $('#ai').onclick=()=>sheetItem();$$('[data-e]').forEach(a=>a.onclick=e=>{e.preventDefault();sheetItem(S.items.find(x=>x.id===a.dataset.e))});
+ $$('[data-d]').forEach(a=>a.onclick=e=>{e.preventDefault();S.items=S.items.filter(x=>x.id!==a.dataset.d);save();render()});
+};
+render();
+</script></body></html>

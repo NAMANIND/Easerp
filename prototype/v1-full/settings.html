@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Settings – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+if(Shell('settings','team','Settings')){
+ const render=()=>{
+  const t=S.tpl;
+  $('#page').innerHTML=`<div class="two"><div class="card"><div class="ch"><h2>Link types</h2><button class="btn sm" id="al">+ Add</button></div><p class="mu" style="margin-top:0">The list shown when linking one transaction to another. “Tracks amount” types enforce that a money-in can't be spent beyond its total.</p><table><thead><tr><th>Name</th><th>Tracks amount</th></tr></thead><tbody>${S.lts.map(l=>`<tr><td>${l.name}</td><td><input type="checkbox" data-t="${l.id}" ${l.tracks?'checked':''}></td></tr>`).join('')}</tbody></table></div>
+  <form class="card" id="bf"><h2>Bill template</h2><label>Business name</label><input name="name" value="${t.name}"><label>Address</label><input name="addr" value="${t.addr}"><div class="fl"><div><label>Phone line</label><input name="phone" value="${t.phone}"></div><div><label>GSTIN (optional)</label><input name="gstin" value="${t.gstin}"></div></div><label>Terms</label><input name="terms" value="${t.terms}"><label>Footer</label><input name="footer" value="${t.footer}"><div class="mf"><button class="btn pri">Save template</button></div></form></div>
+  <div class="card"><h2>Bill preview</h2>${billHTML({no:'BL-2026-015',cid:'c1',date:TODAY,items:[{name:'Cement bags',qty:50,rate:370,ref:'B-12/101'}],total:18500})}</div>`;
+  $$('[data-t]').forEach(x=>x.onchange=()=>{LT(x.dataset.t).tracks=x.checked;save()});
+  $('#al').onclick=()=>modal('Add link type',`<label>Name</label><input name="name" required placeholder="e.g. Reimbursed by"><label style="display:flex;gap:8px;align-items:center;color:var(--tx);font-size:14px"><input type="checkbox" name="tr"> Tracks amount</label>`,d=>{S.lts.push({id:uid('lt'),name:d.name,tracks:!!d.tr});save();render()});
+  $('#bf').onsubmit=e=>{e.preventDefault();S.tpl=Object.fromEntries(new FormData(e.target));save();render();toast('Template saved')};
+ };
+ render();
+}
+</script></body></html>

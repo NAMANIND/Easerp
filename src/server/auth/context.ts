@@ -1,0 +1,101 @@
+import type { ModuleKey, Session, User } from "@prisma/client";
+import { db } from "../db/client";
+import { tenantDb, type TenantDb } from "../db/tenant";
+import { AppError, forbidden } from "../http/errors";
+import { AREA_MODULE, PERMISSIONS, type Permission } from "../permissions";
+import { readSession } from "./session";
+
+export interface AdminCtx {
+  kind: "admin";
+  user: User;
+  adminId: string;
+  session: Session;
+}
+
+export interface TenantCtx {
+  kind: "tenant";
+  user: User;
+  orgId: string;
+  session: Session;
+  permissions: ReadonlySet<Permission>;
+  modules: ReadonlySet<ModuleKey>;
+  /** True while a platform admin is viewing the org: every write is rejected. */
+  readOnly: boolean;
+  /** Set when acting as a platform admin (impersonation). Audit rows record this. */
+  actingAdminId: string | null;
+  /** Tenant-scoped database. Always use this in tenant services, never the raw `db`. */
+  db: TenantDb;
+  can(permission: Permission): boolean;
+  /** Throws FORBIDDEN / MODULE_DISABLED unless allowed. */
+  require(permission: Permission): void;
+}
+
+export async function loadAdminCtx(): Promise<AdminCtx> {
+  const session = await readSession("ADMIN");
+  if (!session) throw new AppError("UNAUTHENTICATED", "Sign in required");
+  const admin = await db.platformAdmin.findUnique({ where: { userId: session.userId } });
+  if (!admin?.active) throw forbidden("Not a platform admin");
+  return { kind: "admin", user: session.user, adminId: admin.id, session };
+}
+
+export async function loadTenantCtx(): Promise<TenantCtx> {
+  const session = await readSession("TENANT");
+  if (!session) throw new AppError("UNAUTHENTICATED", "Sign in required");
+
+  let orgId = session.activeOrgId;
+  let permissions: Permission[] = [];
+  let readOnly = false;
+  let actingAdminId: string | null = null;
+
+  if (session.impersonationId) {
+    const imp = await db.impersonationSession.findUnique({ where: { id: session.impersonationId } });
+    if (!imp || imp.endedAt) throw new AppError("UNAUTHENTICATED", "Impersonation ended");
+    orgId = imp.orgId;
+    permissions = [...PERMISSIONS];
+    readOnly = imp.readOnly;
+    actingAdminId = imp.adminId;
+  } else {
+    if (!orgId) throw new AppError("UNAUTHENTICATED", "No active organization");
+    const membership = await db.membership.findUnique({
+      where: { orgId_userId: { orgId, userId: session.userId } },
+      include: { role: true },
+    });
+    if (!membership || membership.status !== "ACTIVE") throw forbidden("No access to this organization");
+    permissions = membership.role.permissions.filter((p): p is Permission =>
+      (PERMISSIONS as readonly string[]).includes(p),
+    );
+  }
+
+  const org = await db.organization.findUnique({
+    where: { id: orgId },
+    include: { modules: true },
+  });
+  if (!org) throw new AppError("UNAUTHENTICATED", "Organization not found");
+  if (org.status !== "ACTIVE") throw new AppError("ORG_SUSPENDED", "This account is suspended");
+
+  const perms = new Set(permissions);
+  const modules = new Set(org.modules.filter((m) => m.enabled).map((m) => m.module));
+
+  const ctx: TenantCtx = {
+    kind: "tenant",
+    user: session.user,
+    orgId,
+    session,
+    permissions: perms,
+    modules,
+    readOnly,
+    actingAdminId,
+    db: tenantDb(orgId),
+    can: (p) => perms.has(p) && moduleAllows(modules, p),
+    require(p) {
+      if (!perms.has(p)) throw forbidden();
+      if (!moduleAllows(modules, p)) throw new AppError("MODULE_DISABLED", "This module is not enabled");
+    },
+  };
+  return ctx;
+}
+
+function moduleAllows(modules: ReadonlySet<ModuleKey>, p: Permission) {
+  const needed = AREA_MODULE[p.split(":")[0]!];
+  return !needed || modules.has(needed);
+}

@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Super admin – Easerp</title><link rel="stylesheet" href="style.css"></head><body>
+<div class="sa"><b>Easerp · Super admin console</b><span><a href="index.html" style="color:#cbd2dc">Walkthrough</a></span></div>
+<main style="max-width:1000px;margin:0 auto;padding:20px 24px"><div id="out"></div></main>
+<script src="app.js"></script><script>
+function render(){
+ const o=S.orgs;
+ $('#out').innerHTML=`<div class="ch" style="margin-bottom:14px"><h1>Clients</h1><button class="btn pri" id="nw">+ New client</button></div>
+ <div class="grid"><div class="kpi"><div class="l">Total clients</div><div class="v">${o.length}</div></div><div class="kpi"><div class="l">Active</div><div class="v">${o.filter(x=>x.status==='Active').length}</div></div><div class="kpi"><div class="l">Invited, not logged in</div><div class="v">${o.filter(x=>x.status==='Invited').length}</div></div></div>
+ <div class="card tw"><table><thead><tr><th>Business</th><th>Owner</th><th>Plan</th><th>Modules</th><th>Users</th><th>Status</th><th></th></tr></thead><tbody>${o.map(x=>`<tr><td><b>${x.name}</b><br><small class="mu">Since ${fdate(x.created)}</small></td><td>${x.owner}<br><small class="mu">${x.phone}</small></td><td>${x.plan}</td><td>${x.modules.map(m=>badge(m)).join(' ')}</td><td>${x.users}</td><td>${badge(x.status,x.status==='Active'?'ok':x.status==='Invited'?'wn':'gr')}</td><td class="r">${x.seeded?'<a class="btn sm pri" href="login.html">Open workspace</a>':'<span class="mu"><small>No sample data</small></span>'} <button class="btn sm" data-s="${x.id}">${x.status==='Suspended'?'Resume':'Suspend'}</button></td></tr>`).join('')}</tbody></table></div>
+ <div class="card"><h2>How a client is set up</h2><p class="mu">1) Super admin creates the organization and the owner. 2) Owner receives a login link and OTP. 3) Owner invites the team and assigns roles. Each client's data is isolated by organization.</p></div>`;
+ $('#nw').onclick=()=>modal('New client',`<label>Business name</label><input name="name" required><div class="fl"><div><label>Owner name</label><input name="owner" required></div><div><label>Owner phone</label><input name="phone" required></div></div><label>Plan</label><select name="plan"><option>Trial</option><option selected>Standard</option></select><label>Modules enabled</label><div class="fl" style="gap:6px"><label style="margin:0"><input type="checkbox" name="m" value="payroll" checked> payroll</label><label style="margin:0"><input type="checkbox" name="m" value="billing" checked> billing</label><label style="margin:0"><input type="checkbox" name="m" value="money" checked> money</label><label style="margin:0"><input type="checkbox" name="m" value="reports" checked> reports</label></div>`,(d,f)=>{
+  const mods=$$('[name=m]:checked',f).map(x=>x.value);if(!mods.length)return 'Choose at least one module';
+  S.orgs.push({id:uid('o'),name:d.name,owner:d.owner,phone:d.phone,plan:d.plan,status:'Invited',created:TODAY,modules:mods,users:0});save();render();
+  toast('Client created. Login link and OTP sent to '+d.phone);},'Create client');
+ $$('[data-s]').forEach(b=>b.onclick=()=>{const x=S.orgs.find(y=>y.id===b.dataset.s);x.status=x.status==='Suspended'?'Active':'Suspended';save();render()});
+}
+render();
+</script></body></html>

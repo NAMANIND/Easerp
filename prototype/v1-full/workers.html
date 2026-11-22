@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Workers – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+if(Shell('workers','payroll','Workers & payout','<button class="btn pri" id="add">+ Add worker</button>')){
+ const render=()=>{
+  $('#page').innerHTML=`<div class="grid"><div class="kpi"><div class="l">Own company (weekly)</div><div class="v">${S.workers.filter(w=>w.kind==='own').length}</div></div><div class="kpi"><div class="l">Contract (daily)</div><div class="v">${S.workers.filter(w=>w.kind==='contract').length}</div></div><div class="kpi"><div class="l">Advances outstanding</div><div class="v">${money(sum(S.workers,w=>advOut(w.id)))}</div></div></div>
+  <div class="card tw"><table><thead><tr><th>Worker</th><th>Type</th><th>Site</th><th class="r">Rate/day</th><th class="r">Earned (unpaid)</th><th class="r">Bonus</th><th class="r">Advance out</th><th class="r">Balance</th></tr></thead><tbody>${S.workers.map(w=>{const b=wBal(w.id);return `<tr class="click" onclick="location.href='worker.html?id=${w.id}'"><td><b>${w.name}</b><br><small class="mu">${w.phone}</small></td><td>${w.kind==='own'?badge('Own · weekly'):badge('Contract · daily','wn')}</td><td>${SITE(w.site)}</td><td class="r">${money(w.rate)}</td><td class="r">${money(earned(w.id))}</td><td class="r">${money(bonusDue(w.id))}</td><td class="r">${money(advOut(w.id))}</td><td class="r ${b>=0?'pos':'neg'}"><b>${b>=0?money(b)+' to pay':money(-b)+' over'}</b></td></tr>`}).join('')}</tbody></table></div>`;
+ };
+ render();
+ $('#add').onclick=()=>modal('Add worker',`<label>Name</label><input name="name" required><label>Phone</label><input name="phone"><div class="fl"><div><label>Type</label><select name="kind"><option value="own">Own company (paid weekly)</option><option value="contract">Contract (paid daily)</option></select></div><div><label>Rate per day (₹)</label><input name="rate" type="number" min="0" required></div></div><label>Usual site</label><select name="site">${opts(S.sites)}</select>`,d=>{
+  S.workers.push({id:uid('w'),name:d.name,phone:d.phone,kind:d.kind,rate:+d.rate,site:d.site,active:true});save();render();toast('Worker added');});
+}
+</script></body></html>

@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Worker – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const w=worker(q.get('id'));
+if(!w){location.href='search.html'}else{
+ let tab=q.get('tab')||'overview',ym=TODAY.slice(0,7),sf='month';
+ const CY=[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']];
+ const after=()=>render();
+
+ const daySheet=date=>{
+  const ex=dayRecs(w.id,date),sites=workerSites(w.id);
+  if(!sites.length){sheet('No site yet','<p class="sub">Add this worker to a site first (Details tab) so a rate is available.</p>',()=>{tab='details';render()},'Go to Details');return}
+  const lp=lastPay(w.id),first=ex[0]||{};
+  const f=sheet('Attendance · '+fdate(date),`${lp&&date<=lp.date?`<p class="chip" style="margin:6px 0">Before last payout (${fshort(lp.date)}) – this changes the balance</p>`:''}
+   ${ex.length?`<div class="card" style="margin:8px 0">${ex.map(r=>`<div class="tabs"><span>${site(r.site).name} · <span class="pill ${r.status}">${LABEL[r.status]}</span>${r.ot?' +'+r.ot+'h':''}</span><button type="button" class="link dng" data-rm="${r.id}">Remove</button></div>`).join('')}</div>`:''}
+   <label>Site</label><select name="s">${sites.map(a=>`<option value="${a.site}" ${first.site===a.site?'selected':''}>${site(a.site).name} · ${money(rateOn(a,date))}/day</option>`).join('')}</select>
+   <label>Attendance</label>${radios('st',[['present','Present'],['half','Half day'],['absent','Absent']],first.status||'present')}
+   <label>Overtime hours</label><input name="o" type="number" min="0" step="0.5" value="${first.ot||''}" placeholder="0"><label>Note</label><input name="n" value="${first.note||''}">`,d=>{
+   const a=sites.find(x=>x.site===d.s),h=+d.o||0,rate=rateOn(a,date);
+   S.attendance=S.attendance.filter(r=>!(r.worker===w.id&&r.site===d.s&&r.date===date));
+   S.attendance.push({id:uid('at'),date,site:d.s,worker:w.id,assignment:a.id,status:d.st,units:UNITS[d.st],rate,ot:h,otAmt:otAmt(rate,h),cycle:a.cycle,note:d.n,by:'You'});save();toast('Attendance saved');after()});
+  $$('[data-rm]',f).forEach(b=>b.onclick=()=>{S.attendance=S.attendance.filter(r=>r.id!==b.dataset.rm);save();f.closest('.ov').remove();after()});
+ };
+ const bonusSheet=()=>sheet('Add bonus · '+w.name,`<label>Type</label>${radios('k',[['Festival','Festival'],['Performance','Performance'],['Attendance','Attendance'],['Other','Other']],'Festival')}<label>Amount (₹)</label><input name="a" type="number" min="1" inputmode="numeric"><label>How is it paid?</label>${radios('h',[['with','With next payout'],['now','Pay now']],'with')}<label>Note (optional)</label><input name="n">`,d=>{
+  if(!(+d.a>0))return 'Enter an amount';S.entries.push({id:uid('e'),worker:w.id,date:TODAY,type:'bonus',amount:+d.a,kind:d.k,note:d.n});
+  if(d.h==='now')S.entries.push({id:uid('e'),worker:w.id,date:TODAY,type:'payout',amount:+d.a,mode:w.payMode||'Cash',note:'Bonus paid ('+d.k+')'});save();toast('Bonus added');after()});
+ const adjSheet=()=>sheet('Correction · '+w.name,`<label>What happened?</label>${radios('t',[['returned','Worker returned advance cash'],['plus','Add to balance (+)'],['minus','Reduce balance (−)']],'returned')}<label>Amount (₹)</label><input name="a" type="number" min="1" inputmode="numeric"><label>Reason</label><input name="n" placeholder="Required">`,d=>{
+  if(!(+d.a>0))return 'Enter an amount';if(!d.n.trim())return 'Please give a reason';
+  S.entries.push({id:uid('e'),worker:w.id,date:TODAY,type:d.t==='returned'?'returned':'adjust',amount:d.t==='minus'?-(+d.a):+d.a,note:d.n});save();toast('Saved');after()});
+ const voidSheet=id=>sheet('Void this entry',`<p class="sub" style="margin:0">It stays in the statement, marked void, and no longer counts.</p><label>Reason</label><input name="r" placeholder="Required">`,d=>{if(!d.r.trim())return 'Please give a reason';const e=S.entries.find(x=>x.id===id);e.void=true;e.reason=d.r;save();toast('Voided');after()},'Void');
+
+ const overview=()=>{
+  const d=dueAmt(w.id),b=balance(w.id),L=live(w.id);let run=0;const withRun=L.map(l=>({...l,run:(run+=l.amt)}));
+  return `<div class="card" style="text-align:center"><small class="mu">To pay now</small><br><b style="font-size:34px;color:var(--${d>0?'ok':'tx'})">${money(d)}</b>${b<0?`<br><span class="chip er">Worker owes ${money(-b)} (advance)</span>`:''}</div>
+  <div class="stats"><div class="stat"><b>${money(advSince(w.id))}</b><small>Advance since last payout</small></div><div class="stat"><b>${money(notDue(w.id))}</b><small>Upcoming, not due</small></div><div class="stat"><b>${money(b)}</b><small>Total balance</small></div></div>
+  <a class="btn pri ${b>0?'':'off'}" href="pay.html?id=${w.id}" style="margin-bottom:10px">Pay out${d>0?' '+money(d):''}</a>
+  <div class="g2" style="margin-bottom:12px"><button class="btn" id="a-att">Mark attendance</button><button class="btn" id="a-adv">Give advance</button><button class="btn" id="a-bon">Add bonus</button><button class="btn" id="a-adj">Correction</button></div>
+  <div class="card"><b>Works at</b>${workerSites(w.id).map(a=>`<div class="ln"><span>${site(a.site).name}</span><span class="mu">${money(rateOn(a,TODAY))}/day · paid ${a.cycle}</span></div>`).join('')||'<br><small class="mu">Not added to any site yet – see Details</small>'}</div>
+  <div class="card"><div class="tabs"><b>Recent activity</b><a class="link" href="#" id="gs">Full statement →</a></div>${withRun.slice(-7).reverse().map(l=>`<div class="ln"><span>${fshort(l.date)} · ${l.label}<br><small class="mu">${l.note||''}</small></span><span class="r ${l.amt>0?'pos':'neg'}">${l.amt>0?'+':''}${money(l.amt)}<br><small class="mu">bal ${money(l.run)}</small></span></div>`).join('')||'<small class="mu">Nothing yet</small>'}</div>`};
+
+ const calendar=()=>{
+  const [y,m]=ym.split('-').map(Number),n=new Date(y,m,0).getDate(),off=(new Date(y,m-1,1).getDay()+6)%7;
+  const rs=S.attendance.filter(r=>r.worker===w.id&&r.date.startsWith(ym));
+  let cells='';for(let i=0;i<off;i++)cells+='<div class="c e"></div>';
+  for(let d=1;d<=n;d++){const dt=ym+'-'+String(d).padStart(2,'0'),x=rs.filter(r=>r.date===dt),u=sum(x,r=>r.units),cl=x.length?(u>=1?'present':u>0?'half':'absent'):'';
+   cells+=`<div class="c ${cl} ${dt===TODAY?'today':''}" data-d="${dt}"><b>${d}</b>${x.length?(u>=1?'✓':u>0?'½':'A')+(x.some(r=>r.ot)?'+':''):''}</div>`}
+  const mon=new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  return `<div class="dt"><button id="pm">‹</button><div class="d">${mon}</div><button id="nm">›</button></div>
+  <div class="cal">${['M','T','W','T','F','S','S'].map(x=>`<div class="h">${x}</div>`).join('')}${cells}</div>
+  <div class="stats"><div class="stat"><b>${sum(rs,r=>r.units)}</b><small>Days worked</small></div><div class="stat"><b>${rs.filter(r=>r.status==='absent').length}</b><small>Absent</small></div><div class="stat"><b>${money(sum(rs,rAmt))}</b><small>Earned</small></div></div>
+  <small class="mu">Tap any day to mark or fix it. ✓ full · ½ half · A absent · + overtime</small>`};
+
+ const statement=()=>{
+  const L=lines(w.id);let run=0;const R=L.map(l=>({...l,run:l.void?run:(run+=l.amt)}));
+  const mo=ym,pm=iso(new Date(+TODAY.slice(0,4),+TODAY.slice(5,7)-2,1)).slice(0,7);
+  const vis=R.filter(l=>sf==='all'||(sf==='month'&&l.date.startsWith(TODAY.slice(0,7)))||(sf==='last'&&l.date.startsWith(pm))).reverse();
+  return `<div class="chips noprint">${[['month','This month'],['last','Last month'],['all','All']].map(([k,l])=>`<button data-sf="${k}" class="${sf===k?'on':''}">${l}</button>`).join('')}</div>
+  <div class="card">${vis.map(l=>`<div class="ln" style="${l.void?'opacity:.5;text-decoration:line-through':''}"><span>${fshort(l.date)} · ${l.label}${l.note?`<br><small class="mu">${l.note}</small>`:''}${l.void?`<br><small>Void: ${l.reason}</small>`:''}${l.entry&&!l.void?`<br><small class="noprint">${l.type==='payout'?`<a href="slip.html?id=${l.ref}">Pay slip</a> · `:''}<a href="#" data-v="${l.ref}" class="dng">Void</a></small>`:''}</span><span class="r ${l.amt>0?'pos':'neg'}">${l.amt>0?'+':''}${money(l.amt)}<br><small class="mu">bal ${money(l.run)}</small></span></div>`).join('')||'<small class="mu">No entries</small>'}</div>
+  <div class="g2 noprint"><button class="btn" onclick="window.print()">Print</button><button class="btn" id="shs">Share on WhatsApp</button></div>`};
+
+ const details=()=>{
+  const as=workerSites(w.id),av=S.sites.filter(s=>!as.some(a=>a.site===s.id));
+  return `<form class="card" id="df"><b>Details</b><label>Phone</label><input name="phone" value="${w.phone||''}" inputmode="tel"><label>Address / village</label><input name="address" value="${w.address||''}"><div class="g2"><div><label>Joined on</label><input name="joined" type="date" value="${w.joined||''}"></div><div><label>Usual pay mode</label><select name="payMode">${['Cash','UPI','Bank'].map(x=>`<option ${w.payMode===x?'selected':''}>${x}</option>`).join('')}</select></div></div><label>Notes</label><input name="notes" value="${w.notes||''}"><button class="btn pri" style="margin-top:12px">Save details</button></form>
+  <div class="card"><b>Sites, rates &amp; pay cycle</b>${as.map(a=>`<div style="padding:10px 0;border-bottom:1px solid var(--bd)"><div class="tabs"><span>${site(a.site).name}</span><span class="pill">${money(rateOn(a,TODAY))}/day · ${a.cycle}</span></div><div class="g3" style="margin-top:8px"><button class="btn sm" data-rate="${a.id}" style="width:100%">Change rate</button><button class="btn sm" data-cy="${a.id}" style="width:100%">Pay cycle</button><button class="btn sm er" data-x="${a.id}" style="width:100%">Remove</button></div></div>`).join('')||'<br><small class="mu">No site yet</small>'}${av.length?'<button class="btn" id="as" style="margin-top:12px">+ Add to a site</button>':''}</div>
+  <div class="card"><b>Status</b><p class="sub" style="margin:4px 0 10px">${w.status==='active'?'Active – shows in site lists.':'Left – hidden from site lists.'}</p><button class="btn ${w.status==='active'?'er':''}" id="st">${w.status==='active'?'Mark as left':'Reactivate'}</button></div>`};
+
+ const render=()=>{
+  const sub=workerSites(w.id).map(a=>site(a.site).name).join(' · ');
+  layout({title:w.name,sub:`${w.phone?`<a href="tel:${w.phone}" style="color:var(--ac)">${w.phone}</a> · `:''}${sub||'No site yet'}${w.status==='left'?' · <b>Left</b>':''}`,back:'search.html',
+   body:`<div class="tb">${[['overview','Overview'],['attendance','Attendance'],['statement','Statement'],['details','Details']].map(([k,l])=>`<button data-t="${k}" class="${tab===k?'on':''}">${l}</button>`).join('')}</div>${{overview,attendance:calendar,statement,details}[tab]()}`});
+  $$('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+  const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
+  on('#a-att',()=>daySheet(TODAY));on('#a-adv',()=>advanceSheet(w.id,TODAY,'',after));on('#a-bon',bonusSheet);on('#a-adj',adjSheet);
+  on('#gs',e=>{e.preventDefault();tab='statement';render()});
+  on('#pm',()=>{const d=new Date(+ym.slice(0,4),+ym.slice(5)-2,1);ym=iso(d).slice(0,7);render()});on('#nm',()=>{const d=new Date(+ym.slice(0,4),+ym.slice(5),1);ym=iso(d).slice(0,7);render()});
+  $$('[data-d]').forEach(c=>c.onclick=()=>daySheet(c.dataset.d));
+  $$('[data-sf]').forEach(b=>b.onclick=()=>{sf=b.dataset.sf;render()});
+  $$('[data-v]').forEach(a=>a.onclick=e=>{e.preventDefault();voidSheet(a.dataset.v)});
+  on('#shs',()=>toast('Prototype: would send the statement to WhatsApp'));
+  const df=$('#df');if(df)df.onsubmit=e=>{e.preventDefault();Object.assign(w,Object.fromEntries(new FormData(df)));save();toast('Saved');render()};
+  $$('[data-rate]').forEach(b=>b.onclick=()=>{const a=asg(b.dataset.rate);sheet('Change rate · '+site(a.site).name,`<p class="sub" style="margin:0">Now ${money(rateOn(a,TODAY))}/day</p><label>New rate per day (₹)</label><input name="r" type="number" min="1" inputmode="numeric"><label>Applies from</label><input name="d" type="date" value="${TODAY}"><small class="mu">Earlier days keep their old rate.</small>`,d=>{if(!(+d.r>0))return 'Enter the new rate';a.rates.push({from:d.d||TODAY,rate:+d.r});save();toast('Rate updated');render()})});
+  $$('[data-cy]').forEach(b=>b.onclick=()=>{const a=asg(b.dataset.cy);sheet('Pay cycle · '+site(a.site).name,radios('c',CY,a.cycle)+'<small class="mu">Applies to days marked from now on.</small>',d=>{a.cycle=d.c;save();render()})});
+  $$('[data-x]').forEach(b=>b.onclick=()=>{asg(b.dataset.x).active=false;save();render()});
+  on('#as',()=>{const av=S.sites.filter(s=>!workerSites(w.id).some(a=>a.site===s.id));sheet('Add to a site',`<label>Site</label><select name="s">${av.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select><div class="ar"><div><label>Rate per day (₹)</label><input name="r" type="number" min="1" inputmode="numeric"></div><div><label>Paid</label><select name="c">${CY.map(([v,l])=>`<option value="${v}" ${v==='weekly'?'selected':''}>${l}</option>`).join('')}</select></div></div>`,d=>{
+   if(!(+d.r>0))return 'Enter the daily rate';const old=S.assignments.find(a=>a.site===d.s&&a.worker===w.id);if(old){old.active=true;old.cycle=d.c;old.rates.push({from:TODAY,rate:+d.r})}else S.assignments.push({id:uid('as'),site:d.s,worker:w.id,cycle:d.c,active:true,rates:[{from:'2000-01-01',rate:+d.r}]});save();toast('Added');render()})});
+  on('#st',()=>{if(w.status==='left'){w.status='active';save();render();return}
+   const b=balance(w.id);sheet('Mark '+w.name+' as left',b?`<p class="chip er" style="margin:8px 0">Balance ${money(b)} – ${b>0?'settle it first so they are fully paid':'they still owe an advance'}</p>`:'<p class="sub">Balance is settled. They will be hidden from site lists but kept in search under “Left”.</p>',()=>{w.status='left';save();toast('Marked as left');render()},'Mark as left')});
+ };
+ render();
+}
+</script></body></html>

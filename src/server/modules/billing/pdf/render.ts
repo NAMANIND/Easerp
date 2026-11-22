@@ -1,0 +1,28 @@
+import { createElement } from "react";
+import { renderToBuffer } from "@react-pdf/renderer";
+import type { TenantCtx } from "../../../auth/context";
+import { getBill } from "../bills";
+import { BillDocument, type CopyLabel, type PdfBill, type TemplateKey } from "./bill-document";
+
+export type CopyChoice = "none" | "original" | "duplicate" | "triplicate" | "all";
+const LABELS: Record<Exclude<CopyChoice, "none" | "all">, CopyLabel> = {
+  original: "Original for Recipient", duplicate: "Duplicate for Transporter", triplicate: "Triplicate for Supplier",
+};
+
+/** Render a bill to a PDF buffer. `copy` prints one labelled copy, all three, or an unlabelled page. */
+export async function renderBillPdf(ctx: TenantCtx, id: string, copy: CopyChoice = "none") {
+  const [b, settings] = await Promise.all([getBill(ctx, id), ctx.db.orgSettings.findFirst({})]);
+  const bill = b as unknown as Record<string, any>;
+  const data: PdfBill = {
+    number: bill.number, type: bill.type, date: new Date(bill.date).toISOString(), dueDate: bill.dueDate ? new Date(bill.dueDate).toISOString() : "", taxMode: bill.taxMode,
+    templateKey: bill.templateKey as TemplateKey, accentColor: bill.accentColor, placeOfSupply: bill.placeOfSupply, reverseCharge: bill.reverseCharge,
+    poNo: bill.poNo, vehicleNo: bill.vehicleNo, ewayBillNo: bill.ewayBillNo,
+    supplier: bill.supplierSnapshot, buyer: bill.buyerSnapshot, items: bill.items.map((i: Record<string, any>) => ({ ...i, qty: String(i.qty), gstRate: i.gstRate == null ? null : String(i.gstRate), discountPct: i.discountPct == null ? null : String(i.discountPct), rate: String(i.rate), taxable: String(i.taxable), tax: String(i.tax), amount: String(i.amount) })), hsnSummary: bill.hsnSummary.map((h: Record<string, any>) => ({ ...h, gstRate: Number(h.gstRate), taxable: String(h.taxable), cgst: String(h.cgst), sgst: String(h.sgst), igst: String(h.igst), tax: String(h.tax) })),
+    subtotal: String(bill.subtotal), discountAmt: String(bill.discountAmt), cgst: String(bill.cgst), sgst: String(bill.sgst), igst: String(bill.igst), roundOff: String(bill.roundOff), total: String(bill.total),
+    extraCharges: bill.extraCharges ? (bill.extraCharges as Record<string, any>[]).map((c) => ({ label: c.label, amount: String(c.amount), gstRate: c.gstRate })) : null, amountInWords: bill.amountInWords, notes: bill.notes,
+    terms: bill.terms ?? settings?.billTerms ?? null, footer: settings?.billFooter ?? null, declaration: settings?.billDeclaration ?? null,
+  };
+  const copies: CopyLabel[] = copy === "none" ? [] : copy === "all" ? Object.values(LABELS) : [LABELS[copy]];
+  const buffer = await renderToBuffer(createElement(BillDocument, { bill: data, copies }) as never);
+  return { buffer, filename: `${bill.number}.pdf` };
+}

@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bill template – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script src="bill.js"></script><script>
+let tid=q.get('id')||BS().tplId,pvMode=BS().mode;
+let T=clone(tplById(tid));
+const sample=()=>{const b=billFromChallans('c1',['ch1','ch2'],false,tid,pvMode);b.no=BS().prefix+String(BS().next).padStart(3,'0');b.t=T;return b};
+const SHOW=[['supply','Place of supply, PO, vehicle, e-way (GST)'],['shipTo','Ship-to address (GST)'],['hsn','HSN / SAC column (GST)'],['disc','Discount % column (GST)'],['hsnSummary','HSN-wise tax summary (GST)'],['taxWords','Tax amount in words (GST)'],['declaration','Declaration (GST)'],['copy','Copy label: Original / Duplicate (GST)'],['due','Due date'],['gstin','GSTIN lines'],['unit','Unit column'],['ref','Challan reference under items'],['words','Amount in words'],['prev','Previous balance line'],['bank','Bank details (from Settings)'],['notes','Terms & conditions'],['sign','Signature'],['footer','Footer line'],['logo','Logo']];
+const LAB=[['item','Item column'],['qty','Quantity column'],['unit','Unit column'],['rate','Rate column'],['amount','Amount column'],['billTo','“Bill to” heading'],['total','Grand total row'],['notes','Terms heading']];
+const chips=(k,items)=>`<div class="chips" style="flex-wrap:wrap">${items.map(([v,l])=>`<button type="button" data-set="${k}" data-v="${v}" class="${T[k]===v?'on':''}">${l}</button>`).join('')}</div>`;
+const render=()=>{
+ layout({title:'Bill template',sub:'Change how your bills look. The preview updates as you edit.',back:q.get('from')||'billing.html',body:`
+ <div class="chips" style="flex-wrap:wrap">${S.billing.templates.map(t=>`<button data-tp="${t.id}" class="${tid===t.id?'on':''}">${t.name}${BS().tplId===t.id?' ★':''}</button>`).join('')}<button data-new>+ New</button></div>
+ <div class="chips"><button data-pm="gst" class="${pvMode==='gst'?'on':''}">Preview: GST tax invoice</button><button data-pm="simple" class="${pvMode==='simple'?'on':''}">Preview: Simple bill</button></div>
+ <div id="pv"></div>
+ <div class="card"><b>Basics</b><label>Template name</label><input id="nm" value="${esc(T.name)}"><div class="g2"><div><label>GST invoice heading</label><input id="gt" value="${esc(T.gstTitle||'TAX INVOICE')}" placeholder="TAX INVOICE"></div><div><label>Simple bill heading</label><input id="ti" value="${esc(T.title)}" placeholder="BILL"></div></div></div>
+ <div class="card"><b>Look</b><label>Style</label>${chips('style',[['classic','Classic'],['modern','Modern'],['compact','Compact']])}
+  <label>Colour</label><div>${SWATCH.map(c=>`<span class="sw ${T.accent===c?'on':''}" data-ac="${c}" style="background:${c}"></span>`).join('')}<input type="color" id="cc" value="${T.accent}" style="width:44px;min-height:34px;padding:2px;vertical-align:middle"></div>
+  <label>Font</label>${chips('font',[['sans','Clean'],['serif','Serif'],['mono','Typewriter']])}
+  <label>Header (simple bill)</label>${chips('align',[['split','Business left, number right'],['center','Centered']])}
+  <label>Paper</label>${chips('paper',[['A4','A4'],['A5','A5 (half)']])}</div>
+ <div class="card"><b>Logo</b><p class="sub" style="margin:2px 0 8px">${T.logo?'Logo added.':'No logo yet.'}</p><input type="file" id="lg" accept="image/*">${T.logo?'<button class="link dng" id="rl">Remove logo</button>':''}</div>
+ <div class="card"><b>What to show</b>${SHOW.map(([k,l])=>`<label style="display:flex;gap:10px;align-items:center;color:var(--tx);font-size:15px;margin:8px 0"><input type="checkbox" data-sh="${k}" ${T.show[k]?'checked':''} style="width:auto;min-height:0"> ${l}</label>`).join('')}</div>
+ <div class="card"><b>Wording</b>${LAB.map(([k,l])=>`<label>${l}</label><input data-lb="${k}" value="${esc(T.labels[k])}">`).join('')}<p class="sub" style="margin:8px 0 0">Bank details, declaration and terms text are set in <a href="billing-settings.html">Settings</a> and can be edited on each bill.</p></div>
+ <div class="g2"><button class="btn pri" id="sv">Save template</button><button class="btn" id="sa">Save as new</button></div>
+ <div class="g2" style="margin-top:8px"><button class="btn" id="df" ${BS().tplId===tid?'disabled':''}>Make default</button><button class="btn er" id="dl" ${S.billing.templates.length<2?'disabled':''}>Delete</button></div>`});
+ const pv=()=>{$('#pv').innerHTML=billDocs(sample(),'orig')};pv();
+ $$('[data-tp]').forEach(b=>b.onclick=()=>{tid=b.dataset.tp;T=clone(tplById(tid));render()});
+ $$('[data-pm]').forEach(b=>b.onclick=()=>{pvMode=b.dataset.pm;render()});
+ $('[data-new]').onclick=()=>{const t=clone(T);t.id=uid('tp');t.name='My template';S.billing.templates.push(t);save();tid=t.id;T=clone(t);render()};
+ $('#nm').oninput=e=>{T.name=e.target.value};$('#ti').oninput=e=>{T.title=e.target.value;pv()};$('#gt').oninput=e=>{T.gstTitle=e.target.value;pv()};
+ $$('[data-set]').forEach(b=>b.onclick=()=>{T[b.dataset.set]=b.dataset.v;render()});
+ $$('[data-ac]').forEach(s=>s.onclick=()=>{T.accent=s.dataset.ac;render()});$('#cc').oninput=e=>{T.accent=e.target.value;pv()};
+ $$('[data-sh]').forEach(c=>c.onchange=()=>{T.show[c.dataset.sh]=c.checked;pv()});
+ $$('[data-lb]').forEach(i=>i.oninput=()=>{T.labels[i.dataset.lb]=i.value;pv()});
+ $('#lg').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,300/im.width),cv=document.createElement('canvas');cv.width=im.width*s;cv.height=im.height*s;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);T.logo=cv.toDataURL('image/png');T.show.logo=true;render()};im.src=r.result};r.readAsDataURL(f)};
+ const rl=$('#rl');if(rl)rl.onclick=()=>{T.logo='';T.show.logo=false;render()};
+ const put=()=>{const i=S.billing.templates.findIndex(t=>t.id===tid);S.billing.templates[i]=clone(T);save()};
+ $('#sv').onclick=()=>{T.name=T.name.trim()||'Template';put();toast('Template saved');render()};
+ $('#sa').onclick=()=>{const t=clone(T);t.id=uid('tp');t.name=(T.name.trim()||'Template')+' copy';S.billing.templates.push(t);save();tid=t.id;T=clone(t);toast('Saved as a new template');render()};
+ $('#df').onclick=()=>{put();BS().tplId=tid;save();toast('Now the default for new bills');render()};
+ $('#dl').onclick=()=>sheet('Delete template',`<p class="sub" style="margin:0">Delete “${esc(T.name)}”? Bills already made keep their look.</p>`,()=>{S.billing.templates=S.billing.templates.filter(t=>t.id!==tid);if(BS().tplId===tid)BS().tplId=S.billing.templates[0].id;tid=BS().tplId;T=clone(tplById(tid));save();render()},'Delete');
+};
+render();
+</script></body></html>

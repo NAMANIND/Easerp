@@ -1,0 +1,1021 @@
+// Easerp – Prisma schema (v0.4 build spec)
+// PostgreSQL. Set DATABASE_URL (pooled) and DIRECT_URL (direct, for migrations) in .env.
+//
+// Conventions
+//  - Money = BigInt PAISE. Never floats. Serialize BigInt as string in JSON (see BUILD-SPEC §13.1).
+//  - Every tenant table has orgId (+ index). Tenant scoping is enforced by the Prisma tenant client (src/server/db).
+//  - Financial rows are never deleted. They are voided (voidedAt/voidReason/voidedById).
+//  - "createdById / voidedById / markedById ..." are soft references to User.id (no FK, avoids relation sprawl).
+//  - "attachmentId" columns are soft references to Attachment.id.
+//  - Derived values (worker balance, customer balance, fund remaining, payable remaining) are NOT stored.
+//    Compute in services or SQL views (BUILD-SPEC §7.3).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ───────────────────────── Enums ─────────────────────────
+
+enum OrgStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum ModuleKey {
+  PAYROLL
+  BILLING
+  MONEY
+  REPORTS
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  DISABLED
+}
+
+enum PayCycle {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum AttendanceStatus {
+  PRESENT
+  HALF
+  ABSENT
+  PENDING
+}
+
+enum LedgerEntryType {
+  EARNING // + derived from attendance, kept in sync by the service
+  BONUS // +
+  CASH_RETURNED // +
+  CORRECTION // ±
+  ADVANCE // −
+  PAYOUT // −
+}
+
+enum BonusKind {
+  FESTIVAL
+  PERFORMANCE
+  ATTENDANCE
+  OTHER
+}
+
+enum PayMode {
+  CASH
+  UPI
+  BANK
+  CHEQUE
+}
+
+enum ChallanStatus {
+  OPEN
+  BILLED
+  PAPER_ONLY
+  VOID
+}
+
+enum BillType {
+  GST_INVOICE
+  SIMPLE
+}
+
+enum BillStatus {
+  ACTIVE
+  VOID
+}
+
+enum TaxMode {
+  NONE
+  CGST_SGST
+  IGST
+}
+
+enum AccountKind {
+  CASH
+  BANK
+  WALLET
+}
+
+enum TxnDirection {
+  IN
+  OUT
+  TRANSFER
+}
+
+enum TxnSource {
+  MANUAL
+  PAYROLL
+  BILLING
+  PAYABLE
+  TRANSFER
+}
+
+enum FundType {
+  CUSTOMER_PAYMENT
+  PROJECT_ADVANCE
+  LOAN
+  OWNER_MONEY
+  REFUND
+  OTHER
+}
+
+enum PayableStatus {
+  OPEN
+  PARTIAL
+  PAID
+  VOID
+}
+
+enum ContractStatus {
+  ACTIVE
+  CLOSED
+}
+
+// ───────────────────────── Platform & auth ─────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String?  @unique
+  phone        String?  @unique
+  passwordHash String?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions      Session[]
+  memberships   Membership[]
+  platformAdmin PlatformAdmin?
+
+  @@map("users")
+}
+
+enum SessionKind {
+  ADMIN // /api/admin  (platform staff)
+  TENANT // /api/v1    (client orgs)
+}
+
+// Opaque-token sessions. The cookie holds the raw token; only its SHA-256 hash is stored.
+model Session {
+  id              String      @id @default(cuid())
+  kind            SessionKind
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash       String      @unique
+  expiresAt       DateTime
+  ipAddress       String?
+  userAgent       String?
+  activeOrgId     String? // organization this TENANT session is working in
+  impersonationId String? // set when a platform admin is viewing a client org
+  createdAt       DateTime    @default(now())
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// Super admin = platform staff. Separate from org membership. Only these users can enter /admin.
+model PlatformAdmin {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mfaEnabled Boolean  @default(false)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  impersonations ImpersonationSession[]
+
+  @@map("platform_admins")
+}
+
+model ImpersonationSession {
+  id        String        @id @default(cuid())
+  adminId   String
+  admin     PlatformAdmin @relation(fields: [adminId], references: [id])
+  orgId     String
+  org       Organization  @relation(fields: [orgId], references: [id])
+  reason    String
+  readOnly  Boolean       @default(true)
+  startedAt DateTime      @default(now())
+  endedAt   DateTime?
+
+  @@index([orgId])
+  @@map("impersonation_sessions")
+}
+
+model Plan {
+  id       String      @id @default(cuid())
+  code     String      @unique // e.g. "starter", "growth"
+  name     String
+  maxUsers Int?
+  maxSites Int?
+  modules  ModuleKey[]
+  note     String?
+  active   Boolean     @default(true)
+
+  orgs Organization[]
+
+  @@map("plans")
+}
+
+// ───────────────────────── Tenant core ─────────────────────────
+
+model Organization {
+  id            String    @id @default(cuid())
+  name          String
+  slug          String    @unique
+  status        OrgStatus @default(ACTIVE)
+  planId        String?
+  plan          Plan?     @relation(fields: [planId], references: [id])
+  suspendedAt   DateTime?
+  suspendReason String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  settings       OrgSettings?
+  modules        OrgModule[]
+  memberships    Membership[]
+  roles          Role[]
+  invites        Invite[]
+  sites          Site[]
+  series         NumberSeries[]
+  auditLogs      AuditLog[]
+  attachments    Attachment[]
+  idempotency    IdempotencyKey[]
+  impersonations ImpersonationSession[]
+
+  workers       Worker[]
+  workerSites   WorkerSite[]
+  workerRates   WorkerRate[]
+  attendance    Attendance[]
+  ledgerEntries WorkerLedgerEntry[]
+  payouts       Payout[]
+
+  customers     Customer[]
+  catalogItems  CatalogItem[]
+  challans      Challan[]
+  challanItems  ChallanItem[]
+  bills         Bill[]
+  billItems     BillItem[]
+  billChallans  BillChallan[]
+  payments      Payment[]
+  paymentAllocs PaymentAllocation[]
+
+  accounts   MoneyAccount[]
+  categories Category[]
+  contracts  Contract[]
+  txns       MoneyTxn[]
+  funds      Fund[]
+  linkTypes  LinkType[]
+  txnLinks   TxnLink[]
+  payables   Payable[]
+
+  @@map("organizations")
+}
+
+// Business profile + behaviour settings (what the client Owner edits).
+model OrgSettings {
+  orgId String       @id
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  // Business profile (printed on bills)
+  legalName   String?
+  gstin       String?
+  pan         String?
+  stateCode   String? // 2-digit GST state code
+  address     String?
+  phone       String?
+  email       String?
+  logoId      String? // Attachment id
+  signatureId String? // Attachment id
+  bankDetails String?
+  upiId       String?
+
+  // Payroll
+  weekEndDay         Int     @default(6) // 0=Sun … 6=Sat
+  hoursPerDay        Int     @default(8)
+  overtimeMultiplier Decimal @default(1.0) @db.Decimal(4, 2)
+  defaultPayMode     PayMode @default(CASH)
+
+  // Billing
+  defaultCreditDays Int      @default(15)
+  defaultTemplate   String   @default("classic") // classic | modern | compact
+  accentColor       String   @default("#0f766e")
+  defaultTaxRate    Decimal? @db.Decimal(5, 2)
+  billTerms         String?
+  billFooter        String?
+  billDeclaration   String?
+
+  // UX
+  simpleMode Boolean @default(false) // hides Payroll + Billing on mobile Home
+
+  updatedAt DateTime @updatedAt
+
+  @@map("org_settings")
+}
+
+// Feature flags per org. Super admin controls these; Plan.modules gives the defaults.
+model OrgModule {
+  orgId   String
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  module  ModuleKey
+  enabled Boolean      @default(true)
+
+  @@id([orgId, module])
+  @@map("org_modules")
+}
+
+// Roles hold permission strings like "payroll:view", "payroll:pay", "billing:create_bill", "money:view", "reports:org".
+model Role {
+  id          String       @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name        String
+  permissions String[]
+  isSystem    Boolean      @default(false) // Owner, Accountant, Supervisor, Clerk, Viewer
+  createdAt   DateTime     @default(now())
+
+  memberships Membership[]
+  invites     Invite[]
+
+  @@unique([orgId, name])
+  @@map("roles")
+}
+
+model Membership {
+  id        String           @id @default(cuid())
+  orgId     String
+  org       Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleId    String
+  role      Role             @relation(fields: [roleId], references: [id])
+  status    MembershipStatus @default(ACTIVE)
+  createdAt DateTime         @default(now())
+
+  siteScope MembershipSite[] // empty = all sites
+
+  @@unique([orgId, userId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model MembershipSite {
+  membershipId String
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  siteId       String
+  site         Site       @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@id([membershipId, siteId])
+  @@map("membership_sites")
+}
+
+model Invite {
+  id          String       @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  email       String?
+  phone       String?
+  roleId      String
+  role        Role         @relation(fields: [roleId], references: [id])
+  token       String       @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  invitedById String
+  createdAt   DateTime     @default(now())
+
+  @@index([orgId])
+  @@map("invites")
+}
+
+model Site {
+  id        String       @id @default(cuid())
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name      String
+  address   String?
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now())
+
+  memberSites MembershipSite[]
+  workerSites WorkerSite[]
+  attendance  Attendance[]
+  txns        MoneyTxn[]
+  contracts   Contract[]
+  payables    Payable[]
+
+  @@unique([orgId, name])
+  @@map("sites")
+}
+
+// Platform + tenant audit trail. orgId null for platform-level actions.
+model AuditLog {
+  id           String        @id @default(cuid())
+  orgId        String?
+  org          Organization? @relation(fields: [orgId], references: [id])
+  actorUserId  String?
+  actorIsAdmin Boolean       @default(false) // true = done from /admin or while impersonating
+  action       String // "payout.create", "txn.void", "org.suspend", ...
+  entityType   String
+  entityId     String?
+  before       Json?
+  after        Json?
+  reason       String?
+  ip           String?
+  createdAt    DateTime      @default(now())
+
+  @@index([orgId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model Attachment {
+  id           String       @id @default(cuid())
+  orgId        String
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  storageKey   String       @unique // object-storage key
+  filename     String
+  mime         String
+  sizeBytes    Int
+  uploadedById String
+  createdAt    DateTime     @default(now())
+
+  @@index([orgId])
+  @@map("attachments")
+}
+
+// Gap-free-ish number series: BILL (e.g. "INV-2026-27/0001"), PAYSLIP, etc.
+model NumberSeries {
+  id           String       @id @default(cuid())
+  orgId        String
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  key          String // "BILL" | "PAYSLIP"
+  prefix       String       @default("")
+  next         Int          @default(1)
+  padding      Int          @default(4)
+  resetYearly  Boolean      @default(false)
+  fyStartMonth Int          @default(4)
+  lastResetFy  String?
+
+  @@unique([orgId, key])
+  @@map("number_series")
+}
+
+model IdempotencyKey {
+  id        String       @id @default(cuid())
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  key       String
+  route     String
+  response  Json?
+  createdAt DateTime     @default(now())
+
+  @@unique([orgId, key])
+  @@map("idempotency_keys")
+}
+
+// ───────────────────────── Payroll ─────────────────────────
+
+model Worker {
+  id        String       @id @default(cuid())
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String?
+  address   String?
+  joinedOn  DateTime?    @db.Date
+  leftOn    DateTime?    @db.Date
+  payMode   PayMode?
+  notes     String?
+  createdAt DateTime     @default(now())
+
+  sites      WorkerSite[]
+  attendance Attendance[]
+  ledger     WorkerLedgerEntry[]
+  payouts    Payout[]
+
+  @@index([orgId, name])
+  @@map("workers")
+}
+
+// A worker's assignment to a site. The pay cycle belongs here (weekly at one site, daily at another).
+model WorkerSite {
+  id       String       @id @default(cuid())
+  orgId    String
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  workerId String
+  worker   Worker       @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  siteId   String
+  site     Site         @relation(fields: [siteId], references: [id])
+  cycle    PayCycle
+  active   Boolean      @default(true)
+
+  rates WorkerRate[]
+
+  @@unique([workerId, siteId])
+  @@map("worker_sites")
+}
+
+// Rate history. Effective rate for a date = latest row with effectiveFrom <= date.
+model WorkerRate {
+  id            String       @id @default(cuid())
+  orgId         String
+  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  workerSiteId  String
+  workerSite    WorkerSite   @relation(fields: [workerSiteId], references: [id], onDelete: Cascade)
+  ratePerDay    BigInt // paise
+  effectiveFrom DateTime     @db.Date
+
+  @@index([workerSiteId, effectiveFrom])
+  @@map("worker_rates")
+}
+
+model Attendance {
+  id            String           @id @default(cuid())
+  orgId         String
+  org           Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  workerId      String
+  worker        Worker           @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  siteId        String
+  site          Site             @relation(fields: [siteId], references: [id])
+  date          DateTime         @db.Date
+  status        AttendanceStatus
+  overtimeHours Decimal          @default(0) @db.Decimal(4, 2)
+  rateSnapshot  BigInt // rate used that day, never changes afterwards
+  amount        BigInt // earned for the day incl. overtime
+  note          String?
+  markedById    String
+  updatedAt     DateTime         @updatedAt
+
+  ledgerEntry WorkerLedgerEntry?
+
+  @@unique([workerId, siteId, date])
+  @@index([orgId, siteId, date])
+  @@map("attendance")
+}
+
+// The worker ledger. balance = SUM(amount) over non-voided entries. + = we owe the worker.
+model WorkerLedgerEntry {
+  id           String          @id @default(cuid())
+  orgId        String
+  org          Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  workerId     String
+  worker       Worker          @relation(fields: [workerId], references: [id])
+  type         LedgerEntryType
+  amount       BigInt // signed paise (+ owed to worker, − paid/advanced)
+  date         DateTime        @db.Date
+  dueOn        DateTime?       @db.Date // EARNING only: when it becomes payable (end of cycle period)
+  bonusKind    BonusKind?
+  note         String?
+  attendanceId String?         @unique
+  attendance   Attendance?     @relation(fields: [attendanceId], references: [id])
+  payoutId     String?
+  payout       Payout?         @relation(fields: [payoutId], references: [id])
+  txnId        String? // MoneyTxn created for ADVANCE / PAYOUT / paid BONUS
+  createdById  String
+  createdAt    DateTime        @default(now())
+  voidedAt     DateTime?
+  voidReason   String?
+  voidedById   String?
+
+  @@index([orgId, workerId, date])
+  @@map("worker_ledger_entries")
+}
+
+model Payout {
+  id          String       @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  workerId    String
+  worker      Worker       @relation(fields: [workerId], references: [id])
+  slipNo      String
+  amount      BigInt
+  mode        PayMode
+  date        DateTime     @db.Date
+  periodFrom  DateTime?    @db.Date
+  periodTo    DateTime?    @db.Date
+  note        String?
+  txnId       String? // the MoneyTxn it created
+  createdById String
+  createdAt   DateTime     @default(now())
+  voidedAt    DateTime?
+
+  entries WorkerLedgerEntry[]
+
+  @@unique([orgId, slipNo])
+  @@map("payouts")
+}
+
+// ───────────────────────── Billing ─────────────────────────
+
+model Customer {
+  id             String       @id @default(cuid())
+  orgId          String
+  org            Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name           String
+  phone          String?
+  address        String?
+  gstin          String?
+  stateCode      String?
+  pan            String?
+  creditDays     Int? // null = org default
+  openingBalance BigInt       @default(0) // old dues before Easerp
+  notes          String?
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  challans  Challan[]
+  bills     Bill[]
+  payments  Payment[]
+  contracts Contract[]
+
+  @@index([orgId, name])
+  @@map("customers")
+}
+
+model CatalogItem {
+  id          String       @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name        String
+  unit        String       @default("nos")
+  defaultRate BigInt?
+  hsn         String?
+  gstRate     Decimal?     @db.Decimal(5, 2)
+  active      Boolean      @default(true)
+
+  @@unique([orgId, name])
+  @@map("catalog_items")
+}
+
+// The paper bill, recorded exactly as written.
+model Challan {
+  id           String        @id @default(cuid())
+  orgId        String
+  org          Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  customerId   String
+  customer     Customer      @relation(fields: [customerId], references: [id])
+  bookNo       String
+  billNo       String
+  date         DateTime      @db.Date
+  status       ChallanStatus @default(OPEN)
+  total        BigInt
+  attachmentId String?
+  note         String?
+  createdById  String
+  createdAt    DateTime      @default(now())
+  voidedAt     DateTime?
+  voidReason   String?
+
+  items ChallanItem[]
+  bills BillChallan[]
+
+  @@unique([orgId, bookNo, billNo])
+  @@index([orgId, customerId, status])
+  @@map("challans")
+}
+
+model ChallanItem {
+  id        String       @id @default(cuid())
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  challanId String
+  challan   Challan      @relation(fields: [challanId], references: [id], onDelete: Cascade)
+  position  Int
+  name      String
+  qty       Decimal      @db.Decimal(12, 3)
+  unit      String       @default("nos")
+  rate      BigInt
+  amount    BigInt
+
+  @@index([challanId])
+  @@map("challan_items")
+}
+
+model Bill {
+  id         String       @id @default(cuid())
+  orgId      String
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer     @relation(fields: [customerId], references: [id])
+  type       BillType     @default(GST_INVOICE)
+  number     String
+  date       DateTime     @db.Date
+  dueDate    DateTime     @db.Date
+  status     BillStatus   @default(ACTIVE)
+
+  // Frozen copies so old bills never change when profiles change
+  supplierSnapshot Json
+  buyerSnapshot    Json
+  shipToSnapshot   Json?
+
+  placeOfSupply String? // state code
+  taxMode       TaxMode @default(NONE)
+  reverseCharge Boolean @default(false)
+  poNo          String?
+  vehicleNo     String?
+  ewayBillNo    String?
+
+  templateKey String  @default("classic")
+  accentColor String  @default("#0f766e")
+  mergeItems  Boolean @default(true)
+
+  discountPct     Decimal? @db.Decimal(5, 2)
+  discountAmt     BigInt   @default(0)
+  extraCharges    Json? // [{label, amount, gstRate}]
+  roundOff        BigInt   @default(0)
+  previousBalance BigInt?
+  subtotal        BigInt
+  taxableValue    BigInt
+  cgst            BigInt   @default(0)
+  sgst            BigInt   @default(0)
+  igst            BigInt   @default(0)
+  total           BigInt
+
+  notes       String?
+  terms       String?
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  voidedAt    DateTime?
+  voidReason  String?
+
+  items       BillItem[]
+  challans    BillChallan[]
+  allocations PaymentAllocation[]
+
+  @@unique([orgId, number])
+  @@index([orgId, customerId, date])
+  @@map("bills")
+}
+
+model BillItem {
+  id          String       @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  billId      String
+  bill        Bill         @relation(fields: [billId], references: [id], onDelete: Cascade)
+  position    Int
+  description String
+  hsn         String?
+  qty         Decimal      @db.Decimal(12, 3)
+  unit        String       @default("nos")
+  rate        BigInt
+  discountPct Decimal?     @db.Decimal(5, 2)
+  taxable     BigInt
+  gstRate     Decimal?     @db.Decimal(5, 2)
+  tax         BigInt       @default(0)
+  amount      BigInt
+
+  @@index([billId])
+  @@map("bill_items")
+}
+
+// A challan belongs to at most one ACTIVE bill (enforced in service; voiding a bill frees its challans).
+model BillChallan {
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  billId    String
+  bill      Bill         @relation(fields: [billId], references: [id], onDelete: Cascade)
+  challanId String
+  challan   Challan      @relation(fields: [challanId], references: [id])
+
+  @@id([billId, challanId])
+  @@map("bill_challans")
+}
+
+// Money received from a customer. Creates a MoneyTxn(IN) + Fund (type CUSTOMER_PAYMENT).
+model Payment {
+  id          String       @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  customerId  String
+  customer    Customer     @relation(fields: [customerId], references: [id])
+  amount      BigInt
+  mode        PayMode
+  date        DateTime     @db.Date
+  reference   String?
+  accountId   String
+  contractId  String?
+  txnId       String       @unique
+  note        String?
+  createdById String
+  createdAt   DateTime     @default(now())
+  voidedAt    DateTime?
+  voidReason  String?
+
+  allocations PaymentAllocation[]
+
+  @@index([orgId, customerId, date])
+  @@map("payments")
+}
+
+// Oldest-first by default, or a specific bill/challan. Unallocated remainder = customer advance credit.
+model PaymentAllocation {
+  id        String       @id @default(cuid())
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  paymentId String
+  payment   Payment      @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  billId    String?
+  bill      Bill?        @relation(fields: [billId], references: [id])
+  challanId String? // for unbilled challans
+  amount    BigInt
+
+  @@index([paymentId])
+  @@index([billId])
+  @@map("payment_allocations")
+}
+
+// ───────────────────────── Money, expenses & funds ─────────────────────────
+
+model MoneyAccount {
+  id             String       @id @default(cuid())
+  orgId          String
+  org            Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name           String // "Cash in hand", "HDFC Current"
+  kind           AccountKind
+  openingBalance BigInt       @default(0)
+  active         Boolean      @default(true)
+
+  txns   MoneyTxn[] @relation("TxnAccount")
+  txnsTo MoneyTxn[] @relation("TxnToAccount")
+
+  @@unique([orgId, name])
+  @@map("money_accounts")
+}
+
+model Category {
+  id       String       @id @default(cuid())
+  orgId    String
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name     String
+  parentId String?
+  parent   Category?    @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[]   @relation("CategoryTree")
+  position Int          @default(0)
+  isSystem Boolean      @default(false) // e.g. "Payroll" is created and used by the Payroll module
+  active   Boolean      @default(true)
+
+  txns     MoneyTxn[]
+  payables Payable[]
+
+  @@unique([orgId, name])
+  @@map("categories")
+}
+
+// A contract / project. Groups funds and expenses; the Contract page = received / spent / left.
+model Contract {
+  id         String         @id @default(cuid())
+  orgId      String
+  org        Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name       String
+  customerId String?
+  customer   Customer?      @relation(fields: [customerId], references: [id])
+  siteId     String?
+  site       Site?          @relation(fields: [siteId], references: [id])
+  status     ContractStatus @default(ACTIVE)
+  createdAt  DateTime       @default(now())
+
+  txns  MoneyTxn[]
+  funds Fund[]
+
+  @@unique([orgId, name])
+  @@map("contracts")
+}
+
+// Every rupee that moves is one row here (BUILD-SPEC §7.1).
+model MoneyTxn {
+  id               String        @id @default(cuid())
+  orgId            String
+  org              Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  direction        TxnDirection
+  amount           BigInt // paise, always positive
+  date             DateTime      @db.Date
+  accountId        String
+  account          MoneyAccount  @relation("TxnAccount", fields: [accountId], references: [id])
+  toAccountId      String? // TRANSFER only
+  toAccount        MoneyAccount? @relation("TxnToAccount", fields: [toAccountId], references: [id])
+  categoryId       String?
+  category         Category?     @relation(fields: [categoryId], references: [id])
+  siteId           String?
+  site             Site?         @relation(fields: [siteId], references: [id])
+  contractId       String?
+  contract         Contract?     @relation(fields: [contractId], references: [id])
+  counterpartyName String? // "paid to" / "received from"
+  counterpartyType String? // "worker" | "customer" | "supplier" | null
+  counterpartyId   String?
+  reference        String? // cheque / UTR
+  note             String?
+  attachmentId     String?
+  source           TxnSource     @default(MANUAL)
+  sourceId         String? // id of Payout / Payment / LedgerEntry / ...
+  payableId        String? // set when this OUT settles a credit purchase
+  payable          Payable?      @relation(fields: [payableId], references: [id])
+  createdById      String
+  createdAt        DateTime      @default(now())
+  voidedAt         DateTime?
+  voidReason       String?
+  voidedById       String?
+
+  fund     Fund? // present when direction = IN (every money-in is a fund)
+  asParent TxnLink[] @relation("LinkParent")
+  asChild  TxnLink[] @relation("LinkChild")
+
+  @@index([orgId, date])
+  @@index([orgId, direction, date])
+  @@index([orgId, source, sourceId])
+  @@map("money_txns")
+}
+
+// Every money-in is its own Fund. Remaining = txn.amount − SUM(tracked, non-voided TxnLink.amount where parent = txn).
+model Fund {
+  id         String       @id @default(cuid())
+  orgId      String
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  txnId      String       @unique
+  txn        MoneyTxn     @relation(fields: [txnId], references: [id])
+  name       String? // "Instalment 2" (auto-named when the contract already has funds)
+  type       FundType
+  contractId String?
+  contract   Contract?    @relation(fields: [contractId], references: [id])
+  finishedAt DateTime? // set when remaining hits 0
+
+  @@index([orgId, contractId])
+  @@map("funds")
+}
+
+// Per-org list in settings. System defaults: "Paid from" (tracks amount), "Refund of", "Related to".
+model LinkType {
+  id           String       @id @default(cuid())
+  orgId        String
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name         String
+  tracksAmount Boolean      @default(false)
+  isSystem     Boolean      @default(false)
+  active       Boolean      @default(true)
+
+  links TxnLink[]
+
+  @@unique([orgId, name])
+  @@map("link_types")
+}
+
+// Generic, optional, many-to-many, chainable links between two transactions. Powers fund trace.
+// Rules (service-enforced): no self links; same org; for tracked links ΣchildAmounts ≤ parent amount
+// and ΣparentAmounts ≤ child amount. Links are voided, never deleted.
+model TxnLink {
+  id          String       @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  parentTxnId String
+  parent      MoneyTxn     @relation("LinkParent", fields: [parentTxnId], references: [id])
+  childTxnId  String
+  child       MoneyTxn     @relation("LinkChild", fields: [childTxnId], references: [id])
+  linkTypeId  String
+  linkType    LinkType     @relation(fields: [linkTypeId], references: [id])
+  amount      BigInt? // required when linkType.tracksAmount
+  note        String?
+  createdById String
+  createdAt   DateTime     @default(now())
+  voidedAt    DateTime?
+
+  @@index([orgId, parentTxnId])
+  @@index([orgId, childTxnId])
+  @@map("txn_links")
+}
+
+// Credit purchase ("pay later"). No money moves until paid. Remaining = amount − SUM(OUT txns with payableId).
+model Payable {
+  id           String        @id @default(cuid())
+  orgId        String
+  org          Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  partyName    String
+  amount       BigInt
+  billDate     DateTime      @db.Date
+  dueDate      DateTime?     @db.Date
+  categoryId   String?
+  category     Category?     @relation(fields: [categoryId], references: [id])
+  siteId       String?
+  site         Site?         @relation(fields: [siteId], references: [id])
+  attachmentId String?
+  note         String?
+  status       PayableStatus @default(OPEN)
+  createdById  String
+  createdAt    DateTime      @default(now())
+  voidedAt     DateTime?
+
+  payments MoneyTxn[]
+
+  @@index([orgId, status])
+  @@map("payables")
+}

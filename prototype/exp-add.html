@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add expense – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const from=q.get('from');
+const st={step:1,amt:'',cat:'',party:'',site:'',acc:(from&&TX(from)?TX(from).acc:(activeFunds()[0]||{}).acc)||'acCash',date:TODAY,note:'',file:'',when:q.get('later')?'later':'paid',sel:null};
+const chip=(on,t,a)=>`<button type="button" class="btn sm ${on?'pri':''}" ${a} style="margin:0 6px 6px 0">${t}</button>`;
+let wp=null;
+function render(){
+ if(st.step===1){
+  layout({step:'Add expense · Step 1 of 3',title:'How much, and what for?',back:'expenses.html',body:`
+  <label style="margin-top:0">Amount (₹)</label><input id="amt" type="number" min="1" inputmode="numeric" value="${st.amt}" placeholder="0" style="font-size:34px;min-height:70px;font-weight:600">
+  <label>What for?</label><div class="g2">${S.cats.map(c=>`<button type="button" class="btn ${st.cat===c?'pri':''}" data-c="${c}">${c}</button>`).join('')}</div>
+  <div class="ar" style="margin-top:10px"><input id="nc" placeholder="Other category…"><button type="button" class="btn sm" id="ac" style="width:100%">Add</button></div>`,
+  bar:`<button class="btn pri" id="nx" style="margin:0" ${st.amt>0&&st.cat?'':'disabled'}>Next</button>`});
+  $('#amt').oninput=e=>{st.amt=e.target.value;$('#nx').disabled=!(st.amt>0&&st.cat)};
+  $$('[data-c]').forEach(b=>b.onclick=()=>{st.cat=b.dataset.c;st.amt=$('#amt').value;render()});
+  $('#ac').onclick=()=>{const n=$('#nc').value.trim();if(!n)return;if(!S.cats.includes(n))S.cats.push(n);st.cat=n;st.amt=$('#amt').value;save();render()};
+  $('#nx').onclick=()=>{st.step=2;st.sel=null;render()};
+ }else if(st.step===2){
+  const later=st.when==='later';
+  layout({step:'Add expense · Step 2 of 3',title:`${money(+st.amt)} · ${st.cat}`,sub:later?'You will pay this later, so no fund is used yet.':'Which fund is this coming out of?',back:'#',body:`
+  <div class="opt" style="margin-bottom:6px">${[['paid','Paid now'],['later','Pay later (credit)']].map(([v,l])=>`<label><input type="radio" name="w" value="${v}" ${st.when===v?'checked':''}><span>${l}</span></label>`).join('')}</div>
+  ${later?'':`<label>Paid from account</label>${radios('acc',S.accounts.map(a=>[a.id,a.name+' · '+money(accBal(a))]),st.acc)}
+  <label>Fund <span class="mu">(tap to choose · tap more than one to split)</span></label><div id="wp"></div>`}`,
+  bar:`<button class="btn pri" id="nx" style="margin:0">Next</button>`});
+  if(!later){wp=fundPicker($('#wp'),+st.amt,{preset:from,sel:st.sel});}
+  const keep=()=>{const a=$('[name=acc]:checked');if(a)st.acc=a.value;if(wp&&!later)st.sel=wp.sel()};
+  $('.back').onclick=e=>{e.preventDefault();keep();st.step=1;render()};
+  $$('[name=w]').forEach(r=>r.onchange=()=>{keep();st.when=r.value;st.sel=null;render()});
+  $('#nx').onclick=()=>{if(!later&&wp.err()){toast(wp.err());return}keep();st.step=3;render()};
+ }else{
+  const later=st.when==='later';
+  layout({step:'Add expense · Step 3 of 3',title:'Details',sub:`${money(+st.amt)} · ${st.cat}`,back:'#',body:`
+  <label style="margin-top:0">Paid to</label><input id="pt" list="pl" value="${st.party}" placeholder="Shop / person"><datalist id="pl">${parties().map(p=>`<option value="${p}">`).join('')}</datalist>
+  <label>Site (optional)</label><div>${chip(!st.site,'No site','data-s=""')}${S.sites.map(s=>chip(st.site===s.id,s.name,`data-s="${s.id}"`)).join('')}</div>
+  <label>Date</label><div>${chip(st.date===TODAY,'Today','data-d="0"')}${chip(st.date===ago(1),'Yesterday','data-d="1"')}</div><input id="dt" type="date" value="${st.date}" style="margin-top:6px">
+  <label>Note</label><input id="nt" value="${st.note}" placeholder="What was it for?">
+  <label>Bill photo (optional)</label><input id="fl" type="file" accept="image/*" capture="environment">`,
+  bar:`<button class="btn pri" id="sv" style="margin:0">${later?'Save as pay later':'Save expense'}</button>`});
+  const keep=()=>{st.party=$('#pt').value.trim();st.note=$('#nt').value;st.date=$('#dt').value||TODAY;const f=$('#fl').files[0];if(f)st.file=f.name};
+  $('.back').onclick=e=>{e.preventDefault();keep();st.step=2;render()};
+  $$('[data-s]').forEach(b=>b.onclick=()=>{keep();st.site=b.dataset.s;render()});
+  $$('[data-d]').forEach(b=>b.onclick=()=>{keep();st.date=ago(+b.dataset.d);render()});
+  $('#sv').onclick=()=>{keep();
+   if(later){S.payables.push({id:uid('pb'),date:st.date,party:st.party,amount:+st.amt,cat:st.cat,site:st.site,note:st.note});save();doneLater();return}
+   const picks=Object.entries(st.sel||{}).filter(([,v])=>v>0).map(([id,amount])=>({id,amount})),before=picks.map(p=>p.id);
+   const id=addTx({kind:'out',amount:+st.amt,acc:st.acc,cat:st.cat,party:st.party,site:st.site,note:st.note||st.cat,date:st.date,file:st.file},picks);save();done(id,picks)};
+ }
+}
+function done(id,picks){
+ const emptied=picks.filter(p=>leftOf(p.id)<=0);
+ layout({body:`<div class="tick">✓</div><h1 style="text-align:center">${money(+st.amt)} saved</h1><p class="sub" style="text-align:center">${st.cat}${st.party?' · '+st.party:''} · from ${acc(st.acc).name}</p>
+ <div class="card"><b>Taken from fund${picks.length>1?'s':''}</b>${picks.length?picks.map(p=>`<div class="ln"><span>${wName(TX(p.id))}<br><small class="${leftOf(p.id)<=0?'neg':'mu'}">${leftOf(p.id)<=0?'Fund is now empty':money(leftOf(p.id))+' still left'}</small></span><b class="r">${money(p.amount)}</b></div>`).join(''):'<br><small class="mu">Not from any fund (general funds). You can link it to a fund later from the transaction.</small>'}</div>
+ ${emptied.length?`<div class="card" style="text-align:center"><span class="chip er">${emptied.map(p=>wName(TX(p.id))).join(', ')} – fund finished</span></div>`:''}`,
+ bar:`<a class="btn pri" href="exp-add.html" style="margin:0">Add another expense</a><a class="link" style="display:block;text-align:center" href="funds.html">See funds</a><a class="link" style="display:block;text-align:center" href="expenses.html">Back to Expenses</a>`});
+}
+function doneLater(){
+ layout({body:`<div class="tick">✓</div><h1 style="text-align:center">Saved to pay later</h1><p class="sub" style="text-align:center">${money(+st.amt)} · ${st.cat}${st.party?' · '+st.party:''}</p>`,
+ bar:`<a class="btn pri" href="payables.html" style="margin:0">See what's to pay</a><a class="link" style="display:block;text-align:center" href="expenses.html">Back to Expenses</a>`});
+}
+render();
+</script></body></html>

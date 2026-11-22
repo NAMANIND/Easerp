@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Customers – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+let t='',f='all';
+const render=()=>{
+ const rows=S.customers.map(c=>{const k=custCalc(c.id),due=sum(k.docs,d=>d.amount-d.paid),over=sum(k.docs.filter(d=>docState(d)==='overdue'),d=>d.amount-d.paid);return {c,due,over,credit:k.credit,open:S.challans.filter(x=>x.cid===c.id&&x.status==='open').length}})
+  .filter(r=>(!t||(r.c.name+r.c.phone).toLowerCase().includes(t))&&(f==='all'||(f==='dues'&&r.due>0)||(f==='over'&&r.over>0)||(f==='open'&&r.open>0))).sort((a,b)=>b.due-a.due);
+ layout({title:'Customers',back:'billing.html',body:`<input id="s" placeholder="Search by name or phone…" value="${t}" style="margin-bottom:10px">
+ <div class="chips">${[['all','All'],['dues','Has dues'],['over','Overdue'],['open','Unbilled challans']].map(([k,l])=>`<button data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
+ ${rows.map(r=>`<a class="big" href="customer.html?id=${r.c.id}" style="min-height:0;padding:14px 16px"><div class="tabs"><b style="font-size:18px">${r.c.name}</b>${r.due>0?`<span class="chip ${r.over>0?'er':''}" style="margin:0">${money(r.due)} due</span>`:r.credit>0?`<span class="chip ok" style="margin:0">${money(r.credit)} advance</span>`:'<span class="chip gr" style="margin:0">Settled</span>'}</div><small>${r.c.phone||''}${r.open?` · ${r.open} unbilled challan${r.open===1?'':'s'}`:''}${r.over>0?` · ${money(r.over)} overdue`:''}</small></a>`).join('')||'<p class="sub">No customer found.</p>'}
+ <button class="btn" id="add">+ Add customer</button>`});
+ $('#s').oninput=e=>{t=e.target.value.trim().toLowerCase();const p=e.target.selectionStart;render();const n=$('#s');n.focus();n.setSelectionRange(p,p)};
+ $$('[data-f]').forEach(b=>b.onclick=()=>{f=b.dataset.f;render()});
+ $('#add').onclick=()=>sheet('Add customer',`<label>Name</label><input name="n" required><label>Phone</label><input name="p" inputmode="tel"><label>Address</label><input name="a"><label>GSTIN (optional)</label><input name="g"><label>Credit days</label><input name="d" type="number" value="${BS().dueDays}"><label>Old balance before Easerp (optional, ₹)</label><input name="o" type="number" value="0">`,d=>{
+  if(!d.n.trim())return 'Enter the name';const id=uid('c');S.customers.push({id,name:d.n.trim(),phone:d.p,addr:d.a,gstin:(d.g||'').toUpperCase().trim(),state:gstState(d.g)||BS().biz.stateCode,dueDays:+d.d||BS().dueDays,opening:+d.o||0,since:TODAY,notes:''});save();location.href='customer.html?id='+id});
+};
+render();
+</script></body></html>

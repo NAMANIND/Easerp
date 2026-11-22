@@ -1,0 +1,106 @@
+import type { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
+import { z, ZodError, type ZodType } from "zod";
+import { loadAdminCtx, loadTenantCtx, type AdminCtx, type TenantCtx } from "../auth/context";
+import type { Permission } from "../permissions";
+import { AppError } from "./errors";
+import { fail, ok } from "./respond";
+
+/** Return this from a list handler to get `{ data: items, meta: { nextCursor } }`. */
+export class Page<T> {
+  constructor(readonly items: T[], readonly nextCursor: string | null) {}
+}
+/** Return this to send a non-200 success (e.g. 201 Created). */
+export class Created<T> {
+  constructor(readonly data: T) {}
+}
+
+type Auth = "public" | "admin" | "tenant";
+type CtxFor<A extends Auth> = A extends "admin" ? AdminCtx : A extends "tenant" ? TenantCtx : null;
+type Out<S> = S extends ZodType ? z.output<S> : undefined;
+
+interface RouteOptions<A extends Auth, B, Q> {
+  /** Who may call this: "public" (nobody signed in), "admin" (platform staff) or "tenant" (a client org user). */
+  auth: A;
+  /** Tenant routes only: permission the caller's role must have (this also checks the module is enabled). */
+  permission?: Permission;
+  /** Zod schema for the JSON body. */
+  body?: B;
+  /** Zod schema for the query string. */
+  query?: Q;
+  handler: (args: {
+    ctx: CtxFor<A>;
+    body: Out<B>;
+    query: Out<Q>;
+    /** Dynamic route segments, e.g. { id } for /orgs/[id]. */
+    params: Record<string, string>;
+    req: NextRequest;
+  }) => Promise<unknown>;
+}
+
+type NextCtx = { params: Promise<Record<string, string>> };
+
+/**
+ * The one way to write an API endpoint. It handles sign-in checks, permissions, input validation,
+ * the response envelope and error mapping, so a route file only contains the route's own logic.
+ *
+ *   export const GET = route({ auth: "admin", handler: async ({ ctx }) => listThings() });
+ */
+export function route<A extends Auth, B extends ZodType | undefined = undefined, Q extends ZodType | undefined = undefined>(
+  opts: RouteOptions<A, B, Q>,
+) {
+  return async (req: NextRequest, next: NextCtx): Promise<Response> => {
+    try {
+      const ctx = (await resolveCtx(opts.auth)) as CtxFor<A>;
+
+      if (opts.auth === "tenant") {
+        const t = ctx as TenantCtx;
+        if (t.readOnly && req.method !== "GET") {
+          throw new AppError("READ_ONLY_SESSION", "This session is read-only");
+        }
+        if (opts.permission) t.require(opts.permission);
+      }
+
+      const body = opts.body ? opts.body.parse(await readJson(req)) : undefined;
+      const query = opts.query ? opts.query.parse(Object.fromEntries(req.nextUrl.searchParams)) : undefined;
+      const params = next?.params ? await next.params : {};
+
+      const result = await opts.handler({ ctx, body: body as Out<B>, query: query as Out<Q>, params, req });
+
+      if (result instanceof Response) return result; // raw responses (files) pass through untouched
+      if (result instanceof Page) return ok(result.items, { meta: { nextCursor: result.nextCursor } });
+      if (result instanceof Created) return ok(result.data, { status: 201 });
+      return ok(result ?? { done: true });
+    } catch (e) {
+      return fail(toAppError(e));
+    }
+  };
+}
+
+async function resolveCtx(auth: Auth) {
+  if (auth === "admin") return loadAdminCtx();
+  if (auth === "tenant") return loadTenantCtx();
+  return null;
+}
+
+async function readJson(req: Request) {
+  try {
+    return await req.json();
+  } catch {
+    throw new AppError("VALIDATION", "Request body must be valid JSON");
+  }
+}
+
+function toAppError(e: unknown): AppError {
+  if (e instanceof AppError) return e;
+  if (e instanceof ZodError) {
+    const fields: Record<string, string> = {};
+    for (const issue of e.issues) fields[issue.path.join(".") || "_"] ??= issue.message;
+    return new AppError("VALIDATION", "Some fields are invalid", fields);
+  }
+  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+    return new AppError("CONFLICT", "That value already exists");
+  }
+  console.error(e);
+  return new AppError("INTERNAL", "Something went wrong");
+}

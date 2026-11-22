@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Attendance sheet – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+let sid=q.get('site')||S.sites[0].id,ym=q.get('ym')||TODAY.slice(0,7);
+const render=()=>{
+ const [y,m]=ym.split('-').map(Number),n=new Date(y,m,0).getDate(),days=[...Array(n)].map((_,i)=>ym+'-'+String(i+1).padStart(2,'0'));
+ const ids=[...new Set([...assignsAt(sid).map(a=>a.worker),...S.attendance.filter(r=>r.site===sid&&r.date.startsWith(ym)).map(r=>r.worker)])];
+ const mon=new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+ const mv=k=>{const d=new Date(y,m-1+k,1);ym=iso(d).slice(0,7);render()};
+ layout({title:'Attendance sheet',back:'attendance.html',body:`<div class="dt"><button id="pm">‹</button><div class="d">${mon}</div><button id="nm">›</button></div>
+ <select id="st" style="margin-bottom:12px">${S.sites.map(x=>`<option value="${x.id}" ${x.id===sid?'selected':''}>${x.name}</option>`).join('')}</select>
+ <div class="card sheetw"><table class="sheet"><thead><tr><th>Worker</th>${days.map((d,i)=>`<th>${i+1}</th>`).join('')}<th>Days</th></tr></thead><tbody>${ids.map(w=>{const rs=S.attendance.filter(r=>r.site===sid&&r.worker===w&&r.date.startsWith(ym));
+  return `<tr><td>${worker(w).name}</td>${days.map(d=>{const r=rs.find(x=>x.date===d);return `<td class="${r?r.status:''}"><a href="mark.html?site=${sid}&date=${d}">${r?{present:'P',half:'H',absent:'A'}[r.status]:'·'}</a></td>`}).join('')}<td><b>${sum(rs,r=>r.units)}</b></td></tr>`}).join('')}</tbody></table></div>
+ <small class="mu">P present · H half day · A absent · tap any cell to open that day</small>`});
+ $('#pm').onclick=()=>mv(-1);$('#nm').onclick=()=>mv(1);$('#st').onchange=e=>{sid=e.target.value;render()};
+};
+render();
+</script></body></html>

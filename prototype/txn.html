@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Transaction – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const id=q.get('id');
+if(!TX(id)){location.href='txns.html'}else{
+ const render=()=>{
+  const t=TX(id),isIn=t.kind==='in',isOut=t.kind==='out';
+  const links=liveLinks().filter(l=>l.parent===id||l.child===id),allL=S.links.filter(l=>(l.parent===id||l.child===id));
+  const kids=links.filter(l=>l.parent===id&&LK(l.type).tracks),pars=links.filter(l=>l.child===id&&LK(l.type).tracks),rel=links.filter(l=>!LK(l.type).tracks);
+  const sp=isIn?spentOf(id):0,lf=isIn?leftOf(id):0,cv=isOut?coveredOf(id):0;
+  const lnk=(l,other,dir)=>`<div class="ln"><span><a href="txn.html?id=${other}" style="color:var(--ac)">${titleOf(TX(other))}</a><br><small class="mu">${fshort(TX(other).date)} · ${TX(other).party||TX(other).cat} · ${LK(l.type).name}</small></span><span class="r">${l.amount?`<b>${money(l.amount)}</b><br>`:''}<a href="#" data-ul="${l.id}" class="dng"><small>Unlink</small></a></span></div>`;
+  layout({title:money(t.amount),sub:`<span class="${isIn?'pos':isOut?'neg':''}">${isIn?'Money received':isOut?'Money out':'Transfer'}</span> · ${titleOf(t)}${t.void?' · <b>VOIDED</b>':''}`,back:'txns.html',body:`
+  <div class="card"><div class="ln"><span class="mu">Date</span><span>${fdate(t.date)}</span></div>
+  <div class="ln"><span class="mu">${t.kind==='transfer'?'From → To':'Account'}</span><span>${t.kind==='transfer'?acc(t.acc).name+' → '+acc(t.toAcc).name:acc(t.acc).name}</span></div>
+  ${t.party?`<div class="ln"><span class="mu">${isIn?'From':'Paid to'}</span><span>${t.party}</span></div>`:''}
+  ${t.label?`<div class="ln"><span class="mu">Fund name</span><span>${t.label}</span></div>`:''}
+  ${t.contract?`<div class="ln"><span class="mu">Contract</span><a href="contract.html?name=${encodeURIComponent(t.contract)}" style="color:var(--ac)">${t.contract} →</a></div>`:''}
+  ${t.cat?`<div class="ln"><span class="mu">Category</span><span>${t.cat}</span></div>`:''}
+  ${t.site?`<div class="ln"><span class="mu">Site</span><span>${site(t.site).name}</span></div>`:''}
+  ${t.ref?`<div class="ln"><span class="mu">Reference</span><span>${t.ref}</span></div>`:''}
+  ${t.note?`<div class="ln"><span class="mu">Note</span><span>${t.note}</span></div>`:''}
+  ${t.file?`<div class="ln"><span class="mu">Bill photo</span><span>📎 ${t.file}</span></div>`:''}
+  ${t.void?`<div class="ln"><span class="mu">Void reason</span><span>${t.reason||''}</span></div>`:''}
+  ${t.virtual?`<div class="ln"><span class="mu">Source</span><a href="worker.html?id=${t.worker}&tab=statement" style="color:var(--ac)">Payroll – open worker statement →</a></div>`:''}</div>
+  ${isIn&&!t.void?`<div class="card"><b>Fund · where this money went</b>
+   <div class="stats" style="margin:10px 0"><div class="stat"><b>${money(t.amount)}</b><small>Received</small></div><div class="stat"><b class="neg">${money(sp)}</b><small>Spent</small></div><div class="stat"><b class="pos">${money(lf)}</b><small>Left</small></div></div>
+   <div style="height:10px;background:var(--bd);border-radius:6px;overflow:hidden;margin-bottom:10px"><i style="display:block;height:100%;width:${Math.round(sp/t.amount*100)}%;background:var(--ac)"></i></div>
+   ${kids.map(l=>lnk(l,l.child)).join('')||'<small class="mu">Nothing linked to this money yet.</small>'}
+   <div class="ln"><b>Total spent</b><b class="r">${money(sp)}</b></div>
+   <div class="g2 noprint" style="margin-top:10px"><button class="btn" id="lx">Link an expense</button><a class="btn pri" href="exp-add.html?from=${id}">Spend from this</a></div>
+   <div class="g2 noprint" style="margin-top:8px"><button class="btn" onclick="window.print()">Print</button><button class="btn" id="sh">Share on WhatsApp</button></div></div>`:''}
+  ${isOut&&!t.void?`<div class="card"><b>Paid from</b><p class="sub" style="margin:2px 0 8px">Covered ${money(cv)} of ${money(t.amount)}</p>
+   ${pars.map(l=>lnk(l,l.parent)).join('')||'<small class="mu">Not taken from any fund (general funds).</small>'}
+   <button class="btn" id="lm" style="margin-top:10px" ${coveredOf(id)>=t.amount?'disabled':''}>Take from a fund</button></div>`:''}
+  ${rel.length?`<div class="card"><b>Related</b>${rel.map(l=>lnk(l,l.parent===id?l.child:l.parent)).join('')}</div>`:''}
+  ${!t.void?`<div class="g2 noprint"><button class="btn" id="rl">Add relation…</button>${!t.virtual&&t.kind!=='transfer'?'<button class="btn" id="ed">Edit details</button>':'<span></span>'}</div>
+  ${!t.virtual?'<button class="link dng" id="vd" style="display:block;margin:8px auto">Void this transaction</button>':''}`:''}`});
+  const on=(s,fn)=>{const e=$(s);if(e)e.onclick=fn};
+  $$('[data-ul]').forEach(a=>a.onclick=e=>{e.preventDefault();S.links.find(l=>l.id===a.dataset.ul).void=true;save();toast('Unlinked');render()});
+  on('#sh',()=>toast('Prototype: would send this statement to WhatsApp'));
+  on('#lx',()=>{const c=allTx().filter(x=>x.kind==='out'&&!x.void&&coveredOf(x.id)<x.amount&&x.id!==id).sort((a,b)=>b.date.localeCompare(a.date));
+   if(!c.length){toast('No unlinked expenses');return}
+   const fm=sheet('Link an expense',`<label>Expense</label><select name="e">${c.map(x=>`<option value="${x.id}">${fshort(x.date)} · ${titleOf(x)} · ${money(x.amount-coveredOf(x.id))} unlinked</option>`).join('')}</select><label>Amount taken from this money (₹)</label><input name="a" type="number" min="1" inputmode="numeric" value="${Math.min(leftOf(id),c[0].amount-coveredOf(c[0].id))}"><small class="mu">${money(leftOf(id))} left in this money-in</small>`,d=>{
+    const e=TX(d.e),a=+d.a,room=Math.min(leftOf(id),e.amount-coveredOf(e.id));if(!(a>0))return 'Enter an amount';if(a>room)return `At most ${money(room)} can be linked`;
+    S.links.push({id:uid('l'),parent:id,child:e.id,type:'lk1',amount:a});save();toast('Linked');render()});
+   fm.e.onchange=()=>{const e=TX(fm.e.value);fm.a.value=Math.min(leftOf(id),e.amount-coveredOf(e.id))}});
+  on('#lm',()=>{const c=fundable().filter(x=>x.id!==id);
+   if(!c.length){toast('No money-in with balance left');return}
+   const un=t.amount-coveredOf(id);
+   const fm=sheet('Link to a money-in',`<label>Money-in</label><select name="m">${c.map(x=>`<option value="${x.id}">${fshort(x.date)} · ${x.party||x.cat} · ${money(leftOf(x.id))} left</option>`).join('')}</select><label>Amount (₹)</label><input name="a" type="number" min="1" inputmode="numeric" value="${Math.min(un,leftOf(c[0].id))}"><small class="mu">${money(un)} of this expense is not linked</small>`,d=>{
+    const m=TX(d.m),a=+d.a,room=Math.min(un,leftOf(m.id));if(!(a>0))return 'Enter an amount';if(a>room)return `At most ${money(room)} can be linked`;
+    S.links.push({id:uid('l'),parent:m.id,child:id,type:'lk1',amount:a});save();toast('Linked');render()});
+   fm.m.onchange=()=>fm.a.value=Math.min(un,leftOf(fm.m.value))});
+  on('#rl',()=>{const o=allTx().filter(x=>x.id!==id&&!x.void).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,40);
+   sheet('Add relation',`<label>Relation</label><select name="ty">${S.linkTypes.map(l=>`<option value="${l.id}">${l.name}${l.tracks?' (tracks amount)':''}</option>`).join('')}</select><label>With transaction</label><select name="o">${o.map(x=>`<option value="${x.id}">${fshort(x.date)} · ${titleOf(x)} · ${money(x.amount)}</option>`).join('')}</select><label>This transaction is the…</label>${radios('r',[['parent','Earlier / source'],['child','Later / result']],t.kind==='in'?'parent':'child')}<label>Amount (₹, only for amount-tracking types)</label><input name="a" type="number" min="0" inputmode="numeric"><label>Note</label><input name="n">`,d=>{
+    const ty=LK(d.ty),p=d.r==='parent'?id:d.o,c=d.r==='parent'?d.o:id,a=+d.a||0;
+    if(ty.tracks){if(TX(p).kind!=='in'||TX(c).kind!=='out')return 'Amount-tracking links go from a money-in (earlier) to an expense (later)';if(!(a>0))return 'Enter the amount';if(a>leftOf(p)||a>TX(c).amount-coveredOf(c))return 'Amount is more than what is available'}
+    S.links.push({id:uid('l'),parent:p,child:c,type:d.ty,amount:ty.tracks?a:undefined,note:d.n});save();toast('Linked');render()})});
+  on('#ed',()=>{const free=!S.links.some(l=>!l.void&&(l.parent===id||l.child===id));
+   sheet('Edit details',`<label>Amount (₹)</label><input name="a" type="number" min="1" value="${t.amount}" ${free?'':'disabled'}>${free?'':'<small class="mu">Amount can’t change while linked. Unlink first.</small>'}<label>Date</label><input name="d" type="date" value="${t.date}"><label>${isIn?'From':'Paid to'}</label><input name="p" value="${t.party}"><label>Category</label><select name="c">${[...new Set([...S.cats,...IN_TYPES,t.cat])].map(c=>`<option ${c===t.cat?'selected':''}>${c}</option>`).join('')}</select><label>Site</label><select name="s"><option value="">— none —</option>${S.sites.map(s=>`<option value="${s.id}" ${s.id===t.site?'selected':''}>${s.name}</option>`).join('')}</select>${isIn?`<label>Fund name</label><input name="lb" value="${t.label||''}"><label>Contract / project</label><input name="ct" value="${t.contract||''}" list="cl"><datalist id="cl">${contractNames().map(c=>`<option value="${c}">`).join('')}</datalist>`:''}<label>Note</label><input name="n" value="${t.note}">`,d=>{
+    if(free&&+d.a>0)t.amount=+d.a;Object.assign(t,{date:d.d,party:d.p,cat:d.c,site:d.s,note:d.n});if(isIn)Object.assign(t,{label:(d.lb||'').trim(),contract:(d.ct||'').trim()});save();toast('Saved');render()})});
+  on('#vd',()=>sheet('Void this transaction',`<p class="sub" style="margin:0">It stays in the list, marked void. Balances and links ignore it.</p><label>Reason</label><input name="r">`,d=>{if(!d.r.trim())return 'Please give a reason';t.void=true;t.reason=d.r;save();toast('Voided');render()},'Void'));
+ };
+ render();
+}
+</script></body></html>

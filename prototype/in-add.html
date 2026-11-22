@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Money received – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const st={step:1,amt:'',party:'',type:'',acc:'acBank',date:TODAY,site:'',ref:'',note:'',refund:'',label:'',contract:q.get('contract')||''};
+if(st.contract){const c=funds().find(f=>f.contract===st.contract);if(c){st.party=c.party;st.type=c.cat;st.site=c.site}}
+const chip=(on,t,a)=>`<button type="button" class="btn sm ${on?'pri':''}" ${a} style="margin:0 6px 6px 0">${t}</button>`;
+function render(){
+ if(st.step===1){
+  layout({step:'Money received · Step 1 of 2',title:'How much, and from whom?',back:'expenses.html',body:`
+  <label style="margin-top:0">Amount (₹)</label><input id="amt" type="number" min="1" inputmode="numeric" value="${st.amt}" placeholder="0" style="font-size:34px;min-height:70px;font-weight:600">
+  <label>Received from</label><input id="pt" list="pl" value="${st.party}" placeholder="Name of person / business"><datalist id="pl">${parties().map(p=>`<option value="${p}">`).join('')}</datalist>
+  <label>Type</label><div class="g2">${IN_TYPES.map(t=>`<button type="button" class="btn ${st.type===t?'pri':''}" data-t="${t}">${t}</button>`).join('')}</div>`,
+  bar:`<button class="btn pri" id="nx" style="margin:0" ${st.amt>0&&st.party&&st.type?'':'disabled'}>Next</button>`});
+  const chk=()=>{st.amt=$('#amt').value;st.party=$('#pt').value.trim();$('#nx').disabled=!(st.amt>0&&st.party&&st.type)};
+  $('#amt').oninput=chk;$('#pt').oninput=chk;
+  $$('[data-t]').forEach(b=>b.onclick=()=>{chk();st.type=b.dataset.t;render()});
+  $('#nx').onclick=()=>{chk();st.step=2;render()};
+ }else{
+  const outs=allTx().filter(t=>t.kind==='out'&&!t.void&&!t.virtual).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,25);
+  layout({step:'Money received · Step 2 of 2',title:`${money(+st.amt)} from ${st.party}`,sub:st.type,back:'#',body:`
+  <label style="margin-top:0">Contract / project (optional)</label><input id="ct" list="cl" value="${st.contract}" placeholder="e.g. Site A – Highway job"><datalist id="cl">${contractNames().map(c=>`<option value="${c}">`).join('')}</datalist>
+  <label>Name this fund (optional)</label><input id="lb" value="${st.label}" placeholder="${st.contract&&contractStats(st.contract).funds.length?'Instalment '+(contractStats(st.contract).funds.length+1):'e.g. Instalment 1, Advance'}">
+  <small class="mu">Each payment received is its own fund, even from the same person.</small>
+  <label>Received into</label>${radios('acc',S.accounts.map(a=>[a.id,a.name]),st.acc)}
+  <label>Date</label><div>${chip(st.date===TODAY,'Today','data-d="0"')}${chip(st.date===ago(1),'Yesterday','data-d="1"')}</div><input id="dt" type="date" value="${st.date}" style="margin-top:6px">
+  <label>For which site? (optional)</label><div>${chip(!st.site,'No site','data-s=""')}${S.sites.map(s=>chip(st.site===s.id,s.name,`data-s="${s.id}"`)).join('')}</div>
+  <label>Reference (cheque no. / UTR)</label><input id="rf" value="${st.ref}"><label>Note</label><input id="nt" value="${st.note}" placeholder="e.g. advance for Site A work">
+  ${st.type==='Refund'?`<label>Refund of which expense? (optional)</label><select id="rd"><option value="">— not linked —</option>${outs.map(t=>`<option value="${t.id}" ${st.refund===t.id?'selected':''}>${fshort(t.date)} · ${titleOf(t)} · ${money(t.amount)}</option>`).join('')}</select>`:''}`,
+  bar:`<button class="btn pri" id="sv" style="margin:0">Save</button>`});
+  const keep=()=>{st.acc=($('[name=acc]:checked')||{}).value||st.acc;st.date=$('#dt').value||TODAY;st.ref=$('#rf').value;st.note=$('#nt').value;st.contract=$('#ct').value.trim();st.label=$('#lb').value.trim();if($('#rd'))st.refund=$('#rd').value};
+  $('.back').onclick=e=>{e.preventDefault();keep();st.step=1;render()};
+  $$('[data-d]').forEach(b=>b.onclick=()=>{keep();st.date=ago(+b.dataset.d);render()});
+  $$('[data-s]').forEach(b=>b.onclick=()=>{keep();st.site=b.dataset.s;render()});
+  $('#sv').onclick=()=>{keep();const id=addTx({kind:'in',amount:+st.amt,acc:st.acc,cat:st.type,party:st.party,site:st.site,note:st.note||st.type,ref:st.ref,date:st.date,label:st.label||(st.contract&&contractStats(st.contract).funds.length?'Instalment '+(contractStats(st.contract).funds.length+1):''),contract:st.contract});
+   if(st.refund)S.links.push({id:uid('l'),parent:st.refund,child:id,type:'lk2'});save();
+   layout({body:`<div class="tick">✓</div><h1 style="text-align:center">${money(+st.amt)} received</h1><p class="sub" style="text-align:center">from ${st.party} · into ${acc(st.acc).name}</p><div class="card" style="text-align:center"><b>New fund created</b><br>${st.label||st.party} · ${money(+st.amt)}${st.contract?'<br><small class="mu">Contract: '+st.contract+'</small>':''}<br><small class="mu">Expenses can now be taken from it, and it finishes when it is empty.</small></div>`,
+   bar:`<a class="btn pri" href="exp-add.html?from=${id}" style="margin:0">Spend from this fund</a><a class="btn" href="in-add.html">Add another</a><a class="link" style="display:block;text-align:center" href="expenses.html">Back to Expenses</a>`})};
+ }
+}
+render();
+</script></body></html>

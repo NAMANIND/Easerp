@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Money settings – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const render=()=>{
+ layout({title:'Money settings',back:'expenses.html',body:`
+ <div class="card"><b>Accounts</b>${S.accounts.map(a=>`<div class="ln"><span>${a.name}<br><small class="mu">${a.type}</small></span><span class="r"><b>${money(accBal(a))}</b><br><a href="#" data-ob="${a.id}"><small>Opening ${money(a.opening)} · edit</small></a></span></div>`).join('')}
+  <div class="ar" style="margin-top:10px"><input id="an" placeholder="New account name"><button class="btn sm" id="aa" style="width:100%">Add</button></div></div>
+ <div class="card"><b>Categories</b><div style="margin-top:8px">${S.cats.map(c=>`<span class="pill" style="margin:0 6px 6px 0;font-size:14px;padding:5px 12px">${c} ${CAT_DEF.includes(c)?'':`<a href="#" data-rc="${c}" class="dng">✕</a>`}</span>`).join('')}</div>
+  <div class="ar" style="margin-top:6px"><input id="cn" placeholder="New category"><button class="btn sm" id="ca" style="width:100%">Add</button></div></div>
+ <div class="card"><b>Link types</b><p class="sub" style="margin:2px 0 8px">The relations offered when linking transactions. “Tracks amount” types stop a money-in being spent beyond its total.</p>
+  ${S.linkTypes.map(l=>`<div class="ln"><span>${l.name}</span><label style="margin:0;display:flex;gap:8px;align-items:center;color:var(--tx)"><input type="checkbox" data-t="${l.id}" ${l.tracks?'checked':''} style="width:auto;min-height:0"> tracks amount</label></div>`).join('')}
+  <div class="ar" style="margin-top:10px"><input id="ln" placeholder="New link type, e.g. Reimbursed by"><button class="btn sm" id="la" style="width:100%">Add</button></div></div>`});
+ $$('[data-ob]').forEach(a=>a.onclick=e=>{e.preventDefault();const x=S.accounts.find(y=>y.id===a.dataset.ob);sheet('Opening balance · '+x.name,`<label>Opening balance (₹)</label><input name="o" type="number" value="${x.opening}">`,d=>{x.opening=+d.o||0;save();render()})});
+ $('#aa').onclick=()=>{const n=$('#an').value.trim();if(!n)return;S.accounts.push({id:uid('ac'),name:n,type:'bank',opening:0});save();render()};
+ $('#ca').onclick=()=>{const n=$('#cn').value.trim();if(!n||S.cats.includes(n))return;S.cats.push(n);save();render()};
+ $$('[data-rc]').forEach(a=>a.onclick=e=>{e.preventDefault();S.cats=S.cats.filter(c=>c!==a.dataset.rc);save();render()});
+ $$('[data-t]').forEach(c=>c.onchange=()=>{S.linkTypes.find(l=>l.id===c.dataset.t).tracks=c.checked;save()});
+ $('#la').onclick=()=>{const n=$('#ln').value.trim();if(!n)return;S.linkTypes.push({id:uid('lk'),name:n,tracks:false});save();render()};
+};
+render();
+</script></body></html>

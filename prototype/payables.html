@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>To pay – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const render=()=>{
+ const open=S.payables.filter(p=>paidOf(p)<p.amount).sort((a,b)=>a.date.localeCompare(b.date)),done=S.payables.filter(p=>paidOf(p)>=p.amount);
+ const age=d=>Math.round((new Date(TODAY)-new Date(d))/864e5);
+ layout({title:'To pay later',sub:`${open.length} open · ${money(sum(open,p=>p.amount-paidOf(p)))} in total`,back:'expenses.html',body:`
+ ${open.map(p=>`<div class="card"><div class="tabs"><div><b style="font-size:18px">${p.party||'Unknown'}</b><br><small class="mu">${p.cat}${p.site?' · '+site(p.site).name:''} · ${age(p.date)} days ago${p.note?' · '+p.note:''}</small></div><div style="text-align:right"><b style="font-size:20px">${money(p.amount-paidOf(p))}</b>${paidOf(p)?`<br><small class="mu">of ${money(p.amount)}</small>`:''}</div></div><button class="btn pri" data-p="${p.id}" style="margin-top:10px">Pay</button></div>`).join('')||'<div class="card" style="text-align:center"><span class="mu">Nothing to pay.</span></div>'}
+ <a class="btn" href="exp-add.html?later=1">+ Add credit purchase</a>
+ ${done.length?`<div class="card" style="margin-top:12px"><b>Cleared</b>${done.map(p=>`<div class="ln"><span>${p.party} · ${p.cat}<br><small class="mu">${fshort(p.date)}</small></span><span class="r">${money(p.amount)}</span></div>`).join('')}</div>`:''}`});
+ $$('[data-p]').forEach(b=>b.onclick=()=>{const p=S.payables.find(x=>x.id===b.dataset.p),rem=p.amount-paidOf(p);let wp;
+  const f=sheet('Pay '+(p.party||''),`<label>Amount (₹)</label><input name="a" type="number" min="1" max="${rem}" inputmode="numeric" value="${rem}"><small class="mu">${money(rem)} remaining</small><label>Paid from account</label>${radios('acc',S.accounts.map(a=>[a.id,a.name+' · '+money(accBal(a))]),'acBank')}<label>Date</label><input name="dt" type="date" value="${TODAY}"><label>Paid from which fund?</label><div id="wp"></div>`,d=>{
+   const a=+d.a;if(!(a>0)||a>rem)return `Enter an amount up to ${money(rem)}`;if(wp.err())return wp.err();
+   addTx({kind:'out',amount:a,acc:d.acc,cat:p.cat,party:p.party,site:p.site,note:'Payment – '+(p.note||p.cat),date:d.dt,payable:p.id},wp.picks());save();toast('Payment recorded');render()},'Record payment');
+  wp=fundPicker($('#wp',f),rem);f.a.oninput=()=>wp.setAmount(+f.a.value||0)});
+};
+render();
+</script></body></html>

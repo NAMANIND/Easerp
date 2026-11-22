@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script src="bill.js"></script><script>
+const hr=new Date().getHours(),greet=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
+const getSimple=()=>{try{return localStorage.getItem('easerp_simple')==='1'}catch(e){return false}};
+layout({home:true,title:`${greet}, Ramesh`,body:`
+ <p class="sub m-only">What do you want to do?</p><p class="sub d-only">Here is how the business looks today.</p>
+ <div id="mods"></div>
+ <div class="dash" id="dash"></div>
+ <a class="link m-only" href="overview.html" style="display:block;text-align:center;margin-top:6px">See summary →</a>
+ <label style="display:flex;gap:10px;align-items:center;color:var(--tx);font-size:14px;margin:18px 0 0"><input type="checkbox" id="simple" ${getSimple()?'checked':''} style="width:auto;min-height:0"> Simple mode: only money in and out, hide Payroll and Billing</label>
+ <small class="mu">Everything stays saved. You can switch it back any time.</small>`});
+const mods=()=>{
+ $('#mods').innerHTML=getSimple()
+  ?`<div class="card m-only" style="text-align:center;padding:26px 18px"><b style="font-size:18px">Tap <span style="color:var(--ac)">${ENTRY_NAME}</span> to record money in or out</b><p class="mu" style="margin:8px 0 14px">Everything you enter is saved and traced.</p><div class="g2"><a class="btn" href="txns.html">Transactions</a><a class="btn" href="money-report.html">Reports</a></div></div>`
+  :`<div class="mods-d"><a class="big" href="payroll.html"><b>Payroll</b><small>Attendance, advances, wages and payouts</small></a><a class="big" href="billing.html"><b>Billing</b><small>Challans, GST bills, customers and payments</small></a><a class="big" href="expenses.html"><b>Expenses</b><small>Funds, transactions and where money went</small></a></div>`;
+};
+mods();$('#dash').innerHTML=dashHTML();
+$('#simple').onchange=e=>{try{localStorage.setItem('easerp_simple',e.target.checked?'1':'0')}catch(x){}mods()};
+</script></body></html>

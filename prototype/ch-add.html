@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add challan – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const books=S.challans.map(c=>c.book),lastBook=books.length?books[books.length-1]:'B-1';
+const nextNo=bk=>{const ns=S.challans.filter(c=>c.book===bk).map(c=>c.no);const mx=Math.max(0,...ns.map(n=>parseInt(n,10)||0));const w=ns[0]?ns[0].length:3;return String(mx+1).padStart(w,'0')};
+const st={step:q.get('c')?2:1,cid:q.get('c')||'',book:lastBook,no:nextNo(lastBook),date:TODAY,items:[{d:'',qty:1,unit:'',rate:0}],paper:false,got:'',note:'',photo:'',q:''};
+const lastRate=(cid,d)=>{const cs=S.challans.filter(c=>c.cid===cid).sort((a,b)=>b.date.localeCompare(a.date));for(const c of cs){const i=c.items.find(x=>x.d.toLowerCase()===d.toLowerCase());if(i)return i}return null};
+const chip=(on,t,a)=>`<button type="button" class="btn sm ${on?'pri':''}" ${a} style="margin:0 6px 6px 0">${t}</button>`;
+function render(){
+ if(st.step===1){
+  const list=S.customers.filter(c=>c.name.toLowerCase().includes(st.q.toLowerCase()));
+  layout({step:'Add challan · Step 1 of 3',title:'Which customer?',back:'billing.html',body:`<input id="s" placeholder="Search customer…" value="${st.q}" style="margin-bottom:10px">
+  ${list.map(c=>`<button class="big" data-c="${c.id}" style="min-height:0;padding:14px 16px"><div class="tabs"><b style="font-size:18px">${c.name}</b><small class="${custDue(c.id)>0?'neg':'mu'}">${custDue(c.id)>0?money(custDue(c.id))+' due':'No dues'}</small></div></button>`).join('')||'<p class="sub">No customer found.</p>'}
+  <div class="card"><label style="margin-top:0">New customer</label><div class="ar"><input id="nn" placeholder="Name"><button class="btn sm" id="na" style="width:100%">Add</button></div></div>`});
+  $('#s').oninput=e=>{st.q=e.target.value;const p=e.target.selectionStart;render();const n=$('#s');n.focus();n.setSelectionRange(p,p)};
+  $$('[data-c]').forEach(b=>b.onclick=()=>{st.cid=b.dataset.c;st.step=2;render()});
+  $('#na').onclick=()=>{const n=$('#nn').value.trim();if(!n)return;const id=uid('c');S.customers.push({id,name:n,phone:'',addr:'',gstin:'',dueDays:BS().dueDays,opening:0,notes:''});save();st.cid=id;st.step=2;render()};
+ }else if(st.step===2){
+  const tot=sum(st.items,i=>(+i.qty||0)*(+i.rate||0)),cu=cust(st.cid);
+  layout({step:'Add challan · Step 2 of 3',title:cu.name,sub:custDue(st.cid)>0?`Currently owes ${money(custDue(st.cid))}`:'',back:'#',body:`
+  <div class="g2"><div><label style="margin-top:0">Book no.</label><input id="bk" value="${st.book}"></div><div><label style="margin-top:0">Bill no. (on paper)</label><input id="no" value="${st.no}"></div></div>
+  <label>Date</label><div>${chip(st.date===TODAY,'Today','data-d="0"')}${chip(st.date===ago(1),'Yesterday','data-d="1"')}</div><input id="dt" type="date" value="${st.date}" style="margin-top:6px">
+  <label>Items</label><div id="it"></div>
+  <div style="margin:6px 0">${S.items.slice(0,6).map(i=>`<button type="button" class="btn sm" data-q="${i.id}" style="margin:0 6px 6px 0;font-size:13px">+ ${i.d}</button>`).join('')}</div>
+  <button type="button" class="btn sm" id="ai">+ Add blank line</button>
+  <div class="card" style="margin-top:12px"><div class="tabs"><b>Total</b><b id="tot" style="font-size:22px">${money(tot)}</b></div></div>
+  <div class="card"><label style="margin-top:0;display:flex;gap:8px;align-items:center;color:var(--tx);font-size:15px"><input type="checkbox" id="pp" ${st.paper?'checked':''} style="width:auto;min-height:0"> Paper only (no formal bill will be made)</label>
+  <label>Money received with this challan (optional, ₹)</label><input id="got" type="number" inputmode="numeric" value="${st.got}" placeholder="0">
+  <label>Photo of the paper bill (optional)</label><input id="ph" type="file" accept="image/*" capture="environment"><label>Note</label><input id="nt" value="${st.note}"></div>
+  <p id="e" style="color:var(--er);min-height:1em"></p><datalist id="itl">${S.items.map(i=>`<option value="${esc(i.d)}">`).join('')}</datalist>`,
+  bar:`<button class="btn pri" id="sv" style="margin:0">Save challan</button>`});
+  const draw=()=>{$('#it').innerHTML=st.items.map((x,i)=>`<div class="card" style="padding:10px;margin-bottom:8px"><input list="itl" data-i="${i}" data-k="d" placeholder="Item" value="${esc(x.d)}"><div class="g3" style="margin-top:6px"><input type="number" inputmode="decimal" step="any" data-i="${i}" data-k="qty" value="${x.qty}" placeholder="Qty"><input data-i="${i}" data-k="unit" value="${esc(x.unit)}" placeholder="Unit"><input type="number" inputmode="decimal" step="any" data-i="${i}" data-k="rate" value="${x.rate||''}" placeholder="Rate"></div><div class="tabs" style="margin-top:6px"><b data-a="${i}">${money((+x.qty||0)*(+x.rate||0))}</b>${st.items.length>1?`<button class="link dng" data-x="${i}">Remove</button>`:'<span></span>'}</div></div>`).join('');
+   $$('#it input').forEach(el=>{el.oninput=()=>{const r=st.items[+el.dataset.i];r[el.dataset.k]=el.dataset.k==='d'||el.dataset.k==='unit'?el.value:(+el.value||0);
+     $(`[data-a="${el.dataset.i}"]`).textContent=money((+r.qty||0)*(+r.rate||0));$('#tot').textContent=money(sum(st.items,i=>(+i.qty||0)*(+i.rate||0)))};
+    if(el.dataset.k==='d')el.onchange=()=>{const r=st.items[+el.dataset.i],lr=lastRate(st.cid,el.value),ci=S.items.find(x=>x.d.toLowerCase()===el.value.trim().toLowerCase());
+     const s=lr||ci;if(s){if(!r.unit)r.unit=s.unit;if(!(+r.rate))r.rate=s.rate;draw();$('#tot').textContent=money(sum(st.items,i=>(+i.qty||0)*(+i.rate||0)))}}});
+   $$('[data-x]').forEach(b=>b.onclick=()=>{st.items.splice(+b.dataset.x,1);draw()})};
+  draw();
+  const keep=()=>{st.book=$('#bk').value.trim();st.no=$('#no').value.trim();st.date=$('#dt').value||TODAY;st.paper=$('#pp').checked;st.got=$('#got').value;st.note=$('#nt').value;const f=$('#ph').files[0];if(f)st.photo=f.name};
+  $('.back').onclick=e=>{e.preventDefault();keep();st.step=1;render()};
+  $$('[data-d]').forEach(b=>b.onclick=()=>{keep();st.date=ago(+b.dataset.d);render()});
+  $('#bk').onchange=()=>{const b=$('#bk').value.trim();$('#no').value=nextNo(b)};
+  $$('[data-q]').forEach(b=>b.onclick=()=>{keep();const ci=S.items.find(x=>x.id===b.dataset.q),lr=lastRate(st.cid,ci.d)||ci;const blank=st.items.length===1&&!st.items[0].d;const row={d:ci.d,qty:1,unit:lr.unit,rate:lr.rate};if(blank)st.items=[row];else st.items.push(row);render()});
+  $('#ai').onclick=()=>{keep();st.items.push({d:'',qty:1,unit:'',rate:0});render()};
+  $('#sv').onclick=()=>{keep();const its=st.items.filter(i=>i.d&&(+i.qty)*(+i.rate)>0);
+   if(!st.book||!st.no){$('#e').textContent='Enter the book and bill number from the paper';return}
+   if(S.challans.some(c=>c.book===st.book&&c.no===st.no)){$('#e').textContent=`Challan ${st.book} / ${st.no} is already recorded`;return}
+   if(!its.length){$('#e').textContent='Add at least one item with quantity and rate';return}
+   const id=uid('ch');S.challans.push({id,cid:st.cid,book:st.book,no:st.no,date:st.date,items:its.map(i=>({d:i.d,qty:+i.qty,unit:i.unit,rate:+i.rate})),amount:sum(its,i=>i.qty*i.rate),status:st.paper?'paper':'open',billId:'',note:st.note,photo:st.photo});
+   if(+st.got>0)addReceipt(st.cid,{amount:+st.got,mode:'Cash',acc:'acCash',date:st.date,note:'Cash with challan '+st.book+'/'+st.no});
+   save();st.step=3;st.last=id;render()};
+ }else{
+  const c=S.challans.find(x=>x.id===st.last);
+  layout({body:`<div class="tick">✓</div><h1 style="text-align:center">Challan saved</h1><p class="sub" style="text-align:center">${cust(c.cid).name} · ${c.book} / ${c.no} · ${money(c.amount)}</p>
+  <div class="card"><div class="ln"><span>Status</span><b>${c.status==='paper'?'Paper only':'Open – ready to bill'}</b></div><div class="ln"><span>${cust(c.cid).name} now owes</span><b>${money(custDue(c.cid))}</b></div></div>`,
+  bar:`<button class="btn pri" id="an" style="margin:0">Add another for ${cust(c.cid).name}</button><a class="btn" href="bill-new.html?c=${c.cid}">Make bill for ${cust(c.cid).name}</a><a class="link" style="display:block;text-align:center" href="billing.html">Back to Billing</a>`});
+  $('#an').onclick=()=>{st.book=c.book;st.no=nextNo(c.book);st.items=[{d:'',qty:1,unit:'',rate:0}];st.got='';st.note='';st.photo='';st.paper=false;st.step=2;render()};
+ }
+}
+render();
+</script></body></html>

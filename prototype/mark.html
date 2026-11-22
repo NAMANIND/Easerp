@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mark attendance – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const sid=q.get('site'),s=site(sid);
+if(!S.sites.find(x=>x.id===sid)){location.href='attendance.html'}else{
+ const added=[],pick={},ot={},note={},sel=new Set();
+ const rowsList=()=>{const ids=[];assignsAt(sid).forEach(a=>ids.push(a.worker));recsOn(sid,DATE).forEach(r=>ids.push(r.worker));added.forEach(x=>ids.push(x.wid));
+  return [...new Set(ids)].filter(id=>worker(id)&&(worker(id).status==='active'||recOf(sid,id,DATE))).map(id=>({wid:id,a:assignsAt(sid).find(x=>x.worker===id),ad:added.find(x=>x.wid===id)}))};
+ rowsList().forEach(r=>{const x=recOf(sid,r.wid,DATE);if(x){pick[r.wid]=x.status;ot[r.wid]=x.ot||0;note[r.wid]=x.note||''}});
+ const render=()=>{
+  const rows=rowsList(),marked=rows.filter(r=>pick[r.wid]).length,y=scrollY;
+  layout({step:'Mark attendance · Step 2 of 3',title:s.name,sub:`${fdate(DATE)}${DATE<TODAY?' · editing a past day changes balances':''}`,back:'attendance.html?date='+DATE,
+  body:`<div class="g2" style="margin-bottom:8px"><button class="btn sm" id="sa" style="width:100%">${sel.size===rows.length&&rows.length?'Clear selection':'Select all'}</button><button class="btn sm" id="su" style="width:100%">Select not marked</button></div>
+  <div class="tabs" style="margin-bottom:10px;flex-wrap:wrap"><a class="link" href="#" id="yd">Same as yesterday</a><a class="link" href="#" id="cl">Site closed today</a><a class="link" href="#" id="nl">+ Worker not listed</a><a class="link" href="site-workers.html?site=${sid}&date=${DATE}">Manage</a></div>`+
+  (rows.length?rows.map(r=>{const o=dayRecs(r.wid,DATE).filter(x=>x.site!==sid),tot=(UNITS[pick[r.wid]]||0)+sum(o,x=>x.units);
+   return `<div class="mrow ${sel.has(r.wid)?'sel':''}" data-w="${r.wid}"><div class="cb">${sel.has(r.wid)?'✓':''}</div><div class="nm"><b>${worker(r.wid).name}</b>${o.length?`<small style="color:var(--${tot>1?'wn':'mu'})">${tot>1?'⚠ ':''}Also at ${o.map(x=>site(x.site).name+' ('+LABEL[x.status].toLowerCase()+')').join(', ')}</small>`:''}${ot[r.wid]?`<small>+${ot[r.wid]}h overtime</small>`:''}</div>${pick[r.wid]?`<span class="pill ${pick[r.wid]}">${LABEL[pick[r.wid]]}</span>`:'<span class="pill">Not marked</span>'}<button class="dots" data-more="${r.wid}" aria-label="More">⋯</button></div>`}).join(''):`<div class="card">No workers here yet. <a class="link" href="site-workers.html?site=${sid}&date=${DATE}">Add workers</a></div>`),
+  bar:`<small class="mu">${sel.size?sel.size+' selected · tap a button to mark them':'Tap names to select, then mark them'}</small>
+  <div class="g3" style="margin-top:6px"><button class="btn ok" data-m="present" ${sel.size?'':'disabled'}>Present</button><button class="btn wn" data-m="half" ${sel.size?'':'disabled'}>Half day</button><button class="btn er" data-m="absent" ${sel.size?'':'disabled'}>Absent</button></div>
+  <button class="btn pri" id="sv" ${marked?'':'disabled'}>Save attendance · ${marked} of ${rows.length} marked</button>`});
+  scrollTo(0,y);
+  $$('.mrow').forEach(el=>el.onclick=e=>{if(e.target.closest('[data-more]'))return;const w=el.dataset.w;sel.has(w)?sel.delete(w):sel.add(w);render()});
+  $$('[data-m]').forEach(b=>b.onclick=()=>{sel.forEach(w=>pick[w]=b.dataset.m);sel.clear();render()});
+  $('#sa').onclick=()=>{if(sel.size===rows.length)sel.clear();else rows.forEach(r=>sel.add(r.wid));render()};
+  $('#su').onclick=()=>{sel.clear();rows.filter(r=>!pick[r.wid]).forEach(r=>sel.add(r.wid));render()};
+  $('#yd').onclick=e=>{e.preventDefault();let n=0;rows.forEach(r=>{const x=recOf(sid,r.wid,addDays(DATE,-1));if(x){pick[r.wid]=x.status;n++}});toast(n?'Copied '+n+' from yesterday':'Nothing marked yesterday');render()};
+  $('#cl').onclick=e=>{e.preventDefault();rows.forEach(r=>{pick[r.wid]='absent';note[r.wid]='Site closed'});toast('Everyone marked absent – site closed');render()};
+  $('#nl').onclick=e=>{e.preventDefault();const av=S.workers.filter(w=>w.status==='active'&&!rows.some(r=>r.wid===w.id));
+   const nf=sheet('Worker not listed here',`<label>Worker</label><select name="w">${av.map(w=>`<option value="${w.id}">${w.name}${workerSites(w.id).length?' (usually '+workerSites(w.id).map(a=>site(a.site).name).join(', ')+')':''}</option>`).join('')}<option value="new">+ New person…</option></select><div id="nnw" style="display:none"><label>New worker name</label><input name="nn"></div><label>Rate per day at ${s.name} (₹)</label><input name="r" type="number" min="1" inputmode="numeric" placeholder="e.g. 600"><label>Add for</label>${radios('p',[['day','Today only'],['site','Add to this site']],'day')}`,(d)=>{
+    let w=d.w;if(w==='new'){if(!d.nn.trim())return 'Enter the name';w=uid('w');S.workers.push({id:w,name:d.nn.trim(),phone:'',address:'',joined:TODAY,status:'active',notes:'',payMode:'Cash'})}
+    if(!(+d.r>0))return 'Enter the daily rate';
+    if(d.p==='site'){S.assignments.push({id:uid('as'),site:sid,worker:w,cycle:'weekly',active:true,rates:[{from:'2000-01-01',rate:+d.r}]});save()}else added.push({wid:w,rate:+d.r});
+    pick[w]=undefined;render()});
+   nf.w.onchange=()=>$('#nnw',nf).style.display=nf.w.value==='new'?'block':'none';nf.w.onchange()};
+  $$('[data-more]').forEach(b=>b.onclick=()=>{const w=b.dataset.more,r=rowsList().find(x=>x.wid===w),rate=r.a?rateOn(r.a,DATE):r.ad.rate;
+   const f=sheet(worker(w).name,`<p class="sub" style="margin:0 0 6px">Rate at ${s.name}: ${money(rate)}/day${r.a?' · paid '+r.a.cycle:''}</p><label>Overtime hours</label><input name="o" type="number" min="0" step="0.5" value="${ot[w]||''}" placeholder="0"><label>Note (optional)</label><input name="n" value="${note[w]||''}" placeholder="e.g. left early"><button type="button" class="btn" id="ad" style="margin-top:12px">Give advance now…</button>`,d=>{ot[w]=+d.o||0;note[w]=d.n;render()});
+   $('#ad',f).onclick=()=>advanceSheet(w,DATE,'Given at '+s.name)});
+  const sv=$('#sv');if(sv)sv.onclick=()=>{
+   const rs=rowsList();S.attendance=S.attendance.filter(x=>!(x.site===sid&&x.date===DATE&&rs.some(r=>r.wid===x.worker)));
+   rs.forEach(r=>{const st=pick[r.wid];if(!st)return;const rate=r.a?rateOn(r.a,DATE):r.ad.rate,h=ot[r.wid]||0;
+    S.attendance.push({id:uid('at'),date:DATE,site:sid,worker:r.wid,assignment:r.a?r.a.id:null,status:st,units:UNITS[st],rate,ot:h,otAmt:otAmt(rate,h),cycle:r.a?r.a.cycle:'daily',note:note[r.wid]||'',by:'You'})});
+   save();location.href=`done.html?site=${sid}&date=${DATE}`};
+ };
+ render();
+}
+</script></body></html>

@@ -1,0 +1,66 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { Banknote, FileText, Home, Plus, Users } from "lucide-react";
+import { useMe } from "@/shared/use-me";
+import { cn } from "../cn";
+import { Sheet } from "../primitives/sheet";
+import { ENTRY_NAME } from "./entry-name";
+import { EntryForm } from "./entry-form";
+
+const TABS = [
+  { href: "/", label: "Home", icon: Home, module: null },
+  { href: "/payroll", label: "Payroll", icon: Users, module: "PAYROLL" },
+  { href: "/billing", label: "Billing", icon: FileText, module: "BILLING" },
+  { href: "/money", label: "Expenses", icon: Banknote, module: "MONEY" },
+] as const;
+
+/** Screens that are step-by-step flows own the bottom of the screen, so the tab bar hides on them. */
+const isFlow = (path: string) => /\/(new|mark|pay|edit|attendance)(\/|$)/.test(path);
+
+/** Native-style bottom tab bar with a raised centre "New entry" button. */
+export function TabBar() {
+  const path = usePathname();
+  const { data: me } = useMe();
+  const [open, setOpen] = useState(false);
+  if (isFlow(path)) return null;
+
+  const tabs = TABS.filter((t) => !t.module || !me || me.modules.includes(t.module));
+  const mid = Math.ceil(tabs.length / 2);
+  const left = tabs.slice(0, mid);
+  const right = tabs.slice(mid);
+
+  const item = (t: (typeof TABS)[number]) => {
+    const active = t.href === "/" ? path === "/" : path.startsWith(t.href);
+    return (
+      <Link key={t.href} href={t.href} aria-current={active ? "page" : undefined} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium">
+        <t.icon size={24} strokeWidth={active ? 2.4 : 1.8} className={cn("transition", active ? "text-brand" : "text-muted")} />
+        <span className={active ? "text-brand" : "text-muted"}>{t.label}</span>
+      </Link>
+    );
+  };
+
+  return (
+    <>
+      <nav className="app-chrome pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-border bg-bg/95 backdrop-blur" aria-label="Main">
+        <div className="flex items-end px-2">
+          {left.map(item)}
+          <div className="flex flex-1 justify-center">
+            <button
+              onClick={() => setOpen(true)}
+              aria-label={ENTRY_NAME}
+              className="-mt-6 grid size-16 place-items-center rounded-full bg-brand text-brand-ink shadow-lg shadow-brand/30 ring-4 ring-bg transition active:scale-95"
+            >
+              <Plus size={30} strokeWidth={2.4} />
+            </button>
+          </div>
+          {right.map(item)}
+        </div>
+      </nav>
+      <Sheet open={open} onClose={() => setOpen(false)} title={ENTRY_NAME}>
+        {open && <EntryForm onDone={() => setOpen(false)} />}
+      </Sheet>
+    </>
+  );
+}

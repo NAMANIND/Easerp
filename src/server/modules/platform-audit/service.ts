@@ -1,0 +1,31 @@
+import type { Prisma } from "@prisma/client";
+import type { z } from "zod";
+import { db } from "../../db/client";
+import { pageArgs, paginate } from "../../http/pagination";
+import type { listAuditQuery } from "./schemas";
+
+export async function listAudit(query: z.infer<typeof listAuditQuery>) {
+  const where: Prisma.AuditLogWhereInput = {
+    ...(query.orgId && { orgId: query.orgId }),
+    ...(query.action && { action: { startsWith: query.action } }),
+    ...(query.entityType && { entityType: query.entityType }),
+  };
+  const rows = await db.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, ...pageArgs(query) });
+  return paginate(rows, query.limit);
+}
+
+export async function platformStats() {
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  const [byStatus, newThisMonth, users, byPlan] = await Promise.all([
+    db.organization.groupBy({ by: ["status"], _count: true }),
+    db.organization.count({ where: { createdAt: { gte: monthStart } } }),
+    db.user.count(),
+    db.organization.groupBy({ by: ["planId"], _count: true }),
+  ]);
+  const count = (s: string) => byStatus.find((r) => r.status === s)?._count ?? 0;
+  return {
+    orgs: { active: count("ACTIVE"), suspended: count("SUSPENDED"), archived: count("ARCHIVED"), newThisMonth },
+    users,
+    planMix: byPlan.map((r) => ({ planId: r.planId, orgs: r._count })),
+  };
+}

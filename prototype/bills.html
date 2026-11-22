@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bills – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+let f='all',t='';
+const render=()=>{
+ const rows=S.bills.map(b=>{const d=custCalc(b.cid).docs.find(x=>x.id===b.id);return {b,d,st:b.void?'void':d?docState(d):'unpaid',tot:calcBill(b).total}})
+  .filter(r=>(f==='all'&&true||f==='void'&&r.st==='void'||r.st===f)&&(f==='all'?r.st!=='void'||true:true)&&(!t||(r.b.no+r.b.cust.name).toLowerCase().includes(t))).sort((a,b)=>b.b.date.localeCompare(a.b.date));
+ const live=rows.filter(r=>r.st!=='void');
+ layout({title:'All bills',back:'billing.html',body:`<input id="s" placeholder="Search bill no. or customer…" value="${t}" style="margin-bottom:10px">
+ <div class="chips">${[['all','All'],['unpaid','Unpaid'],['partly','Part paid'],['overdue','Overdue'],['paid','Paid'],['void','Void']].map(([k,l])=>`<button data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
+ <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b>${money(sum(live,r=>r.tot))}</b><small>Billed (${live.length})</small></div><div class="stat"><b class="neg">${money(sum(live,r=>r.d?r.d.amount-r.d.paid:0))}</b><small>Still due</small></div></div>
+ ${rows.map(r=>`<a class="card" href="bill-view.html?id=${r.b.id}" style="display:block;text-decoration:none;color:inherit;${r.st==='void'?'opacity:.55':''}"><div class="tabs"><div><b>${r.b.no}</b><br><small class="mu">${r.b.cust.name} · ${fshort(r.b.date)}</small></div><div style="text-align:right"><b>${money(r.tot)}</b><br>${r.st==='void'?'<span class="chip gr" style="margin:0">Void</span>':stateChip(r.st)}</div></div></a>`).join('')||'<div class="card mu" style="text-align:center">No bills.</div>'}
+ <a class="btn" href="bill-new.html">+ Make bill</a>`});
+ $('#s').oninput=e=>{t=e.target.value.trim().toLowerCase();const p=e.target.selectionStart;render();const n=$('#s');n.focus();n.setSelectionRange(p,p)};
+ $$('[data-f]').forEach(b=>b.onclick=()=>{f=b.dataset.f;render()});
+};
+render();
+</script></body></html>

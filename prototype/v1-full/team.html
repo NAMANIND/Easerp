@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Team – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+if(Shell('team','team','Team & roles','<button class="btn pri" id="inv">+ Invite member</button>')){
+ const render=()=>{
+  const yes='<span class="pos">✓</span>',no='<span class="mu">—</span>';
+  const rows=[['Mark attendance, give advances','payroll','all'],['Run payouts','payroll','pay'],['Customers, challans, bills','billing','all'],['Money in / expenses / fund trace','money','all'],['Organization reports','reports','all'],['Team, roles, settings','team','all']];
+  const has=(r,m,k)=>PERM[r].includes(m)&&(k!=='pay'||['owner','accountant'].includes(r));
+  $('#page').innerHTML=`<div class="card tw"><h2>Members</h2><table><thead><tr><th>Name</th><th>Phone</th><th>Role</th></tr></thead><tbody>${S.members.map(u=>`<tr><td><b>${u.name}</b></td><td>${u.phone}</td><td>${ROLE[u.role]}</td></tr>`).join('')}</tbody></table></div>
+  <div class="card tw"><h2>What each role can do</h2><table><thead><tr><th>Permission</th>${Object.values(ROLE).map(r=>`<th>${r}</th>`).join('')}</tr></thead><tbody>${rows.map(([l,m,k])=>`<tr><td>${l}</td>${Object.keys(ROLE).map(r=>`<td>${has(r,m,k)?yes:no}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="mu">Use “View as” at the top to experience each role. In the real product, roles are editable per organization.</p></div>`;
+ };
+ render();
+ $('#inv').onclick=()=>modal('Invite member',`<label>Name</label><input name="name" required><label>Phone</label><input name="phone" required><label>Role</label><select name="role">${Object.entries(ROLE).filter(r=>r[0]!=='owner').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>`,d=>{
+  S.members.push({id:uid('u'),name:d.name,phone:d.phone,role:d.role});save();render();toast('Invite sent by SMS to '+d.phone);},'Send invite');
+}
+</script></body></html>

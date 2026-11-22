@@ -1,0 +1,43 @@
+import { formatINR } from "@/shared/money";
+import { cn } from "@/ui/cn";
+
+export interface PreviewBill {
+  number: string; type: "GST_INVOICE" | "SIMPLE"; templateKey: string; accentColor: string; taxMode: string;
+  supplierSnapshot: { name: string; address?: string | null; gstin?: string | null };
+  buyerSnapshot: { name: string; address?: string | null; gstin?: string | null };
+  date: string; total: string; subtotal: string; cgst: string; sgst: string; igst: string;
+  items: { id: string; description: string; qty: string; unit: string; amount: string }[];
+}
+const inr = (p: string) => formatINR(p, { decimals: true });
+const day = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+
+/** A paper-style on-screen preview. The PDF uses the same three looks. */
+export function BillPreview({ bill }: { bill: PreviewBill }) {
+  const t = bill.templateKey;
+  const a = bill.accentColor;
+  const gst = bill.type === "GST_INVOICE";
+  return (
+    <div className="mx-4 overflow-hidden rounded-xl border border-border bg-white shadow-sm">
+      <div className={cn("flex items-start justify-between gap-3 p-4", t === "classic" && "border-b-2")} style={{ borderColor: a, background: t === "modern" ? a : undefined, color: t === "modern" ? "#fff" : undefined }}>
+        <div><p className={cn("font-bold", t === "compact" ? "text-sm" : "text-lg")}>{gst ? "TAX INVOICE" : "BILL"}</p><p className="text-xs opacity-70">{bill.number} · {day(bill.date)}</p></div>
+        <p className="text-right text-sm font-bold">{bill.supplierSnapshot.name}</p>
+      </div>
+      <div className={cn("grid grid-cols-2 gap-3 px-4 py-3", t === "compact" ? "text-[10px]" : "text-xs")}>
+        <div><p className="font-bold uppercase" style={{ color: a }}>From</p><p>{bill.supplierSnapshot.name}</p>{bill.supplierSnapshot.gstin && gst && <p className="text-muted">GSTIN {bill.supplierSnapshot.gstin}</p>}</div>
+        <div><p className="font-bold uppercase" style={{ color: a }}>Bill to</p><p>{bill.buyerSnapshot.name}</p>{bill.buyerSnapshot.gstin && gst && <p className="text-muted">GSTIN {bill.buyerSnapshot.gstin}</p>}</div>
+      </div>
+      <div className={cn(t === "compact" ? "text-[10px]" : "text-xs")}>
+        <div className="flex px-4 py-1.5 font-bold" style={t === "classic" ? { background: "#f1f5f9" } : { background: a, color: "#fff" }}><span className="flex-1">Item</span><span className="w-24 text-right">Amount</span></div>
+        {bill.items.map((i) => (
+          <div key={i.id} className="flex border-b border-border/70 px-4 py-1.5"><span className="flex-1">{i.description} <span className="text-muted">× {i.qty} {i.unit}</span></span><span className="w-24 text-right tabular-nums">{inr(i.amount)}</span></div>
+        ))}
+        <div className="space-y-0.5 px-4 py-3 text-right">
+          <p className="text-muted">Subtotal {inr(bill.subtotal)}</p>
+          {bill.taxMode === "CGST_SGST" && <p className="text-muted">CGST {inr(bill.cgst)} · SGST {inr(bill.sgst)}</p>}
+          {bill.taxMode === "IGST" && <p className="text-muted">IGST {inr(bill.igst)}</p>}
+          <p className="text-base font-bold" style={{ color: a }}>Total {inr(bill.total)}</p>
+        </div>
+      </div>
+    </div>
+  );
+}

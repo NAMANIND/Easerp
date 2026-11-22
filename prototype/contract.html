@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contract – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const name=q.get('name')||'',s=contractStats(name);
+if(!s.funds.length){location.href='funds.html'}else{
+ const byCat={};s.links.forEach(l=>{const c=TX(l.child);byCat[c.cat]=(byCat[c.cat]||0)+l.amount});
+ const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+ layout({title:name,sub:`${[...new Set(s.funds.map(f=>f.party))].join(', ')} · ${s.funds.length} fund${s.funds.length===1?'':'s'}`,back:'funds.html',body:`
+ <div class="stats"><div class="stat"><b>${money(s.received)}</b><small>Received</small></div><div class="stat"><b class="neg">${money(s.spent)}</b><small>Spent</small></div><div class="stat"><b class="pos">${money(s.left)}</b><small>Left</small></div></div>
+ <div class="wbar" style="margin:-4px 0 14px"><i style="width:${Math.round(s.spent/s.received*100)}%"></i></div>
+ <div class="card"><div class="tabs"><b>Funds in this contract</b><a class="link" href="in-add.html?contract=${encodeURIComponent(name)}">+ Add</a></div>
+  ${s.funds.sort((a,b)=>a.date.localeCompare(b.date)).map(f=>{const l=leftOf(f.id);return `<a class="ln" href="txn.html?id=${f.id}" style="text-decoration:none;color:inherit"><span><b>${wName(f)}</b><br><small class="mu">received ${fshort(f.date)} · ${money(f.amount)}</small></span><span class="r">${l>0?`<b class="pos">${money(l)}</b><br><small class="mu">left</small>`:'<span class="chip gr" style="margin:0">Empty</span>'}</span></a>`}).join('')}</div>
+ <div class="card"><b>Spent on</b>${cats.map(([c,v])=>`<div class="ln"><span style="flex:1">${c}<div style="height:8px;background:var(--bd);border-radius:5px;margin-top:4px;overflow:hidden"><i style="display:block;height:100%;width:${Math.round(v/s.spent*100)}%;background:var(--ac)"></i></div></span><b class="r">${money(v)}</b></div>`).join('')||'<br><small class="mu">Nothing spent yet</small>'}</div>
+ <div class="card"><b>All expenses from this contract</b>${s.links.sort((a,b)=>TX(b.child).date.localeCompare(TX(a.child).date)).map(l=>{const c=TX(l.child),f=TX(l.parent);return `<a class="ln" href="txn.html?id=${c.id}" style="text-decoration:none;color:inherit"><span>${titleOf(c)}<br><small class="mu">${fshort(c.date)} · ${c.party||c.cat} · from ${wName(f)}</small></span><b class="r">${money(l.amount)}</b></a>`}).join('')||'<br><small class="mu">Nothing yet</small>'}</div>
+ <div class="g2"><a class="btn pri" href="exp-add.html?from=${s.funds.filter(f=>leftOf(f.id)>0)[0]?s.funds.filter(f=>leftOf(f.id)>0)[0].id:''}">Spend from this contract</a><button class="btn" onclick="window.print()">Print statement</button></div>`});
+}
+</script></body></html>

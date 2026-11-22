@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Saved – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const sid=q.get('site');
+if(!S.sites.find(x=>x.id===sid)){location.href='attendance.html'}else{
+ const s=site(sid),rs=recsOn(sid,DATE),c=k=>rs.filter(r=>r.status===k).length,st=siteStatus(sid,DATE),left=st.total-st.marked;
+ const pend=S.sites.filter(x=>x.id!==sid).filter(x=>{const t=siteStatus(x.id,DATE);return t.marked<t.total});
+ layout({step:'Mark attendance · Step 3 of 3',body:`<div class="tick">✓</div><h1 style="text-align:center">Attendance saved</h1><p class="sub" style="text-align:center">${s.name} · ${fdate(DATE)}</p>
+ <div class="stats"><div class="stat"><b>${c('present')}</b><small>Present</small></div><div class="stat"><b>${c('half')}</b><small>Half day</small></div><div class="stat"><b>${c('absent')}</b><small>Absent</small></div></div>
+ <div class="card" style="text-align:center">Wages for the day at this site<br><b style="font-size:24px">${money(sum(rs,rAmt))}</b>${left?`<br><span class="chip">${left} not marked yet</span>`:''}</div>
+ ${left?`<a class="btn" href="mark.html?site=${sid}&date=${DATE}" style="margin-bottom:12px">Mark the remaining ${left}</a>`:''}
+ ${pend.length?`<div class="card"><b>Still pending on ${fdate(DATE)}</b>${pend.map(x=>{const t=siteStatus(x.id,DATE);return `<div class="tabs" style="padding:8px 0"><span>${x.name} <small class="mu">${t.marked} of ${t.total}</small></span><a class="link" href="mark.html?site=${x.id}&date=${DATE}">Mark →</a></div>`}).join('')}</div>`:'<div class="card" style="text-align:center">✓ All sites are marked for this day</div>'}
+ <button class="btn" id="sh">Share summary on WhatsApp</button>`,
+ bar:`<a class="btn pri" href="attendance.html?date=${DATE}" style="margin:0">Mark another site</a><a class="link" style="display:block;text-align:center" href="payroll.html">Back to Payroll</a>`});
+ $('#sh').onclick=()=>toast('Prototype: would send the summary to WhatsApp');
+}
+</script></body></html>

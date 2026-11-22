@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fund trace – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const t=T(q.get('id'));
+if(Shell('money','money','Fund trace','<a class="btn" href="money.html">← Money</a><button class="btn" onclick="window.print()">Print / PDF</button>')&&t){
+ const render=()=>{
+  const ls=S.links.filter(l=>l.parent===t.id&&!l.void),sp=spent(t.id),lf=left(t.id);
+  const un=S.txns.filter(x=>x.dir==='out'&&!traced(x)&&x.date>=t.date);
+  $('#page').innerHTML=`<div class="card"><h2>${money(t.amount)} from ${t.party||t.cat}</h2><p class="mu" style="margin:0">Received ${fdate(t.date)} into ${ACC(t.acc)}${t.site?' · '+SITE(t.site):''} · ${t.note||''}</p></div>
+  <div class="grid"><div class="kpi"><div class="l">Received</div><div class="v">${money(t.amount)}</div></div><div class="kpi"><div class="l">Spent</div><div class="v neg">${money(sp)}</div></div><div class="kpi"><div class="l">Left</div><div class="v pos">${money(lf)}</div></div><div class="kpi"><div class="l">Used</div><div class="bar" style="margin-top:12px"><i style="width:${Math.round(sp/t.amount*100)}%"></i></div><div class="s">${Math.round(sp/t.amount*100)}% spent</div></div></div>
+  <div class="card tw"><div class="ch"><h2>How it was spent</h2>${lf>0&&un.length?'<button class="btn sm" id="lk">+ Link an existing expense</button>':''}</div><table><thead><tr><th>Date</th><th>Spent on</th><th>Category</th><th>Site</th><th>Link type</th><th class="r">Taken from this</th></tr></thead><tbody>${ls.map(l=>{const c=T(l.child);return `<tr><td>${fdate(c.date)}</td><td>${c.note||''}<br><small class="mu">${c.party||''}</small></td><td>${c.cat}</td><td>${c.site?SITE(c.site):'—'}</td><td>${badge(LT(l.type).name)}</td><td class="r">${money(l.amount)}</td></tr>`}).join('')||'<tr><td colspan=6 class="mu">Nothing linked yet</td></tr>'}</tbody><tfoot><tr><td colspan=5>Total spent</td><td class="r">${money(sp)}</td></tr><tr><td colspan=5>Still unspent</td><td class="r pos">${money(lf)}</td></tr></tfoot></table></div>
+  ${un.length?`<div class="card"><h2>${badge('Untraced','wn')} ${money(sum(un,x=>x.amount))} of expenses since ${fdate(t.date)} have no source</h2><p class="mu">These are in “general funds”. You can link them to this money if they were paid from it.</p><table><tbody>${un.map(x=>`<tr><td>${fdate(x.date)}</td><td>${x.note}</td><td class="r">${money(x.amount)}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+  const lk=$('#lk');if(lk)lk.onclick=()=>modal('Link an existing expense',`<label>Expense</label><select name="e">${un.map(x=>`<option value="${x.id}">${fdate(x.date)} · ${x.note} · ${money(x.amount)}</option>`).join('')}</select><label>Amount taken from this money-in (₹)</label><input name="amount" type="number" min="1" required><label>Link type</label><select name="ty">${S.lts.filter(l=>l.tracks).map(l=>`<option value="${l.id}">${l.name}</option>`).join('')}</select>`,d=>{
+   const e=T(d.e),a=+d.amount;if(a>left(t.id))return `Only ${money(left(t.id))} is left in this money-in`;if(a>e.amount)return 'More than the expense amount';
+   S.links.push({id:uid('l'),parent:t.id,child:e.id,type:d.ty,amount:a});save();render();toast('Linked');});
+ };
+ render();
+}
+</script></body></html>

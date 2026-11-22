@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Expenses – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const render=()=>{
+ const tx=allTx().filter(t=>!t.void),mon=TODAY.slice(0,7),mt=k=>sum(tx.filter(t=>t.kind===k&&t.date.startsWith(mon)),t=>t.amount);
+ const outs=tx.filter(t=>t.kind==='out'),nt=outs.filter(t=>coveredOf(t.id)<t.amount),pay=sum(S.payables,p=>p.amount-paidOf(p));
+ const act=activeFunds();
+ layout({title:'Expenses',sub:'Money in, money out, and where it went',back:'index.html',body:`
+ <div class="g2" style="margin-bottom:12px">${S.accounts.map(a=>{const inW=sum(act.filter(w=>w.acc===a.id),w=>leftOf(w.id));return `<a class="stat" href="txns.html?acc=${a.id}" style="text-decoration:none;color:inherit"><small>${a.name}</small><b>${money(accBal(a))}</b></a>`}).join('')}</div>
+ <a class="big" href="exp-add.html" style="min-height:0"><b>Add expense</b><small>Money going out – pick the fund it comes from</small></a>
+ <a class="big" href="in-add.html" style="min-height:0"><b>Money received</b><small>Money coming in – creates a new fund</small></a>
+ <div class="card"><div class="tabs"><div><b>Funds</b><br><small class="mu">${money(sum(act,f=>leftOf(f.id)))} left across ${act.length} fund${act.length===1?'':'s'}</small></div><a class="link" href="funds.html">See all →</a></div>
+  ${act.slice(0,4).map(w=>{const l=leftOf(w.id),pct=Math.round(l/w.amount*100);return `<a href="txn.html?id=${w.id}" style="display:block;text-decoration:none;color:inherit;padding:8px 0;border-bottom:1px solid var(--bd)"><div class="tabs"><span style="min-width:0"><b>${wName(w)}</b><br><small class="mu">${fSub(w)}</small></span><span style="text-align:right"><b>${money(l)}</b><br><small class="mu">of ${money(w.amount)}</small></span></div><div class="wbar ${pct<15?'low':''}"><i style="width:${pct}%"></i></div></a>`}).join('')||'<p class="mu" style="margin:8px 0 0">No funds with money. Add “Money received” to start one.</p>'}</div>
+ <div class="card"><div class="tabs"><b>This month</b><span><span class="pos">${money(mt('in'))} in</span> · <span class="neg">${money(mt('out'))} out</span></span></div></div>
+ <div class="card"><b>Needs attention</b>
+  <a class="ln" href="txns.html?f=untraced" style="text-decoration:none;color:inherit"><span>Expenses not taken from any fund<br><small class="mu">${nt.length} entries · you can link them</small></span><b class="r">${money(sum(nt,t=>t.amount-coveredOf(t.id)))}</b></a>
+  <a class="ln" href="payables.html" style="text-decoration:none;color:inherit"><span>To pay later (credit purchases)<br><small class="mu">${S.payables.filter(p=>paidOf(p)<p.amount).length} open</small></span><b class="r">${money(pay)}</b></a></div>
+ <div class="g2"><a class="btn" href="txns.html">All transactions</a><a class="btn" href="money-report.html">Reports</a></div>
+ <div class="tabs" style="margin-top:6px"><a class="link" href="#" id="tr">Move cash ⇄ bank</a><a class="link" href="money-settings.html">Settings</a></div>`});
+ $('#tr').onclick=e=>{e.preventDefault();
+  sheet('Move money between accounts',`<label>What happened?</label>${radios('d',[['bc','Withdrew cash from bank'],['cb','Deposited cash in bank']],'bc')}<label>Amount (₹)</label><input name="a" type="number" min="1" inputmode="numeric"><label>Date</label><input name="dt" type="date" value="${TODAY}"><label>Note (optional)</label><input name="n">`,d=>{
+   const a=+d.a;if(!(a>0))return 'Enter an amount';const from=d.d==='bc'?'acBank':'acCash',to=d.d==='bc'?'acCash':'acBank';
+   if(a>accBal(acc(from)))return `${acc(from).name} has only ${money(accBal(acc(from)))}`;
+   addTx({kind:'transfer',amount:a,acc:from,toAcc:to,date:d.dt,note:d.n||''});save();toast('Moved '+money(a));render()})};
+};
+render();
+</script></body></html>

@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>New challan – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+if(Shell('customers','billing','New challan (paper bill entry)','<a class="btn" href="customers.html">← Cancel</a>')){
+ const lastBook=S.challans.length?S.challans.filter(x=>x.book==='B-12').length+S.challans[0].no*0:0;
+ const nextNo=String(Math.max(...S.challans.filter(x=>x.book==='B-12').map(x=>+x.no))+1);
+ let items=[{name:'',qty:1,rate:0}];
+ $('#page').innerHTML=`<form class="card" id="f" style="max-width:720px"><p class="mu" style="margin-top:0">Record the paper bill exactly as written: book number + bill number.</p>
+ <label>Customer</label><select id="cu">${opts(S.customers,q.get('c'))}</select>
+ <div class="fl"><div><label>Book no.</label><input id="bk" value="B-12" required></div><div><label>Bill no. (on paper)</label><input id="no" value="${nextNo}" required></div><div><label>Date</label><input id="dt" type="date" value="${TODAY}"></div></div>
+ <label>Items</label><div id="it"></div><button type="button" class="btn sm" id="ai">+ Add item</button>
+ <div class="ch" style="margin-top:12px"><span>Total</span><h3 id="tot"></h3></div>
+ <label>Status</label><div class="fl" style="gap:16px"><label style="margin:0"><input type="radio" name="st" value="open" checked> Open – include in weekly bill</label><label style="margin:0"><input type="radio" name="st" value="paper"> Paper only – no formal bill</label></div>
+ <label>Photo of paper bill (optional)</label><input type="file" id="ph" accept="image/*">
+ <p class="err" id="e"></p><button class="btn pri">Save challan</button></form>`;
+ const draw=()=>{$('#it').innerHTML=items.map((x,i)=>`<div class="fl" style="margin-bottom:6px;align-items:center"><input style="flex:3" placeholder="Item name" data-i="${i}" data-k="name" value="${x.name}"><input type="number" min="0" placeholder="Qty" data-i="${i}" data-k="qty" value="${x.qty}"><input type="number" min="0" placeholder="Rate" data-i="${i}" data-k="rate" value="${x.rate}"><b style="min-width:80px;text-align:right">${money(x.qty*x.rate)}</b>${items.length>1?`<button type="button" class="btn sm danger" data-r="${i}">✕</button>`:''}</div>`).join('');
+  $('#tot').textContent=money(sum(items,x=>x.qty*x.rate));
+  $$('#it input').forEach(el=>el.oninput=()=>{items[+el.dataset.i][el.dataset.k]=el.dataset.k==='name'?el.value:+el.value;$('#tot').textContent=money(sum(items,x=>x.qty*x.rate));const b=el.parentElement.querySelector('b');b.textContent=money(items[+el.dataset.i].qty*items[+el.dataset.i].rate)});
+  $$('[data-r]').forEach(b=>b.onclick=()=>{items.splice(+b.dataset.r,1);draw()});};
+ draw();$('#ai').onclick=()=>{items.push({name:'',qty:1,rate:0});draw()};
+ $('#f').onsubmit=e=>{e.preventDefault();
+  const book=$('#bk').value.trim(),no=$('#no').value.trim(),its=items.filter(x=>x.name&&x.qty*x.rate>0);
+  if(S.challans.some(c=>c.book===book&&c.no===no)){$('#e').textContent=`Challan ${book} / ${no} is already recorded`;return}
+  if(!its.length){$('#e').textContent='Add at least one item with quantity and rate';return}
+  S.challans.push({id:uid('ch'),cid:$('#cu').value,book,no,date:$('#dt').value,items:its,amount:sum(its,x=>x.qty*x.rate),status:$('[name=st]:checked').value});
+  save();toast('Challan saved');setTimeout(()=>location.href='customer.html?id='+$('#cu').value,600);};
+}
+</script></body></html>

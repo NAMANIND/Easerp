@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Create bill – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+if(Shell('customers','billing','Create bill','<a class="btn" href="customers.html">← Cancel</a>')){
+ let cid=q.get('c')||'c1';
+ const render=()=>{
+  const open=S.challans.filter(x=>x.cid===cid&&x.status==='open').sort((a,b)=>a.date.localeCompare(b.date));
+  $('#page').innerHTML=`<div class="two"><div class="card"><label style="margin-top:0">Customer</label><select id="cu">${opts(S.customers,cid)}</select>
+  <label>Open challans to include</label>${open.length?open.map(x=>`<label style="display:flex;gap:8px;align-items:center;color:var(--tx);font-size:14px;margin:6px 0"><input type="checkbox" class="ck" value="${x.id}" checked> <span><b>${x.book}/${x.no}</b> · ${fdate(x.date)} · ${money(x.amount)}<br><small class="mu">${x.items.map(i=>i.name).join(', ')}</small></span></label>`).join(''):'<p class="mu">No open challans for this customer.</p>'}
+  <label>Bill date</label><input id="bd" type="date" value="${TODAY}"><p class="mu"><small>Bill number: <b>BL-2026-0${S.seq.bill}</b> (auto). Layout comes from your bill template in Settings.</small></p><button class="btn pri" id="mk" ${open.length?'':'disabled'}>Generate bill</button></div>
+  <div><div class="mu" style="margin-bottom:6px">Preview</div><div id="pv"></div></div></div>`;
+  $('#cu').onchange=e=>{cid=e.target.value;render()};
+  const build=()=>{const ids=$$('.ck:checked').map(x=>x.value),ch=open.filter(x=>ids.includes(x.id));return {id:uid('b'),no:'BL-2026-0'+S.seq.bill,cid,date:$('#bd').value,challans:ids,items:ch.flatMap(x=>x.items.map(i=>({...i,ref:x.book+'/'+x.no}))),total:sum(ch,x=>x.amount)}};
+  const pv=()=>{if(open.length)$('#pv').innerHTML=billHTML(build())};$$('.ck').forEach(x=>x.onchange=pv);$('#bd').onchange=pv;pv();
+  $('#mk').onclick=()=>{const b=build();if(!b.challans.length){toast('Select at least one challan');return}
+   S.bills.push(b);S.seq.bill++;S.challans.forEach(x=>{if(b.challans.includes(x.id)){x.status='billed';x.billId=b.id}});save();location.href='bill-view.html?id='+b.id};
+ };
+ render();
+}
+</script></body></html>

@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bill – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script src="bill.js"></script><script>
+const id=q.get('id'),b=S.bills.find(x=>x.id===id);
+if(!b){location.href='bills.html'}else{
+ let copy='orig';
+ const render=()=>{
+  const cc=custCalc(b.cid),d=cc.docs.find(x=>x.id===b.id),c=calcBill(b),rs=S.receipts.filter(r=>r.for===b.id&&!r.void);
+  layout({title:(b.mode==='gst'?'Tax invoice ':'Bill ')+b.no,sub:`${b.cust.name} · ${b.void?'<b>VOID</b>':d?stateChip(docState(d)):''}`,back:'bills.html',body:`
+  <div class="card noprint"><div class="g2"><button class="btn pri" onclick="window.print()">Print / save PDF</button><button class="btn" id="wa">Share on WhatsApp</button></div>
+  ${b.mode==='gst'?`<label>Copies to print</label><div class="chips" style="margin:0">${[['orig','Original'],['dup','Duplicate'],['tri','Triplicate'],['all','All 3']].map(([k,l])=>`<button data-cp="${k}" class="${copy===k?'on':''}">${l}</button>`).join('')}</div>`:''}
+  <div class="g2" style="margin-top:8px"><button class="btn" id="pay" ${b.void||!d||d.paid>=d.amount-.5?'disabled':''}>Record payment</button><a class="btn" href="bill-new.html?edit=${b.id}" ${b.void?'style="pointer-events:none;opacity:.4"':''}>Edit bill</a></div>
+  ${d?`<div class="ln" style="margin-top:8px"><span>Paid so far</span><b>${money(d.paid)} of ${money(d.amount)}</b></div>`:''}
+  ${c.gst?`<div class="ln"><span>Tax</span><span class="r">${c.intra?`CGST ${money(c.cgst)} · SGST ${money(c.sgst)}`:`IGST ${money(c.igst)}`}</span></div>`:''}
+  ${rs.map(r=>`<div class="ln"><span>Payment ${fshort(r.date)} · ${r.mode}</span><b>${money(r.amount)}</b></div>`).join('')}
+  ${b.void?`<div class="ln"><span>Void reason</span><span>${esc(b.voidReason||'')}</span></div>`:`<button class="link dng" id="vd" style="display:block;margin:6px auto 0">Void this bill</button>`}</div>
+  <div style="${b.void?'opacity:.5':''}">${billDocs(b,copy)}</div>`});
+  const on=(s,f)=>{const e=$(s);if(e)e.onclick=f};
+  $$('[data-cp]').forEach(x=>x.onclick=()=>{copy=x.dataset.cp;render()});
+  on('#wa',()=>toast('Prototype: would send the bill PDF to WhatsApp'));
+  on('#pay',()=>paymentSheet(b.cid,{forId:b.id,after:()=>render()}));
+  on('#vd',()=>sheet('Void bill '+b.no,'<p class="sub" style="margin:0">Its challans go back to “Open” so you can bill them again.</p><label>Reason</label><input name="r">',d=>{if(!d.r.trim())return 'Please give a reason';
+   b.void=true;b.voidReason=d.r;S.challans.forEach(c=>{if(c.billId===b.id){c.status='open';c.billId=''}});save();toast('Bill voided');render()},'Void'));
+ };
+ render();
+}
+</script></body></html>

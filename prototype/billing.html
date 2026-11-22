@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Billing – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const open=S.challans.filter(c=>c.status==='open'&&!c.void),cc=S.customers.map(c=>({c,k:custCalc(c.id)}));
+const rec=sum(cc,x=>sum(x.k.docs,d=>d.amount-d.paid)),over=sum(cc,x=>sum(x.k.docs.filter(d=>docState(d)==='overdue'),d=>d.amount-d.paid));
+const coll=sum(S.receipts.filter(r=>!r.void&&r.date.startsWith(TODAY.slice(0,7))),r=>r.amount);
+layout({title:'Billing',sub:'Challans, bills, customers and payments',back:'index.html',body:`
+<a class="big" href="ch-add.html" style="min-height:0"><b>Add challan</b><small>Enter a paper bill given to a customer</small></a>
+<a class="big" href="bill-new.html" style="min-height:0"><b>Make bill</b><small>${open.length} open challans · ${money(sum(open,c=>c.amount))} not billed yet</small></a>
+<a class="big" href="customers.html" style="min-height:0"><b>Customers</b><small>Search, dues, statements, record payment</small></a>
+<div class="stats"><div class="stat"><b>${money(rec)}</b><small>To receive</small></div><div class="stat"><b class="neg">${money(over)}</b><small>Overdue</small></div><div class="stat"><b class="pos">${money(coll)}</b><small>Collected this month</small></div></div>
+<div class="g2"><a class="btn" href="bills.html">All bills</a><a class="btn" href="billing-report.html">Reports</a></div>
+<div class="tabs" style="margin-top:6px"><a class="link" href="billing-template.html">Edit bill template</a><a class="link" href="billing-settings.html">Settings</a></div>`});
+</script></body></html>

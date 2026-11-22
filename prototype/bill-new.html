@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Make bill – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script src="bill.js"></script><script>
+let step=1,cid=q.get('c')||'',flt='all',merge=true,sel=new Set(),B=null,tid=BS().tplId;
+const editId=q.get('edit');
+if(editId){B=clone(S.bills.find(b=>b.id===editId));cid=B.cid;step=2}
+const openOf=id=>S.challans.filter(c=>c.cid===id&&c.status==='open'&&!c.void).sort((a,b)=>a.date.localeCompare(b.date));
+const inF=c=>flt==='all'||(flt==='week'&&c.date>=ago(7))||(flt==='month'&&c.date.startsWith(TODAY.slice(0,7)));
+const pickAll=()=>{sel=new Set(openOf(cid).filter(inF).map(c=>c.id))};
+if(cid&&!editId)pickAll();
+function render(){step===1?step1():step2()}
+function step1(){
+ const cs=[...S.customers].sort((a,b)=>openOf(b.id).length-openOf(a.id).length);
+ const list=openOf(cid).filter(inF),chosen=list.filter(c=>sel.has(c.id));
+ layout({step:'Make bill · Step 1 of 2',title:'Which challans?',back:'billing.html',body:`
+ <label style="margin-top:0">Customer</label><div class="chips" style="flex-wrap:wrap">${cs.map(c=>`<button data-c="${c.id}" class="${cid===c.id?'on':''}">${c.name}${openOf(c.id).length?' · '+openOf(c.id).length:''}</button>`).join('')}</div>
+ ${cid?`<div class="chips">${[['all','All open'],['week','This week'],['month','This month']].map(([k,l])=>`<button data-f="${k}" class="${flt===k?'on':''}">${l}</button>`).join('')}</div>
+ ${list.length?`<div class="tabs" style="margin-bottom:8px"><small class="mu">${list.length} open challan${list.length===1?'':'s'}</small><a class="link" href="#" id="sa">${chosen.length===list.length?'Clear all':'Select all'}</a></div>`+list.map(c=>`<label class="mrow ${sel.has(c.id)?'sel':''}" style="margin:0 0 8px;color:var(--tx);font-size:inherit"><input type="checkbox" data-s="${c.id}" ${sel.has(c.id)?'checked':''} style="display:none"><div class="cb">${sel.has(c.id)?'✓':''}</div><div class="nm"><b>${c.book} / ${c.no}</b> <small>· ${fshort(c.date)}</small><small>${c.items.map(i=>i.d).join(', ')}</small></div><b>${money(c.amount)}</b></label>`).join(''):'<div class="card mu" style="text-align:center">No open challans for this customer.</div>'}`:'<p class="sub">Pick a customer above.</p>'}`,
+ bar:`<button class="btn pri" id="nx" style="margin:0" ${cid?'':'disabled'}>${chosen.length?`Next · ${chosen.length} challan${chosen.length===1?'':'s'} · ${money(sum(chosen,c=>c.amount))}`:'Start a blank bill'}</button>`});
+ $$('[data-c]').forEach(b=>b.onclick=()=>{cid=b.dataset.c;pickAll();render()});$$('[data-f]').forEach(b=>b.onclick=()=>{flt=b.dataset.f;pickAll();render()});
+ $$('[data-s]').forEach(i=>i.onchange=()=>{i.checked?sel.add(i.dataset.s):sel.delete(i.dataset.s);render()});
+ const sa=$('#sa');if(sa)sa.onclick=e=>{e.preventDefault();chosen.length===list.length?sel.clear():pickAll();render()};
+ $('#nx').onclick=()=>{const ids=chosen.map(c=>c.id);B=billFromChallans(cid,ids,merge,tid);B.prevBal=Math.max(0,custDue(cid)-sum(chosen,c=>c.amount));if(!B.items.length)B.items=[{d:'',qty:1,unit:'',rate:0,ref:''}];step=2;render()};
+}
+function step2(){
+ const hasCh=!editId&&B.challans.length>0;
+ layout({step:editId?'Edit bill':'Make bill · Step 2 of 2',title:editId?B.no:'Check and edit the bill',sub:'Click any text on the bill to change it.',back:'#',body:`
+ <div class="card noprint"><div class="tabs" style="flex-wrap:wrap;gap:6px"><div class="chips" style="margin:0">${S.billing.templates.map(t=>`<button data-t="${t.id}" class="${B.tplId===t.id?'on':''}">${t.name}</button>`).join('')}</div><a class="link" href="billing-template.html?id=${B.tplId}">Edit template</a></div>
+  <div class="chips" style="margin:8px 0 0"><button data-m="gst" class="${B.mode==='gst'?'on':''}">GST tax invoice</button><button data-m="simple" class="${B.mode==='simple'?'on':''}">Simple bill (no GST)</button>${B.mode==='gst'?'<button id="af">↻ Auto-fill HSN &amp; GST rates</button>':''}</div>
+  <div style="margin-top:6px">${SWATCH.map(c=>`<span class="sw ${B.t.accent===c?'on':''}" data-a="${c}" style="background:${c}"></span>`).join('')}</div>
+  ${hasCh?`<label style="margin-top:4px;display:flex;gap:8px;align-items:center;color:var(--tx);font-size:14px"><input type="checkbox" id="mg" ${merge?'checked':''} style="width:auto;min-height:0"> Merge same items from different challans</label>`:''}</div>
+ <div id="doc"></div>`,
+ bar:`<div class="tabs"><small class="mu">Total</small><b id="bt" style="font-size:20px"></b></div><button class="btn pri" id="sv">${editId?'Save changes':'Save bill'}</button>`});
+ const draw=()=>{$('#doc').innerHTML=billDoc(B,true);bindBill($('#doc'),B,{onStruct:draw});upd()};
+ const upd=()=>{$('#bt').textContent=money(calcBill(B).total)};$('#doc').addEventListener('input',()=>setTimeout(upd));$('#doc').addEventListener('change',()=>setTimeout(upd));
+ draw();
+ $('.back').onclick=e=>{e.preventDefault();if(editId)location.href='bill-view.html?id='+editId;else{step=1;render()}};
+ $$('[data-t]').forEach(b=>b.onclick=()=>{B.tplId=b.dataset.t;B.t=clone(tplById(B.tplId));tid=B.tplId;step2()});
+ $$('[data-a]').forEach(s=>s.onclick=()=>{B.t.accent=s.dataset.a;$$('.sw').forEach(x=>x.classList.toggle('on',x===s));draw()});
+ $$('[data-m]').forEach(b=>b.onclick=()=>{B.mode=b.dataset.m;step2()});
+ const af=$('#af');if(af)af.onclick=()=>{let n=0;B.items.forEach(i=>{const x=itemInfo(i.d);if(x){i.hsn=x.hsn||i.hsn;if(x.gst!=null)i.gst=x.gst;if(!i.unit)i.unit=x.unit;n++}});toast(n?'HSN and GST rate filled for '+n+' item'+(n===1?'':'s'):'No catalog item matched – add them in Settings');draw()};
+ const mg=$('#mg');if(mg)mg.onchange=()=>{merge=mg.checked;const keep={...B};const nb=billFromChallans(cid,B.challans,merge,B.tplId,B.mode);B.items=nb.items;draw()};
+ $('#sv').onclick=()=>{
+  const its=B.items.filter(i=>i.d&&(+i.qty)*(+i.rate)>0);if(!its.length){toast('Add at least one item with quantity and rate');return}
+  if(!B.no.trim()){toast('Bill number is empty');return}
+  if(B.mode==='gst'&&!validGstin(B.biz.gstin)){toast('Your business GSTIN looks invalid – fix it on the bill or in Settings');return}
+  if(B.mode==='gst'&&B.cust.gstin&&!validGstin(B.cust.gstin)){toast('Customer GSTIN looks invalid – correct it or clear it');return}
+  if(S.bills.some(b=>b.no===B.no&&b.id!==B.id&&!b.void)){toast('Bill number '+B.no+' already exists');return}
+  B.items=its;
+  if(editId){S.bills[S.bills.findIndex(b=>b.id===editId)]=B}
+  else{S.bills.push(B);S.challans.forEach(c=>{if(B.challans.includes(c.id)){c.status='billed';c.billId=B.id}});if(B.no===BS().prefix+String(BS().next).padStart(3,'0'))BS().next++}
+  save();location.href='bill-view.html?id='+B.id};
+}
+render();
+</script></body></html>

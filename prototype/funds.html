@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Funds – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const card=w=>{const l=leftOf(w.id),pct=Math.round(l/w.amount*100);return `<div class="card" style="margin-bottom:8px"><div class="tabs"><div style="min-width:0"><b>${wName(w)}</b><br><small class="mu">${fSub(w)}${w.site?' · '+site(w.site).name:''}</small></div><div style="text-align:right"><b style="font-size:19px">${money(l)}</b><br><small class="mu">of ${money(w.amount)}</small></div></div><div class="wbar ${pct<15?'low':''}"><i style="width:${pct}%"></i></div><div class="g2" style="margin-top:10px"><a class="btn sm" href="txn.html?id=${w.id}" style="width:100%">Where it went</a><a class="btn sm pri" href="exp-add.html?from=${w.id}" style="width:100%">Spend from this</a></div></div>`};
+const render=()=>{
+ const act=activeFunds(),fin=funds().filter(t=>leftOf(t.id)<=0).sort((a,b)=>b.date.localeCompare(a.date));
+ const groups=contractNames().map(n=>({n,s:contractStats(n),fs:act.filter(f=>f.contract===n)})).filter(g=>g.s.funds.length),none=act.filter(f=>!f.contract);
+ layout({title:'Funds',sub:'Each payment received is its own fund. Expenses are taken from funds, and a fund finishes when it is empty.',back:'expenses.html',body:
+ `<div class="stats" style="grid-template-columns:1fr 1fr 1fr"><div class="stat"><b>${act.length}</b><small>Active funds</small></div><div class="stat"><b>${money(sum(act,f=>leftOf(f.id)))}</b><small>Left in funds</small></div><div class="stat"><b>${fin.length}</b><small>Finished</small></div></div>`+
+ groups.map(g=>`<div style="margin:16px 0 8px" class="tabs"><div><b style="font-size:18px">${g.n}</b><br><small class="mu">${g.s.funds.length} fund${g.s.funds.length===1?'':'s'} · received ${money(g.s.received)} · spent ${money(g.s.spent)}</small></div><a class="link" href="contract.html?name=${encodeURIComponent(g.n)}">Total →</a></div>`+(g.fs.map(card).join('')||'<div class="card mu" style="text-align:center">All funds of this contract are finished.</div>')).join('')+
+ (none.length?`<div style="margin:16px 0 8px"><b style="font-size:18px">No contract</b></div>`+none.map(card).join(''):'')+
+ `<a class="btn" href="in-add.html" style="margin:6px 0 14px">+ Money received (new fund)</a>
+ ${fin.length?`<div class="card"><b>Finished funds</b><p class="sub" style="margin:2px 0 6px">Fully spent – tap to see how.</p>${fin.map(t=>`<a class="ln" href="txn.html?id=${t.id}" style="text-decoration:none;color:inherit"><span>${wName(t)}<br><small class="mu">${fSub(t)} · ${money(t.amount)}</small></span><span class="chip gr" style="margin:0;align-self:center">Empty</span></a>`).join('')}</div>`:''}`});
+};
+render();
+</script></body></html>

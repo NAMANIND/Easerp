@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Transactions – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const f={kind:'all',per:(q.get('f')||q.get('acc'))?'all':'month',t:'',cat:'',site:'',acc:q.get('acc')||'',spec:q.get('f')||''};
+const inP=d=>f.per==='all'||(f.per==='month'&&d.startsWith(TODAY.slice(0,7)))||(f.per==='last'&&d.startsWith(iso(new Date(+TODAY.slice(0,4),+TODAY.slice(5,7)-2,1)).slice(0,7)));
+const chipFor=t=>{
+ if(t.void)return '<span class="chip gr" style="margin:0">Voided</span>';
+ if(t.kind==='transfer')return '<span class="chip gr" style="margin:0">Transfer</span>';
+ if(t.kind==='in'){const l=leftOf(t.id);return l>0?`<span class="chip ok" style="margin:0">Fund · ${money(l)} left</span>`:'<span class="chip gr" style="margin:0">Fund empty</span>'}
+ const c=coveredOf(t.id);return c>=t.amount?'<span class="chip ok" style="margin:0">From fund</span>':c>0?`<span class="chip" style="margin:0">Partly from fund</span>`:'<span class="chip" style="margin:0">No fund</span>'};
+const render=()=>{
+ const rows=allTx().filter(t=>inP(t.date)&&(f.kind==='all'||t.kind===f.kind)&&(!f.cat||t.cat===f.cat)&&(!f.site||t.site===f.site)&&(!f.acc||t.acc===f.acc||t.toAcc===f.acc)&&(!f.t||(t.party+' '+t.note+' '+t.cat+' '+(t.label||'')+' '+(t.contract||'')).toLowerCase().includes(f.t))
+  &&(f.spec!=='untraced'||(t.kind==='out'&&!t.void&&coveredOf(t.id)<t.amount))&&(f.spec!=='unspent'||(t.kind==='in'&&!t.void&&leftOf(t.id)>0))).sort((a,b)=>b.date.localeCompare(a.date));
+ const live=rows.filter(t=>!t.void);
+ layout({title:'Transactions',back:'expenses.html',body:`
+ <input id="s" placeholder="Search party or note…" value="${f.t}" style="margin-bottom:10px">
+ <div class="chips">${[['all','All'],['in','Money in'],['out','Money out'],['transfer','Transfers']].map(([k,l])=>`<button data-k="${k}" class="${f.kind===k?'on':''}">${l}</button>`).join('')}</div>
+ <div class="chips">${[['month','This month'],['last','Last month'],['all','All time']].map(([k,l])=>`<button data-p="${k}" class="${f.per===k?'on':''}">${l}</button>`).join('')}</div>
+ <div class="g3" style="margin-bottom:10px"><select id="fc"><option value="">All categories</option>${[...S.cats,'Payroll',...IN_TYPES].filter((x,i,a)=>a.indexOf(x)===i).map(c=>`<option ${f.cat===c?'selected':''}>${c}</option>`).join('')}</select><select id="fs"><option value="">All sites</option>${S.sites.map(s=>`<option value="${s.id}" ${f.site===s.id?'selected':''}>${s.name}</option>`).join('')}</select><select id="fa"><option value="">All accounts</option>${S.accounts.map(a=>`<option value="${a.id}" ${f.acc===a.id?'selected':''}>${a.name}</option>`).join('')}</select></div>
+ ${f.spec?`<div class="chip" style="margin:0 0 10px">${f.spec==='untraced'?'Showing: expenses not taken from any fund':'Showing: funds with money left'} <a href="#" id="cs" style="color:inherit">✕</a></div>`:''}
+ <div class="stats" style="grid-template-columns:1fr 1fr 1fr"><div class="stat"><b class="pos">${money(sum(live.filter(t=>t.kind==='in'),t=>t.amount))}</b><small>In</small></div><div class="stat"><b class="neg">${money(sum(live.filter(t=>t.kind==='out'),t=>t.amount))}</b><small>Out</small></div><div class="stat"><b>${rows.length}</b><small>Entries</small></div></div>
+ ${rows.map(t=>`<a class="card" href="txn.html?id=${t.id}" style="display:block;text-decoration:none;color:inherit;${t.void?'opacity:.55':''}"><div class="tabs"><div style="min-width:0"><b style="${t.void?'text-decoration:line-through':''}">${titleOf(t)}</b><br><small class="mu">${fshort(t.date)} · ${t.kind==='transfer'?'':(t.party?t.party+' · ':'')}${t.kind==='transfer'?'':t.cat}${t.site?' · '+site(t.site).name:''}</small></div><b class="${t.kind==='in'?'pos':t.kind==='out'?'neg':''}">${t.kind==='in'?'+':t.kind==='out'?'−':''}${money(t.amount)}</b></div><div style="margin-top:6px">${chipFor(t)} ${t.virtual?'<span class="chip gr" style="margin:0">From Payroll</span>':''}</div></a>`).join('')||'<div class="card" style="text-align:center" ><span class="mu">No transactions match.</span></div>'}`});
+ $('#s').oninput=e=>{f.t=e.target.value.trim().toLowerCase();const p=e.target.selectionStart;render();const n=$('#s');n.focus();n.setSelectionRange(p,p)};
+ $$('[data-k]').forEach(b=>b.onclick=()=>{f.kind=b.dataset.k;render()});$$('[data-p]').forEach(b=>b.onclick=()=>{f.per=b.dataset.p;render()});
+ $('#fc').onchange=e=>{f.cat=e.target.value;render()};$('#fs').onchange=e=>{f.site=e.target.value;render()};$('#fa').onchange=e=>{f.acc=e.target.value;render()};
+ const cs=$('#cs');if(cs)cs.onclick=e=>{e.preventDefault();f.spec='';render()};
+};
+render();
+</script></body></html>

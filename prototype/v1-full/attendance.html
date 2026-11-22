@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Attendance – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+if(Shell('attendance','payroll','Attendance','<input type="date" id="dt" style="width:auto">')){
+ $('#dt').value=q.get('d')||TODAY;
+ const render=()=>{
+  const d=$('#dt').value;
+  const rows=S.workers.filter(w=>w.active).map(w=>{const ex=S.att.find(a=>a.wid===w.id&&a.date===d);const u=ex?ex.units:0;
+   return `<tr><td><b>${w.name}</b><br><small class="mu">${w.kind==='own'?'Own · weekly':'Contract · daily'}</small></td><td><select data-w="${w.id}" data-k="u" ${ex&&ex.paid?'disabled':''}><option value="1" ${u===1?'selected':''}>Full day</option><option value="0.5" ${u===0.5?'selected':''}>Half day</option><option value="0" ${!ex?'selected':''}>Absent / not marked</option></select></td><td><select data-w="${w.id}" data-k="s" ${ex&&ex.paid?'disabled':''}>${opts(S.sites,ex?ex.site:w.site)}</select></td><td class="r">${money(ex?ex.rate:w.rate)}</td><td>${ex&&ex.paid?badge('Paid','gr'):''}</td></tr>`}).join('');
+  $('#page').innerHTML=`<div class="card tw"><p class="mu" style="margin-top:0">Mark who worked on <b>${fdate(d)}</b> and at which site. Rate is taken from each worker's profile and frozen on the day.</p><table><thead><tr><th>Worker</th><th>Attendance</th><th>Site</th><th class="r">Rate</th><th></th></tr></thead><tbody>${rows}</tbody></table><div class="mf"><button class="btn pri" id="sv">Save attendance</button></div></div>`;
+  $('#sv').onclick=()=>{
+   S.workers.forEach(w=>{const u=+$(`[data-w="${w.id}"][data-k=u]`).value,s=$(`[data-w="${w.id}"][data-k=s]`).value;
+    const ex=S.att.find(a=>a.wid===w.id&&a.date===d);if(ex&&ex.paid)return;
+    S.att=S.att.filter(a=>!(a.wid===w.id&&a.date===d));
+    if(u>0)S.att.push({id:uid('a'),wid:w.id,site:s,date:d,units:u,rate:w.rate,paid:false});});
+   save();render();toast('Attendance saved for '+fdate(d));};
+ };
+ $('#dt').onchange=render;render();
+}
+</script></body></html>

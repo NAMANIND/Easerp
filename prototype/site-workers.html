@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Site workers – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const sid=q.get('site'),s=S.sites.find(x=>x.id===sid);
+if(!s){location.href='attendance.html'}else{
+ const CY=[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']];
+ const render=()=>{
+  const as=assignsAt(sid),avail=S.workers.filter(w=>w.status==='active'&&!as.some(a=>a.worker===w.id));
+  layout({title:'Workers at '+s.name,sub:'Rate and pay cycle are set per site. The same person can be at several sites.',back:`mark.html?site=${sid}&date=${DATE}`,
+  body:(as.map(a=>`<div class="card"><div class="tabs"><b>${worker(a.worker).name}</b><span class="pill">${money(rateOn(a,TODAY))}/day · ${a.cycle}</span></div><div class="g3" style="margin-top:8px"><button class="btn sm" data-rate="${a.id}" style="width:100%">Change rate</button><button class="btn sm" data-cy="${a.id}" style="width:100%">Pay cycle</button><button class="btn sm er" data-x="${a.id}" style="width:100%">Remove</button></div></div>`).join('')||'<div class="card mu">No workers yet.</div>')+
+  `<div class="card"><b>+ Add worker to ${s.name}</b><label>Worker</label><select id="aw">${avail.map(w=>`<option value="${w.id}">${w.name}${workerSites(w.id).length?' (also at '+workerSites(w.id).map(a=>site(a.site).name).join(', ')+')':''}</option>`).join('')}<option value="new">+ New person…</option></select><div id="nw" style="display:none"><label>New worker name</label><input id="nn"></div><div class="ar"><div><label>Rate per day (₹)</label><input id="ar" type="number" min="1" inputmode="numeric"></div><div><label>Paid</label><select id="ac">${CY.map(([v,l])=>`<option value="${v}" ${v==='weekly'?'selected':''}>${l}</option>`).join('')}</select></div></div><p id="e" style="color:var(--er);min-height:1em;margin:6px 0 0"></p><button class="btn pri" id="ad">Add worker</button></div>`});
+  $$('[data-rate]').forEach(b=>b.onclick=()=>{const a=asg(b.dataset.rate);sheet('Change rate · '+worker(a.worker).name,`<p class="sub" style="margin:0">Now ${money(rateOn(a,TODAY))}/day</p><label>New rate per day (₹)</label><input name="r" type="number" min="1" inputmode="numeric"><label>Applies from</label><input name="d" type="date" value="${TODAY}"><small class="mu">Days before this date keep their old rate.</small>`,d=>{if(!(+d.r>0))return 'Enter the new rate';a.rates.push({from:d.d||TODAY,rate:+d.r});save();render();toast('Rate updated')})});
+  $$('[data-cy]').forEach(b=>b.onclick=()=>{const a=asg(b.dataset.cy);sheet('Pay cycle · '+worker(a.worker).name,radios('c',CY,a.cycle)+'<small class="mu">Applies to days marked from now on.</small>',d=>{a.cycle=d.c;save();render()})});
+  $$('[data-x]').forEach(b=>b.onclick=()=>{asg(b.dataset.x).active=false;save();render()});
+  const sel=$('#aw');sel.onchange=()=>$('#nw').style.display=sel.value==='new'?'block':'none';if(!avail.length){sel.value='new';sel.onchange()}
+  $('#ad').onclick=()=>{let w=sel.value;const r=+$('#ar').value;
+   if(w==='new'){const n=$('#nn').value.trim();if(!n){$('#e').textContent='Enter the worker\'s name';return}w=uid('w');S.workers.push({id:w,name:n,phone:'',address:'',joined:TODAY,status:'active',notes:'',payMode:'Cash'})}
+   if(!(r>0)){$('#e').textContent='Enter the daily rate for this site';return}
+   const old=S.assignments.find(a=>a.site===sid&&a.worker===w);if(old){old.active=true;old.cycle=$('#ac').value;old.rates.push({from:TODAY,rate:r})}else S.assignments.push({id:uid('as'),site:sid,worker:w,cycle:$('#ac').value,active:true,rates:[{from:'2000-01-01',rate:r}]});
+   save();render();toast('Worker added')};
+ };
+ render();
+}
+</script></body></html>

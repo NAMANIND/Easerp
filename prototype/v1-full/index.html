@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Easerp prototype – walkthrough</title><link rel="stylesheet" href="style.css"></head><body>
+<div class="sa"><b>Easerp · clickable prototype</b><span class="mu">Sample data only</span></div>
+<div class="center" style="max-width:760px;margin-top:30px">
+<h1>Full user flow walkthrough</h1>
+<p class="mu">Follow the steps in order. Everything is saved in this browser; use “Reset sample data” to start over. Use “View as” (top right in the client app) to see what each role can open.</p>
+<div class="card">
+<div class="step"><div class="num">1</div><div><b>Super admin sets up the client</b><br><span class="mu">Create a client organization, choose modules, get owner login.</span><br><a href="admin.html">Open super admin console →</a></div></div>
+<div class="step"><div class="num">2</div><div><b>Client owner logs in</b><br><span class="mu">Phone + OTP. Client “Patel Constructions” is already set up.</span><br><a href="login.html">Open client login →</a></div></div>
+<div class="step"><div class="num">3</div><div><b>Dashboard</b><br><span class="mu">Balances, receivables, worker dues, alerts.</span><br><a href="dashboard.html">Open dashboard →</a></div></div>
+<div class="step"><div class="num">4</div><div><b>Payroll</b><br><span class="mu">Mark attendance → give a walk-in advance → add bonus → weekly/daily payout with advance recovery.</span><br><a href="attendance.html">Attendance</a> · <a href="workers.html">Workers & payout</a></div></div>
+<div class="step"><div class="num">5</div><div><b>Billing</b><br><span class="mu">Customer profile → paper challan (book + bill no.) → weekly bill → PDF/print → record partial payment.</span><br><a href="customers.html">Customers & bills →</a></div></div>
+<div class="step"><div class="num">6</div><div><b>Money, expenses & fund trace</b><br><span class="mu">Money in → expense with “paid from” → open the ₹1,90,000 trace statement.</span><br><a href="money.html">Money & expenses</a> · <a href="trace.html?id=t1">Trace of ₹1,90,000</a></div></div>
+<div class="step"><div class="num">7</div><div><b>Team, roles & settings</b><br><span class="mu">Invite members, role permissions, link types list, bill template.</span><br><a href="team.html">Team</a> · <a href="settings.html">Settings</a></div></div>
+<div class="step"><div class="num">8</div><div><b>Organization report</b><br><span class="mu">Everything across payroll, billing and expenses in one place for the admin.</span><br><a href="reports.html">Open reports →</a></div></div>
+</div>
+<button class="btn" onclick="localStorage.removeItem('easerp_proto_v1');location.reload()">Reset sample data</button>
+</div></body></html>

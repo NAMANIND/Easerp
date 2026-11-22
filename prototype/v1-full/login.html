@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Login – Easerp</title><link rel="stylesheet" href="style.css"></head><body>
+<div class="center"><div class="card"><h1>Easerp</h1><p class="mu">Sign in to Patel Constructions &amp; Suppliers</p>
+<form id="f"><label>Phone number</label><input id="ph" value="98220 11111" required>
+<div id="otpbox" style="display:none"><label>OTP (sample: 123456)</label><input id="otp" value="123456"></div>
+<label>Sign in as (demo)</label><select id="role"></select>
+<p class="err" id="e"></p><button class="btn pri" style="width:100%;margin-top:8px" id="go">Send OTP</button></form></div>
+<p class="mu" style="text-align:center"><a href="index.html">← Walkthrough</a></p></div>
+<script src="app.js"></script><script>
+$('#role').innerHTML=Object.entries(ROLE).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+let sent=false;
+$('#f').onsubmit=e=>{e.preventDefault();
+ if(!sent){sent=true;$('#otpbox').style.display='block';$('#go').textContent='Verify & sign in';return}
+ if($('#otp').value!=='123456'){$('#e').textContent='Wrong OTP';return}
+ S.role=$('#role').value;save();location.href=HOME[S.role];};
+</script></body></html>

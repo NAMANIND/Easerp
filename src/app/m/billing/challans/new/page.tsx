@@ -1,0 +1,113 @@
+"use client";
+import { Suspense, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { Check, Plus, Trash2 } from "lucide-react";
+import { useBillingMutation, useCustomers } from "@/features/billing/hooks";
+import { api, ApiError } from "@/shared/api-client";
+import { isoDate } from "@/shared/dates";
+import { formatINR, toPaise } from "@/shared/money";
+import { AppBar } from "@/ui/mobile/app-bar";
+import { Avatar, ListSkeleton, Row, Section } from "@/ui/mobile/list";
+import { toast } from "@/ui/mobile/toast";
+import { Button } from "@/ui/primitives/button";
+import { Field, Input } from "@/ui/primitives/input";
+
+interface Line { name: string; qty: string; rate: string }
+const lineTotal = (l: Line) => (l.qty && l.rate ? Number(l.qty) * Number(l.rate) : 0);
+
+function Flow() {
+  const preset = useSearchParams().get("customerId");
+  const [customerId, setCustomerId] = useState<string | null>(preset);
+  const [q, setQ] = useState("");
+  const { data: customers, isLoading } = useCustomers({ q, filter: "" });
+  const customer = customers?.find((c) => c.id === customerId);
+  const next = useQuery({ queryKey: ["next-number"], queryFn: () => api.get<{ bookNo: string; billNo: string }>("/api/v1/challans/next-number"), enabled: !!customerId });
+  const [bookNo, setBookNo] = useState("");
+  const [billNo, setBillNo] = useState("");
+  const [date, setDate] = useState(isoDate());
+  const [amountOnly, setAmountOnly] = useState(true);
+  const [amount, setAmount] = useState("");
+  const [lines, setLines] = useState<Line[]>([{ name: "", qty: "1", rate: "" }]);
+  const [done, setDone] = useState<{ bookNo: string; billNo: string } | null>(null);
+  const bk = bookNo || next.data?.bookNo || "";
+  const bl = billNo || next.data?.billNo || "";
+  const total = amountOnly ? Number(amount || 0) : lines.reduce((s, l) => s + lineTotal(l), 0);
+
+  const m = useBillingMutation(() => api.post("/api/v1/challans", {
+    customerId, bookNo: bk, billNo: bl, date,
+    ...(amountOnly ? { amountOnly: toPaise(amount).toString() } : { items: lines.filter((l) => l.name && l.rate).map((l) => ({ name: l.name, qty: l.qty || "1", rate: toPaise(l.rate).toString() })) }),
+  }));
+
+  if (done) return (
+    <>
+      <AppBar title="Challan saved" />
+      <main className="flex flex-col items-center gap-6 px-6 pt-10 text-center">
+        <span className="grid size-20 place-items-center rounded-full bg-brand-soft text-brand"><Check size={40} strokeWidth={3} /></span>
+        <div><h2 className="text-2xl font-bold">Challan {done.bookNo}/{done.billNo}</h2><p className="text-muted">{customer?.name}</p></div>
+        <div className="w-full space-y-3">
+          <Button full size="lg" onClick={() => { setDone(null); setBillNo(""); setBookNo(""); setAmount(""); setLines([{ name: "", qty: "1", rate: "" }]); next.refetch(); }}>Add another for {customer?.name.split(" ")[0]}</Button>
+          <Link href={`/billing/bills/new?customerId=${customerId}`} className="block rounded-xl border border-brand/30 bg-brand-soft py-3.5 font-semibold text-brand">Make the bill</Link>
+          <Link href="/billing" className="block py-3 font-semibold text-muted">Done</Link>
+        </div>
+      </main>
+    </>
+  );
+
+  if (!customerId) return (
+    <>
+      <AppBar back title="Choose customer" />
+      <main className="space-y-4">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search customers" className="mx-4 h-11 w-[calc(100%-2rem)] rounded-xl bg-surface px-4 outline-none focus:ring-2 focus:ring-brand/30" />
+        {isLoading ? <ListSkeleton /> : (
+          <Section>{customers?.map((c) => <Row key={c.id} leading={<Avatar name={c.name} />} title={c.name} onClick={() => setCustomerId(c.id)} />)}</Section>
+        )}
+        <Link href="/billing/customers/new" className="block px-5 text-sm font-semibold text-brand">+ New customer</Link>
+      </main>
+    </>
+  );
+
+  return (
+    <>
+      <AppBar back title={customer?.name ?? "New challan"} />
+      <main className="space-y-5 px-4 pb-40 pt-2">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Book no."><Input value={bk} onChange={(e) => setBookNo(e.target.value)} inputMode="numeric" /></Field>
+          <Field label="Bill no."><Input value={bl} onChange={(e) => setBillNo(e.target.value)} inputMode="numeric" /></Field>
+        </div>
+        <Field label="Date"><Input type="date" value={date} max={isoDate()} onChange={(e) => setDate(e.target.value)} /></Field>
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-medium text-muted">{amountOnly ? "Amount" : "Items"}</p>
+          <button className="text-sm font-semibold text-brand" onClick={() => setAmountOnly(!amountOnly)}>{amountOnly ? "Add item lines" : "Amount only"}</button>
+        </div>
+        {amountOnly ? (
+          <Field><Input value={amount} onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setAmount(e.target.value)} inputMode="decimal" placeholder="₹ 0" className="h-14 text-2xl font-semibold" /></Field>
+        ) : (
+          <div className="space-y-3">
+            {lines.map((l, i) => (
+              <div key={i} className="space-y-2 rounded-card border border-border p-3">
+                <div className="flex gap-2"><Input placeholder="Item" value={l.name} onChange={(e) => setLines(lines.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
+                  {lines.length > 1 && <button aria-label="Remove line" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="grid size-12 shrink-0 place-items-center text-muted"><Trash2 size={18} /></button>}</div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input placeholder="Qty" inputMode="decimal" value={l.qty} onChange={(e) => setLines(lines.map((x, j) => j === i ? { ...x, qty: e.target.value } : x))} />
+                  <Input placeholder="Rate ₹" inputMode="decimal" value={l.rate} onChange={(e) => setLines(lines.map((x, j) => j === i ? { ...x, rate: e.target.value } : x))} />
+                </div>
+              </div>
+            ))}
+            <Button variant="outline" full onClick={() => setLines([...lines, { name: "", qty: "1", rate: "" }])}><Plus size={18} />Add item</Button>
+          </div>
+        )}
+      </main>
+      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 p-4 backdrop-blur">
+        <p className="text-center text-sm text-muted">Total <span className="font-semibold text-ink">{formatINR(BigInt(Math.round(total * 100)))}</span></p>
+        <Button full size="lg" disabled={!bk || !bl || total <= 0 || m.isPending}
+          onClick={() => m.mutate(undefined as never, { onSuccess: () => setDone({ bookNo: bk, billNo: bl }), onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>
+          Save challan
+        </Button>
+      </div>
+    </>
+  );
+}
+
+export default function NewChallan() { return <Suspense><Flow /></Suspense>; }

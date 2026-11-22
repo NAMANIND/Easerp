@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pay out – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const w=worker(q.get('id'));
+if(!w){location.href='search.html'}else{
+ const bal=balance(w.id),due=dueAmt(w.id),nd=notDue(w.id);
+ if(bal<=0){layout({title:'Pay '+w.name,back:'worker.html?id='+w.id,body:`<div class="card" style="text-align:center">Nothing to pay.<br><b>Balance ${money(bal)}</b>${bal<0?'<br><small class="mu">This worker owes an advance that will be adjusted against future days.</small>':''}</div>`})}
+ else{
+  const lp=lastPay(w.id),ls=live(w.id).filter(l=>!lp||l.date>lp.date);
+  const A=sum(ls.filter(l=>l.type==='earn'&&periodEnd(l.cycle,l.date)<=TODAY),l=>l.amt),B=sum(ls.filter(l=>l.type==='earn'&&periodEnd(l.cycle,l.date)>TODAY),l=>l.amt),
+   C=sum(ls.filter(l=>['bonus','returned','adjust'].includes(l.type)),l=>l.amt),D=sum(ls.filter(l=>l.type==='advance'),l=>l.amt),BF=bal-(A+B+C+D);
+  let opt=due>0?'due':'full',mode=w.payMode||'Cash';
+  const val=()=>opt==='due'?due:opt==='full'?bal:+($('#ca')||{}).value||0;
+  const render=()=>{
+   layout({title:'Pay '+w.name,back:'worker.html?id='+w.id,body:`
+   <div class="card"><b>How the amount is worked out</b>
+    ${BF?`<div class="ln"><span>Brought forward</span><span class="r">${money(BF)}</span></div>`:''}
+    <div class="ln"><span>Earned (due) ${lp?'<small class="mu">since '+fshort(lp.date)+'</small>':''}</span><span class="r">${money(A)}</span></div>
+    ${B?`<div class="ln"><span>Earned, upcoming (not due yet)</span><span class="r">${money(B)}</span></div>`:''}
+    ${C?`<div class="ln"><span>Bonus &amp; corrections</span><span class="r">${money(C)}</span></div>`:''}
+    ${D?`<div class="ln"><span>Advances already given</span><span class="r neg">${money(D)}</span></div>`:''}
+    <div class="ln"><b>Balance</b><b class="r">${money(bal)}</b></div></div>
+   <div class="card"><b>How much to pay?</b><div class="opt" style="margin-top:8px;display:grid;grid-template-columns:1fr">
+    ${due>0?`<label><input type="radio" name="o" value="due" ${opt==='due'?'checked':''}><span style="text-align:left">Pay what's due now · ${money(due)}</span></label>`:''}
+    <label><input type="radio" name="o" value="full" ${opt==='full'?'checked':''}><span style="text-align:left">Pay full balance · ${money(bal)}${nd?' <small>(includes upcoming)</small>':''}</span></label>
+    <label><input type="radio" name="o" value="custom" ${opt==='custom'?'checked':''}><span style="text-align:left">Custom amount</span></label></div>
+    ${opt==='custom'?`<label>Amount (₹)</label><input id="ca" type="number" min="1" max="${bal}" inputmode="numeric" value="${window._ca||''}">`:''}</div>
+   <div class="card"><label style="margin-top:0">Paid by</label>${radios('m',[['Cash','Cash'],['UPI','UPI'],['Bank','Bank']],mode)}<label>Date</label><input id="pd" type="date" value="${window._pd||TODAY}"><label>Note (optional)</label><input id="pn" value="${window._pn||''}"></div>
+   <div class="card"><b>Paid from which fund?</b><div id="wp" style="margin-top:8px"></div></div>
+   <p id="e" style="color:var(--er);min-height:1em"></p>`,
+   bar:`<button class="btn pri" id="go" style="margin:0">Confirm payment · ${money(val())}</button>`});
+   const wp=fundPicker($('#wp'),val(),{sel:window._wsel});
+   const keep=()=>{window._pd=$('#pd').value;window._pn=$('#pn').value;window._wsel=wp.sel()};
+   $$('[name=o]').forEach(r=>r.onchange=()=>{keep();window._wsel=null;opt=r.value;render()});
+   $$('[name=m]').forEach(r=>r.onchange=()=>mode=r.value);
+   const ca=$('#ca');if(ca)ca.oninput=()=>{window._ca=ca.value;$('#go').textContent='Confirm payment · '+money(val());wp.setAmount(val())};
+   $('#go').onclick=()=>{const a=val();if(!(a>0)){$('#e').textContent='Enter an amount';return}if(a>bal){$('#e').textContent='More than the balance – use Give advance instead';return}
+    if(wp.err()){$('#e').textContent=wp.err();return}
+    const id=uid('e');S.entries.push({id,worker:w.id,date:$('#pd').value||TODAY,type:'payout',amount:a,mode,note:$('#pn').value});
+    wp.picks().forEach(p=>S.links.push({id:uid('l'),parent:p.id,child:'pr_'+id,type:'lk1',amount:p.amount}));save();location.href='slip.html?id='+id};
+  };
+  render();
+ }
+}
+</script></body></html>

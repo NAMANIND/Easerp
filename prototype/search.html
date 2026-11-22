@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Search worker – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+let t='',flt='all';
+const cyc=w=>[...new Set(workerSites(w.id).map(a=>a.cycle))];
+const FL=[['all','All'],['topay','To pay'],['owes','Owes advance'],['weekly','Weekly'],['daily','Daily'],['monthly','Monthly'],...S.sites.map(s=>['s:'+s.id,s.name]),['left','Left']];
+const match=w=>{if(t&&!(w.name+w.phone).toLowerCase().includes(t))return false;
+ if(flt==='left')return w.status==='left';if(w.status==='left')return false;
+ if(flt==='topay')return dueAmt(w.id)>0;if(flt==='owes')return balance(w.id)<0;
+ if(['weekly','daily','monthly'].includes(flt))return cyc(w).includes(flt);
+ if(flt.startsWith('s:'))return workerSites(w.id).some(a=>a.site===flt.slice(2));return true};
+const render=()=>{
+ const act=S.workers.filter(w=>w.status==='active'),due=sum(act,w=>dueAmt(w.id)),owed=sum(act,w=>Math.max(0,-balance(w.id)));
+ const ws=S.workers.filter(match).sort((a,b)=>dueAmt(b.id)-dueAmt(a.id)||a.name.localeCompare(b.name));
+ layout({title:'Search worker',back:'payroll.html',body:`
+ <a class="card" href="due.html" style="display:block;text-decoration:none;color:inherit"><div class="tabs"><div><small class="mu">To pay now</small><br><b style="font-size:24px">${money(due)}</b></div><div style="text-align:right"><small class="mu">Workers owe us</small><br><b style="font-size:18px">${money(owed)}</b></div></div><small style="color:var(--ac)">See payments due →</small></a>
+ <input id="s" placeholder="Search by name or phone…" value="${t}" autocomplete="off" style="margin-bottom:10px">
+ <div class="chips">${FL.map(([k,l])=>`<button data-f="${k}" class="${flt===k?'on':''}">${l}</button>`).join('')}</div>
+ <div id="l">${ws.map(w=>{const d=dueAmt(w.id),b=balance(w.id);return `<a class="big" style="min-height:0;padding:14px 16px" href="worker.html?id=${w.id}"><div class="tabs"><b style="font-size:18px">${w.name}</b>${d>0?`<span class="chip ok" style="margin:0">To pay ${money(d)}</span>`:b<0?`<span class="chip er" style="margin:0">Owes ${money(-b)}</span>`:`<span class="chip gr" style="margin:0">${w.status==='left'?'Left':'Settled'}</span>`}</div><small>${workerSites(w.id).map(a=>site(a.site).name+' · '+a.cycle).join('  |  ')||'No site yet'}</small></a>`}).join('')||'<p class="sub">No worker found.</p>'}</div>
+ <div class="card"><label style="margin-top:0">Add a new worker</label><div class="ar"><input id="nn" placeholder="Name"><button class="btn sm" id="na" style="width:100%">Add</button></div><small class="mu">Then give them a site and rate under their Details tab.</small></div>`});
+ const inp=$('#s');inp.oninput=e=>{t=e.target.value.trim().toLowerCase();const p=e.target.selectionStart;render();const n=$('#s');n.focus();n.setSelectionRange(p,p)};
+ $$('[data-f]').forEach(b=>b.onclick=()=>{flt=b.dataset.f;render()});
+ $('#na').onclick=()=>{const n=$('#nn').value.trim();if(!n)return;const id=uid('w');S.workers.push({id,name:n,phone:'',address:'',joined:TODAY,status:'active',notes:'',payMode:'Cash'});save();location.href='worker.html?id='+id+'&tab=details'};
+};
+render();
+</script></body></html>

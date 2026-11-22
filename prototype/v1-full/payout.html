@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payout – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const w=W(q.get('id'));
+if(Shell('workers','payroll','Payout'+(w?' – '+w.name:''),`<a class="btn" href="worker.html?id=${q.get('id')}">← Back</a>`)&&w){
+ if(!canPay()){$('#page').innerHTML='<div class="card empty"><h3>No access</h3><p>Only Owner or Accountant can pay out.</p></div>';}
+ else{
+  const att=unpaidAtt(w.id).sort((a,b)=>a.date.localeCompare(b.date)),bon=S.entries.filter(e=>e.wid===w.id&&e.type==='bonus'&&!e.paid),advs=S.entries.filter(e=>e.wid===w.id&&e.type==='advance'&&e.recovered<e.amount).sort((a,b)=>a.date.localeCompare(b.date));
+  const gross=sum(att,a=>a.units*a.rate),bn=sum(bon,e=>e.amount),adv=advOut(w.id),tot=gross+bn;
+  if(tot<=0)$('#page').innerHTML='<div class="card empty">Nothing to pay out yet. Mark attendance first.</div>';
+  else{
+   $('#page').innerHTML=`<div class="two"><div class="card tw"><h2>Earnings to settle</h2><p class="mu" style="margin-top:0">${w.kind==='own'?'Own-company worker – weekly settlement':'Contract worker – daily settlement'}</p><table><tbody>${att.map(a=>`<tr><td>${fdate(a.date)} · ${SITE(a.site)}</td><td class="r">${a.units} × ${money(a.rate)}</td><td class="r">${money(a.units*a.rate)}</td></tr>`).join('')}${bon.map(e=>`<tr><td>Bonus – ${e.note||''}</td><td></td><td class="r">${money(e.amount)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan=2>Total earned</td><td class="r">${money(tot)}</td></tr></tfoot></table></div>
+   <form class="card" id="f"><h2>Payout</h2><p class="mu" style="margin-top:0">Advances outstanding: <b>${money(adv)}</b>${advs.map(a=>`<br><small>${fdate(a.date)} · ${a.note||'advance'} · ${money(a.amount-a.recovered)}</small>`).join('')}</p>
+   <label>Recover from advances (₹)</label><input id="rec" type="number" min="0" max="${Math.min(adv,tot)}" value="${Math.min(adv,tot)}"><label>Pay from account</label><select id="acc">${opts(S.accounts,'acc1')}</select>
+   <div class="card" style="margin:12px 0;background:var(--bg)"><div class="ch"><span>Total earned</span><b>${money(tot)}</b></div><div class="ch"><span>− Advance recovered</span><b id="r2"></b></div><div class="ch"><h3>Net to pay</h3><h3 id="net"></h3></div></div>
+   <input name="amount" id="amt" type="hidden"><div id="fp"></div><p class="err" id="e"></p><button class="btn pri" style="width:100%">Confirm payout</button></form></div>`;
+   $('#fp').innerHTML=fundPicker();const f=$('#f');
+   const upd=()=>{const r=Math.max(0,Math.min(+$('#rec').value||0,adv,tot)),n=tot-r;$('#r2').textContent=money(r);$('#net').textContent=money(n);const a=$('#amt');a.value=n;a.dispatchEvent(new Event('input'))};
+   autoFund(f);$('#rec').oninput=upd;upd();
+   f.onsubmit=e=>{e.preventDefault();const r=Math.max(0,Math.min(+$('#rec').value||0,adv,tot)),net=tot-r;
+    const fr=readFund(f,net);if(fr.err){$('#e').textContent=fr.err;return}
+    if(net>0){moneyOut({amount:net,acc:$('#acc').value,cat:'Payroll',party:w.name,site:w.site,note:`${w.kind==='own'?'Weekly':'Daily'} payout`,src:'payout'},fr.picks)}
+    att.forEach(a=>a.paid=true);bon.forEach(e=>e.paid=true);let rem=r;advs.forEach(a=>{const x=Math.min(rem,a.amount-a.recovered);a.recovered+=x;rem-=x});
+    S.payouts.push({id:uid('p'),wid:w.id,date:TODAY,from:att.length?att[0].date:TODAY,to:att.length?att[att.length-1].date:TODAY,gross,bonus:bn,recovered:r,net});
+    save();toast('Payout recorded – '+money(net)+' paid');setTimeout(()=>location.href='worker.html?id='+w.id,700);};
+  }
+ }
+}
+</script></body></html>

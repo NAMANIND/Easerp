@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payroll – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const done=S.sites.filter(s=>{const t=siteStatus(s.id,TODAY);return t.total&&t.marked===t.total}).length;
+const act=S.workers.filter(w=>w.status==='active'),toPay=sum(act,w=>dueAmt(w.id)),n=act.filter(w=>dueAmt(w.id)>0).length;
+layout({title:'Payroll',sub:'Choose one',back:'index.html',body:`
+<a class="big" href="attendance.html"><b>Mark attendance</b><small>Pick a site, then mark who came</small><br><span class="chip ${done===S.sites.length?'ok':''}">Today: ${done} of ${S.sites.length} sites marked</span></a>
+<a class="big" href="search.html"><b>Search worker</b><small>Dues, attendance, advance, bonus, pay out</small><br><span class="chip ${n?'':'ok'}">${n} to pay now · ${money(toPay)}</span></a>
+<div class="g2"><a class="btn" href="due.html">Payments due</a><a class="btn" href="summary.html">Payroll summary</a></div>
+<p style="text-align:center"><a class="link" href="settings.html">Payroll settings</a></p>`});
+</script></body></html>

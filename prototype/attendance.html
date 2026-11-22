@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Attendance – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+let date=DATE;
+const render=()=>{
+ const rs=S.attendance.filter(r=>r.date===date),c=k=>rs.filter(r=>r.status===k).length;
+ const lab=date===TODAY?'Today':date===ago(1)?'Yesterday':'';
+ layout({step:'Mark attendance · Step 1 of 3',title:'Which site?',back:'payroll.html',body:`
+ <div class="dt"><button id="pv">‹</button><div class="d">${lab?lab+' · ':''}${fdate(date)}<input type="date" id="dt" value="${date}" style="position:absolute;opacity:0;width:1px;height:1px"></div><button id="nx">›</button></div>
+ <div class="tabs" style="margin:-6px 0 14px"><small class="mu">${date>TODAY?'⚠ Future date':''}</small><a class="link" href="#" id="cd">Pick another date</a></div>
+ <div class="stats"><div class="stat"><b>${c('present')}</b><small>Present</small></div><div class="stat"><b>${c('half')}</b><small>Half day</small></div><div class="stat"><b>${c('absent')}</b><small>Absent</small></div></div>
+ ${S.sites.map(s=>{const st=siteStatus(s.id,date),done=st.total>0&&st.marked===st.total;return `<a class="big" href="mark.html?site=${s.id}&date=${date}"><b>${s.name}</b><small>${s.sub}</small><br><span class="chip ${done?'ok':''}">${done?'✓ All marked':st.marked?st.marked+' of '+st.total+' marked':'Not marked · '+st.total+' workers'}</span></a>`}).join('')}
+ <a class="btn" href="muster.html">Monthly attendance sheet</a>
+ <div class="card" style="margin-top:12px"><label style="margin-top:0">Add a new site</label><div class="ar"><input id="ns" placeholder="Site name"><button class="btn sm" id="as" style="width:100%">Add</button></div></div>`});
+ $('#pv').onclick=()=>{date=addDays(date,-1);render()};$('#nx').onclick=()=>{date=addDays(date,1);render()};
+ $('#cd').onclick=e=>{e.preventDefault();$('#dt').showPicker?$('#dt').showPicker():$('#dt').click()};$('#dt').onchange=e=>{date=e.target.value||TODAY;render()};
+ $('#as').onclick=()=>{const n=$('#ns').value.trim();if(!n)return;S.sites.push({id:uid('s'),name:n,sub:''});save();render()};
+};
+render();
+</script></body></html>

@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Money – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+if(Shell('money','money','Money & expenses','<button class="btn" id="in">+ Money in</button><button class="btn pri" id="out">+ New expense</button>')){
+ let flt='all';
+ const render=()=>{
+  const rows=[...S.txns].filter(t=>flt==='all'||t.dir===flt).sort((a,b)=>b.date.localeCompare(a.date));
+  $('#page').innerHTML=`<div class="grid">${S.accounts.map(a=>`<div class="kpi"><div class="l">${a.name}</div><div class="v">${money(accBal(a))}</div></div>`).join('')}<div class="kpi"><div class="l">Unspent money-in (traceable)</div><div class="v">${money(sum(S.txns.filter(t=>t.dir==='in'),t=>left(t.id)))}</div></div></div>
+  <div class="card tw"><div class="ch"><h2>All money movements</h2><select id="fl" style="width:auto"><option value="all">All</option><option value="in" ${flt==='in'?'selected':''}>Money in</option><option value="out" ${flt==='out'?'selected':''}>Money out</option></select></div>
+  <table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Site</th><th>Account</th><th class="r">Amount</th><th>Fund trace</th></tr></thead><tbody>${rows.map(t=>{
+   const from=S.links.filter(l=>l.child===t.id&&!l.void).map(l=>`${T(l.parent).party||T(l.parent).cat} ${money(l.amount)}`);
+   const tr=t.dir==='in'?`<a href="trace.html?id=${t.id}">${money(left(t.id))} left · view</a>`:from.length?`<small>Paid from ${from.join(', ')}</small>`:badge('General funds','gr');
+   return `<tr><td>${fdate(t.date)}</td><td>${t.note||''}<br><small class="mu">${t.party||''}</small></td><td>${t.cat}</td><td>${t.site?SITE(t.site):'—'}</td><td>${ACC(t.acc)}</td><td class="r ${t.dir==='in'?'pos':'neg'}"><b>${t.dir==='in'?'+':'−'}${money(t.amount)}</b></td><td>${tr}</td></tr>`}).join('')}</tbody></table></div>`;
+  $('#fl').onchange=e=>{flt=e.target.value;render()};
+ };
+ const expense=()=>modal('New expense',`<label>Amount (₹)</label><input name="amount" type="number" min="1" required><div class="fl"><div><label>Category</label><select name="cat">${CATS.map(c=>`<option>${c}</option>`).join('')}</select></div><div><label>Site</label><select name="site"><option value="">— none —</option>${opts(S.sites)}</select></div></div><label>Paid to</label><input name="party" placeholder="e.g. Om Cement Depot"><label>Note</label><input name="note" placeholder="What was it for?"><label>Paid from account</label><select name="acc">${opts(S.accounts,'acc2')}</select>${fundPicker()}`,(d,f)=>{
+   const r=readFund(f,+d.amount);if(r.err)return r.err;
+   moneyOut({amount:+d.amount,acc:d.acc,cat:d.cat,party:d.party,site:d.site,note:d.note||d.cat},r.picks);save();render();toast(r.picks.length?'Expense saved and linked to its source':'Expense saved under general funds');},'Save expense');
+ $('#in').onclick=()=>modal('Money in',`<label>Amount (₹)</label><input name="amount" type="number" min="1" required><label>Received from</label><input name="party" required placeholder="e.g. Gupta Associates"><div class="fl"><div><label>Type</label><select name="cat"><option>Project advance</option><option>Loan</option><option>Other income</option></select></div><div><label>Into account</label><select name="acc">${opts(S.accounts,'acc2')}</select></div></div><label>Site (optional)</label><select name="site"><option value="">— none —</option>${opts(S.sites)}</select><label>Note</label><input name="note">`,d=>{
+  S.txns.push({id:uid('t'),date:TODAY,dir:'in',amount:+d.amount,acc:d.acc,cat:d.cat,party:d.party,site:d.site,note:d.note||d.cat,src:'manual'});save();render();toast('Money in recorded – you can now pick it as a source for expenses');});
+ $('#out').onclick=expense;render();
+ if(q.get('new')==='expense')expense();
+}
+</script></body></html>

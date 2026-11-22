@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bill – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const b=S.bills.find(x=>x.id===q.get('id'));
+if(Shell('customers','billing',b?'Bill '+b.no:'Bill',b?`<a class="btn" href="customer.html?id=${b.cid}">← Customer</a><button class="btn" id="wa">Share on WhatsApp</button><button class="btn pri" onclick="window.print()">Print / save PDF</button>`:'')&&b){
+ $('#page').innerHTML=billHTML(b);
+ $('#wa').onclick=()=>toast('Prototype: would open WhatsApp with the bill PDF');
+}
+</script></body></html>

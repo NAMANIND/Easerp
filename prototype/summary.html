@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payroll summary – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+let per='week';
+const range=()=>{const lwe=lastWeekEnd(),ms=TODAY.slice(0,7)+'-01',lm=iso(new Date(+TODAY.slice(0,4),+TODAY.slice(5,7)-2,1));
+ return {week:[addDays(lwe,1),TODAY,'This week'],last:[addDays(lwe,-6),lwe,'Last week'],month:[ms,TODAY,'This month'],lmonth:[lm,addDays(ms,-1),'Last month']}[per]};
+const render=()=>{
+ const [from,to,lab]=range(),inR=d=>d>=from&&d<=to;
+ const rows=S.workers.map(w=>{const L=live(w.id).filter(l=>inR(l.date)),att=S.attendance.filter(r=>r.worker===w.id&&inR(r.date));
+  return {w,days:sum(att,r=>r.units),earn:sum(L.filter(l=>l.type==='earn'),l=>l.amt),extra:sum(L.filter(l=>['bonus','returned','adjust'].includes(l.type)),l=>l.amt),adv:sum(L.filter(l=>l.type==='advance'),l=>-l.amt),paid:sum(L.filter(l=>l.type==='payout'),l=>-l.amt),bal:balance(w.id)}}).filter(r=>r.days||r.earn||r.extra||r.adv||r.paid);
+ const bySite={};S.attendance.filter(r=>inR(r.date)).forEach(r=>bySite[r.site]=(bySite[r.site]||0)+rAmt(r));
+ layout({title:'Payroll summary',sub:`${lab} · ${fshort(from)} – ${fshort(to)}`,back:'payroll.html',body:`
+ <div class="chips">${[['week','This week'],['last','Last week'],['month','This month'],['lmonth','Last month']].map(([k,l])=>`<button data-p="${k}" class="${per===k?'on':''}">${l}</button>`).join('')}</div>
+ <div class="stats"><div class="stat"><b>${money(sum(rows,r=>r.earn+r.extra))}</b><small>Earned</small></div><div class="stat"><b>${money(sum(rows,r=>r.adv))}</b><small>Advances</small></div><div class="stat"><b>${money(sum(rows,r=>r.paid))}</b><small>Paid</small></div></div>
+ <div class="card"><b>Cost by site</b>${Object.entries(bySite).map(([s,v])=>`<div class="ln"><span>${site(s).name}</span><b>${money(v)}</b></div>`).join('')||'<br><small class="mu">No attendance in this period</small>'}</div>
+ <div class="card sheetw"><b>By worker</b><table class="sheet" style="width:100%;margin-top:8px"><thead><tr><th>Worker</th><th>Days</th><th>Earned</th><th>Advance</th><th>Paid</th><th>Balance now</th></tr></thead><tbody>${rows.map(r=>`<tr><td><a href="worker.html?id=${r.w.id}" style="color:inherit">${r.w.name}</a></td><td>${r.days}</td><td>${money(r.earn+r.extra)}</td><td>${money(r.adv)}</td><td>${money(r.paid)}</td><td><b>${money(r.bal)}</b></td></tr>`).join('')}</tbody></table></div>
+ <button class="btn noprint" onclick="window.print()">Print / save PDF</button>`});
+ $$('[data-p]').forEach(b=>b.onclick=()=>{per=b.dataset.p;render()});
+};
+render();
+</script></body></html>

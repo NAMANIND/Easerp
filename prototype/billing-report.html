@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Billing report – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+let per='month';
+const lm=iso(new Date(+TODAY.slice(0,4),+TODAY.slice(5,7)-2,1)).slice(0,7);
+const inP=d=>per==='all'||(per==='month'&&d.startsWith(TODAY.slice(0,7)))||(per==='last'&&d.startsWith(lm));
+const bars=(arr,tot)=>arr.map(([k,v])=>`<div class="ln"><span style="flex:1">${k}<div style="height:8px;background:var(--bd);border-radius:5px;margin-top:4px;overflow:hidden"><i style="display:block;height:100%;width:${Math.round(v/(tot||1)*100)}%;background:var(--ac)"></i></div></span><b class="r">${money(v)}</b></div>`).join('');
+const render=()=>{
+ const bills=S.bills.filter(b=>!b.void&&inP(b.date)),unb=S.challans.filter(c=>c.status!=='billed'&&!c.void&&inP(c.date)),rec=S.receipts.filter(r=>!r.void&&inP(r.date));
+ const sales=sum(bills,b=>calcBill(b).total)+sum(unb,c=>c.amount),coll=sum(rec,r=>r.amount);
+ const byC={};bills.forEach(b=>byC[b.cust.name]=(byC[b.cust.name]||0)+calcBill(b).total);unb.forEach(c=>byC[cust(c.cid).name]=(byC[cust(c.cid).name]||0)+c.amount);
+ const byI={};bills.forEach(b=>b.items.forEach(i=>byI[i.d]=(byI[i.d]||0)+i.qty*i.rate));unb.forEach(c=>c.items.forEach(i=>byI[i.d]=(byI[i.d]||0)+i.qty*i.rate));
+ const docs=S.customers.flatMap(c=>custCalc(c.id).docs.filter(d=>d.amount-d.paid>.5)),dy=d=>Math.round((new Date(TODAY)-new Date(d.due))/864e5);
+ layout({title:'Billing report',back:'billing.html',body:`
+ <div class="chips">${[['month','This month'],['last','Last month'],['all','All time']].map(([k,l])=>`<button data-p="${k}" class="${per===k?'on':''}">${l}</button>`).join('')}</div>
+ <div class="stats"><div class="stat"><b>${money(sales)}</b><small>Sales</small></div><div class="stat"><b class="pos">${money(coll)}</b><small>Collected</small></div><div class="stat"><b class="neg">${money(sum(docs,d=>d.amount-d.paid))}</b><small>Outstanding now</small></div></div>
+ <div class="card"><b>Sales by customer</b>${bars(Object.entries(byC).sort((a,b)=>b[1]-a[1]),sales)||'<br><small class="mu">Nothing</small>'}</div>
+ <div class="card"><b>Top items</b>${bars(Object.entries(byI).sort((a,b)=>b[1]-a[1]).slice(0,6),sales)||'<br><small class="mu">Nothing</small>'}</div>
+ ${(()=>{const g=bills.filter(b=>b.mode==='gst').map(b=>calcBill(b));return g.length?`<div class="card"><b>GST on bills (${g.length} tax invoice${g.length===1?'':'s'})</b><div class="ln"><span>Taxable value</span><b>${money(sum(g,x=>x.taxable))}</b></div><div class="ln"><span>CGST</span><b>${money(sum(g,x=>x.cgst))}</b></div><div class="ln"><span>SGST</span><b>${money(sum(g,x=>x.sgst))}</b></div><div class="ln"><span>IGST</span><b>${money(sum(g,x=>x.igst))}</b></div><div class="ln"><b>Total GST charged</b><b>${money(sum(g,x=>x.taxTotal))}</b></div></div>`:''})()}
+ <div class="card"><b>Money still to receive (aging)</b>${[['Not yet due',d=>dy(d)<=0],['1–15 days late',d=>dy(d)>0&&dy(d)<=15],['16–30 days late',d=>dy(d)>15&&dy(d)<=30],['Over 30 days late',d=>dy(d)>30]].map(([l,f])=>`<div class="ln"><span>${l}</span><b>${money(sum(docs.filter(f),d=>d.amount-d.paid))}</b></div>`).join('')}</div>
+ <button class="btn noprint" onclick="window.print()">Print / save PDF</button>`});
+ $$('[data-p]').forEach(b=>b.onclick=()=>{per=b.dataset.p;render()});
+};
+render();
+</script></body></html>

@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Worker – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const w=W(q.get('id'));
+if(Shell('workers','payroll',w?w.name:'Worker',`<a class="btn" href="workers.html">← Workers</a>`)&&w){
+ const render=()=>{
+  const b=wBal(w.id),att=unpaidAtt(w.id).sort((a,c)=>a.date.localeCompare(c.date)),ent=S.entries.filter(e=>e.wid===w.id).sort((a,c)=>c.date.localeCompare(a.date)),po=S.payouts.filter(p=>p.wid===w.id);
+  $('#page').innerHTML=`<div class="grid"><div class="kpi"><div class="l">Type</div><div class="v" style="font-size:16px">${w.kind==='own'?'Own · weekly pay':'Contract · daily pay'}</div><div class="s">${money(w.rate)}/day · ${SITE(w.site)}</div></div>
+  <div class="kpi"><div class="l">Earned, unpaid</div><div class="v">${money(earned(w.id))}</div><div class="s">+ ${money(bonusDue(w.id))} bonus</div></div>
+  <div class="kpi"><div class="l">Advance to recover</div><div class="v">${money(advOut(w.id))}</div></div>
+  <div class="kpi"><div class="l">Balance</div><div class="v ${b>=0?'pos':'neg'}">${money(Math.abs(b))}</div><div class="s">${b>=0?'we owe worker':'worker owes us'}</div></div></div>
+  <div class="card"><div class="ch"><h2>Actions</h2><div class="ta"><button class="btn" id="adv">Give advance / money today</button><button class="btn" id="bon">Add bonus</button>${canPay()?`<a class="btn pri" href="payout.html?id=${w.id}">Pay out →</a>`:'<span class="mu"><small>Payout needs Owner/Accountant</small></span>'}</div></div><p class="mu" style="margin:0">A worker asking for money today is recorded as an advance; it shows here and is recovered at payout.</p></div>
+  <div class="two"><div class="card tw"><h2>Unpaid attendance</h2><table><thead><tr><th>Date</th><th>Site</th><th class="r">Days</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${att.map(a=>`<tr><td>${fdate(a.date)}</td><td>${SITE(a.site)}</td><td class="r">${a.units}</td><td class="r">${money(a.rate)}</td><td class="r">${money(a.units*a.rate)}</td></tr>`).join('')||'<tr><td colspan=5 class="mu">Nothing unpaid</td></tr>'}</tbody></table></div>
+  <div class="card tw"><h2>Advances & bonuses</h2><table><thead><tr><th>Date</th><th>Type</th><th>Note</th><th class="r">Amount</th><th>Status</th></tr></thead><tbody>${ent.map(e=>`<tr><td>${fdate(e.date)}</td><td>${e.type==='advance'?badge('Advance','wn'):badge('Bonus','ok')}</td><td>${e.note||''}</td><td class="r">${money(e.amount)}</td><td>${e.type==='advance'?(e.recovered>=e.amount?badge('Recovered','gr'):e.recovered?badge(money(e.amount-e.recovered)+' left','wn'):badge('Pending','er')):(e.paid?badge('Paid','gr'):badge('With next payout'))}</td></tr>`).join('')||'<tr><td colspan=5 class="mu">None</td></tr>'}</tbody></table></div></div>
+  <div class="card tw"><h2>Payout history</h2><table><thead><tr><th>Date</th><th>Period</th><th class="r">Earned</th><th class="r">Bonus</th><th class="r">Advance recovered</th><th class="r">Paid</th></tr></thead><tbody>${po.map(p=>`<tr><td>${fdate(p.date)}</td><td>${fdate(p.from)} – ${fdate(p.to)}</td><td class="r">${money(p.gross)}</td><td class="r">${money(p.bonus)}</td><td class="r">${money(p.recovered)}</td><td class="r"><b>${money(p.net)}</b></td></tr>`).join('')||'<tr><td colspan=6 class="mu">No payouts yet</td></tr>'}</tbody></table></div>`;
+  $('#adv').onclick=()=>modal('Give advance to '+w.name,`<label>Amount (₹)</label><input name="amount" type="number" min="1" required><label>Note</label><input name="note" placeholder="e.g. asked for money today"><label>Paid from account</label><select name="acc">${opts(S.accounts,'acc1')}</select>${fundPicker()}`,(d,f)=>{
+   const r=readFund(f,+d.amount);if(r.err)return r.err;
+   const t=moneyOut({amount:+d.amount,acc:d.acc,cat:'Payroll',party:w.name,site:w.site,note:'Advance'+(d.note?' – '+d.note:''),src:'entry'},r.picks);
+   S.entries.push({id:uid('e'),wid:w.id,date:TODAY,type:'advance',amount:+d.amount,note:d.note,recovered:0,txn:t});save();render();toast('Advance recorded');});
+  $('#bon').onclick=()=>modal('Add bonus for '+w.name,`<label>Amount (₹)</label><input name="amount" type="number" min="1" required><label>Note</label><input name="note" placeholder="e.g. Diwali bonus">`,d=>{
+   S.entries.push({id:uid('e'),wid:w.id,date:TODAY,type:'bonus',amount:+d.amount,note:d.note,paid:false});save();render();toast('Bonus added – paid with next payout');});
+ };
+ render();
+}
+</script></body></html>

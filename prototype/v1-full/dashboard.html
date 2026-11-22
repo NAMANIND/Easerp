@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dashboard – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+if(Shell('dashboard','reports','Dashboard','<a class="btn" href="attendance.html">Mark attendance</a><a class="btn" href="challan-new.html">New challan</a><a class="btn pri" href="money.html?new=expense">New expense</a>')){
+ const cash=sum(S.accounts,accBal),rec=sum(S.customers,c=>due(c.id)),pay=sum(S.workers,w=>Math.max(wBal(w.id),0)),adv=sum(S.workers,w=>advOut(w.id));
+ const m=S.txns.filter(t=>t.date.startsWith('2026-11')),inn=sum(m.filter(t=>t.dir==='in'),t=>t.amount),out=sum(m.filter(t=>t.dir==='out'),t=>t.amount);
+ const open=S.challans.filter(c=>c.status==='open'),unt=S.txns.filter(t=>t.dir==='out'&&!traced(t)),inflows=S.txns.filter(t=>t.dir==='in'&&left(t.id)>0);
+ $('#page').innerHTML=`<div class="grid">
+ <div class="kpi"><div class="l">Cash + bank</div><div class="v">${money(cash)}</div><div class="s">${S.accounts.map(a=>a.name+' '+money(accBal(a))).join(' · ')}</div></div>
+ <div class="kpi"><div class="l">To receive from customers</div><div class="v">${money(rec)}</div><div class="s">${S.customers.filter(c=>due(c.id)>0).length} customers owe</div></div>
+ <div class="kpi"><div class="l">Workers to be paid</div><div class="v">${money(pay)}</div><div class="s">${money(adv)} advances out</div></div>
+ <div class="kpi"><div class="l">This month</div><div class="v"><span class="pos">${money(inn)}</span> / <span class="neg">${money(out)}</span></div><div class="s">money in / money out</div></div></div>
+ <div class="two"><div class="card"><h2>Needs attention</h2>
+  <div class="step"><div><b>${open.length} challans not yet billed</b> · ${money(sum(open,c=>c.amount))}<br><a href="customers.html">Create weekly bills →</a></div></div>
+  <div class="step"><div><b>${money(adv)} advances outstanding</b><br><a href="workers.html">Recover at next payout →</a></div></div>
+  <div class="step"><div><b>${unt.length} expenses have no “paid from” source</b> · ${money(sum(unt,t=>t.amount))}<br><a href="money.html">Review →</a></div></div>
+  ${inflows.map(t=>`<div class="step"><div><b>${money(left(t.id))} still unspent</b> from ${t.party||t.cat}<br><a href="trace.html?id=${t.id}">See how it was spent →</a></div></div>`).join('')}</div>
+ <div class="card"><div class="ch"><h2>Recent money</h2><a href="money.html">All →</a></div><table><tbody>${[...S.txns].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,7).map(t=>`<tr><td>${fdate(t.date)}</td><td>${t.note||t.cat}<br><small class="mu">${t.party||t.cat}</small></td><td class="r ${t.dir==='in'?'pos':'neg'}">${t.dir==='in'?'+':'−'}${money(t.amount)}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+</script></body></html>

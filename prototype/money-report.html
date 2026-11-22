@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Money report – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+let per='month';
+const lm=iso(new Date(+TODAY.slice(0,4),+TODAY.slice(5,7)-2,1)).slice(0,7);
+const inP=d=>per==='all'||(per==='month'&&d.startsWith(TODAY.slice(0,7)))||(per==='last'&&d.startsWith(lm));
+const bars=(arr,tot)=>arr.map(([k,v])=>`<div class="ln"><span style="flex:1">${k}<div style="height:8px;background:var(--bd);border-radius:5px;margin-top:4px;overflow:hidden"><i style="display:block;height:100%;width:${Math.round(v/tot*100)}%;background:var(--ac)"></i></div></span><b class="r">${money(v)}</b></div>`).join('');
+const by=(a,k)=>{const o={};a.forEach(t=>o[k(t)]=(o[k(t)]||0)+t.amount);return Object.entries(o).sort((x,y)=>y[1]-x[1])};
+const render=()=>{
+ const tx=allTx().filter(t=>!t.void&&inP(t.date)),ins=tx.filter(t=>t.kind==='in'),outs=tx.filter(t=>t.kind==='out'),I=sum(ins,t=>t.amount),O=sum(outs,t=>t.amount);
+ const allIn=allTx().filter(t=>t.kind==='in'&&!t.void);
+ layout({title:'Money report',back:'expenses.html',body:`
+ <div class="chips">${[['month','This month'],['last','Last month'],['all','All time']].map(([k,l])=>`<button data-p="${k}" class="${per===k?'on':''}">${l}</button>`).join('')}</div>
+ <div class="stats"><div class="stat"><b class="pos">${money(I)}</b><small>Money in</small></div><div class="stat"><b class="neg">${money(O)}</b><small>Money out</small></div><div class="stat"><b>${money(I-O)}</b><small>Net</small></div></div>
+ <div class="card"><b>Spent by category</b>${bars(by(outs,t=>t.cat),O||1)||'<br><small class="mu">Nothing</small>'}</div>
+ <div class="card"><b>Spent by site</b>${bars(by(outs,t=>t.site?site(t.site).name:'No site'),O||1)||'<br><small class="mu">Nothing</small>'}</div>
+ <div class="card"><b>Top payees</b>${bars(by(outs.filter(t=>t.party),t=>t.party).slice(0,6),O||1)||'<br><small class="mu">Nothing</small>'}</div>
+ ${contractNames().length?`<div class="card"><b>By contract</b>${contractNames().map(n=>{const s=contractStats(n);return `<a class="ln" href="contract.html?name=${encodeURIComponent(n)}" style="text-decoration:none;color:inherit"><span>${n}<br><small class="mu">${s.funds.length} fund${s.funds.length===1?'':'s'} · received ${money(s.received)}</small></span><span class="r">${money(s.spent)} spent<br><small class="pos">${money(s.left)} left</small></span></a>`}).join('')}</div>`:''}
+ <div class="card"><b>Funds and where they went</b>${allIn.map(t=>`<a class="ln" href="txn.html?id=${t.id}" style="text-decoration:none;color:inherit"><span>${wName(t)}<br><small class="mu">${fshort(t.date)} · received ${money(t.amount)}</small></span><span class="r">${money(spentOf(t.id))} spent<br><small class="pos">${money(leftOf(t.id))} left</small></span></a>`).join('')}</div>
+ <div class="card"><div class="ln"><span>Expenses not linked to any money-in</span><b class="r">${money(sum(allTx().filter(t=>t.kind==='out'&&!t.void),t=>t.amount-coveredOf(t.id)))}</b></div><div class="ln"><span>Credit purchases still to pay</span><b class="r">${money(sum(S.payables,p=>p.amount-paidOf(p)))}</b></div></div>
+ <button class="btn noprint" onclick="window.print()">Print / save PDF</button>`});
+ $$('[data-p]').forEach(b=>b.onclick=()=>{per=b.dataset.p;render()});
+};
+render();
+</script></body></html>

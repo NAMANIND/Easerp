@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pay slip – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+const e=S.entries.find(x=>x.id===q.get('id')),w=e&&worker(e.worker);
+if(!e){location.href='search.html'}else{
+ const prev=S.entries.filter(x=>x.worker===w.id&&x.type==='payout'&&!x.void&&x.id!==e.id&&x.date<=e.date&&x.id<e.id).sort((a,b)=>b.date.localeCompare(a.date))[0];
+ const L=live(w.id).filter(l=>l.date<=e.date&&(!prev||l.date>prev.date)&&l.ref!==e.id);
+ const before=balanceAt(w.id,e.date)+e.amount-0; const after=balanceAt(w.id,e.date);
+ layout({step:'Paid',body:`<div class="tick">✓</div><h1 style="text-align:center">${money(e.amount)} paid</h1><p class="sub" style="text-align:center">${w.name} · ${e.mode} · ${fdate(e.date)}</p>
+ <div class="card"><b>Pay slip</b><small class="mu"> · ${S.org}</small>
+ ${prev?`<div class="ln"><span>Since last payout</span><span class="r">${fshort(prev.date)}</span></div>`:''}
+ ${L.map(l=>`<div class="ln"><span>${fshort(l.date)} · ${l.label}</span><span class="r ${l.amt>0?'pos':'neg'}">${l.amt>0?'+':''}${money(l.amt)}</span></div>`).join('')}
+ <div class="ln"><b>Balance before this payment</b><b class="r">${money(before)}</b></div>
+ <div class="ln"><b>Paid now</b><b class="r neg">−${money(e.amount)}</b></div>
+ <div class="ln"><b>Balance after</b><b class="r">${money(after)}</b></div>${e.note?`<small class="mu">Note: ${e.note}</small>`:''}</div>
+ <div class="g2 noprint"><button class="btn" onclick="window.print()">Print slip</button><button class="btn" id="sh">Share on WhatsApp</button></div>`,
+ bar:`<a class="btn pri" href="worker.html?id=${w.id}" style="margin:0">Done</a>`});
+ $('#sh').onclick=()=>toast('Prototype: would send the slip to WhatsApp');
+}
+</script></body></html>

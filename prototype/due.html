@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payments due – Easerp</title><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script><script>
+let flt='all';
+const render=()=>{
+ const all=S.workers.filter(w=>w.status==='active'&&dueAmt(w.id)>0).sort((a,b)=>dueAmt(b.id)-dueAmt(a.id));
+ const cy=w=>[...new Set(workerSites(w.id).map(a=>a.cycle))];
+ const ws=all.filter(w=>flt==='all'||cy(w).includes(flt));
+ layout({title:'Payments due',sub:`${ws.length} worker${ws.length===1?'':'s'} · ${money(sum(ws,w=>dueAmt(w.id)))} in total`,back:'payroll.html',body:`
+ <div class="chips">${[['all','All'],['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']].map(([k,l])=>`<button data-f="${k}" class="${flt===k?'on':''}">${l}</button>`).join('')}</div>
+ ${ws.map(w=>{const dl=live(w.id).filter(l=>l.type==='earn'&&periodEnd(l.cycle,l.date)<=TODAY&&l.date>(lastPay(w.id)?lastPay(w.id).date:'0')).length;
+  return `<div class="card"><div class="tabs"><div><b style="font-size:18px">${w.name}</b><br><small class="mu">${cy(w).join(', ')} · ${dl} day${dl===1?'':'s'} since last payout${advSince(w.id)?' · advance '+money(advSince(w.id)):''}</small></div><b style="font-size:20px">${money(dueAmt(w.id))}</b></div><div class="g2" style="margin-top:10px"><a class="btn sm" href="worker.html?id=${w.id}" style="width:100%">Open profile</a><a class="btn sm pri" href="pay.html?id=${w.id}" style="width:100%">Pay now</a></div></div>`}).join('')||'<div class="card empty mu" style="text-align:center">Nobody is due right now 🎉</div>'}`});
+ $$('[data-f]').forEach(b=>b.onclick=()=>{flt=b.dataset.f;render()});
+};
+render();
+</script></body></html>
