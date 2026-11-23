@@ -9,7 +9,7 @@ export interface MoneySummary {
   today: { in: string; out: string };
 }
 export interface Txn {
-  id: string; direction: "IN" | "OUT" | "TRANSFER"; amount: string; date: string; note: string | null;
+  id: string; direction: "IN" | "OUT" | "TRANSFER"; amount: string; date: string; /** When it was saved. */ createdAt: string; note: string | null;
   counterpartyName: string | null; source: "MANUAL" | "PAYROLL" | "BILLING" | "PAYABLE" | "TRANSFER";
   voidedAt: string | null; voidReason: string | null;
   account: { id: string; name: string }; toAccount: { id: string; name: string } | null; category: { id: string; name: string } | null;
@@ -20,9 +20,9 @@ export interface Txn {
 export interface Fund {
   id: string; txnId: string; name: string | null; type: string; finished: boolean; spent: string; remaining: string; spentPct: number;
   contract: { id: string; name: string } | null;
-  txn: { amount: string; date: string; counterpartyName: string | null; account: { name: string } };
+  txn: { amount: string; date: string; createdAt: string; counterpartyName: string | null; account: { id: string; name: string } };
 }
-export interface FundStatement { fund: { id: string; name: string | null; type: string; contract: { id: string; name: string } | null }; source: Fund["txn"] & { id: string }; received: string; spent: string; remaining: string; spentPct: number; expenses: { id: string; amount: string; date: string; counterpartyName: string | null; category: { name: string } | null; note: string | null }[]; untraced: { count: number; amount: string } }
+export interface FundStatement { fund: { id: string; name: string | null; type: string; contract: { id: string; name: string } | null }; source: Fund["txn"] & { id: string }; received: string; spent: string; remaining: string; spentPct: number; expenses: { id: string; amount: string; date: string; createdAt: string; counterpartyName: string | null; category: { name: string } | null; note: string | null }[]; untraced: { count: number; amount: string } }
 export interface Payable { id: string; partyName: string; amount: string; billDate: string; dueDate: string | null; status: "OPEN" | "PARTIAL" | "PAID" | "VOID"; paid: string; remaining: string; ageDays: number; overdue: boolean; category: { name: string } | null }
 
 export const FUND_TYPES = [
@@ -35,6 +35,9 @@ export interface Contract { id: string; name: string; status?: "ACTIVE" | "CLOSE
 export interface TxnDetail extends Txn {
   amount: string; contractId: string | null; siteId: string | null;
   payable: { id: string; partyName: string } | null;
+  groupId?: string | null;
+  /** Other parts of the same payment when it was taken from several accounts. */
+  group?: { id: string; amount: string; voidedAt: string | null; account: { id: string; name: string } }[];
   asParent: { id: string; voidedAt: string | null }[];
   asChild: { id: string; amount: string | null; voidedAt: string | null; parent: { id: string; counterpartyName: string | null; fund: { id: string; name: string | null } | null }; linkType: { name: string } }[];
 }
@@ -45,11 +48,11 @@ export interface ContractDetail {
   received: string; spent: string; left: string;
   funds: { id: string; txnId: string; name: string | null; type: string; date: string; amount: string; voided: boolean; spent: string; remaining: string; finished: boolean }[];
   spentByCategory: { categoryId: string | null; name: string; spent: string }[];
-  expenses: { linkId: string; fundTxnId: string; amountFromFund: string | null; id: string; date: string; amount: string; note: string | null; counterpartyName: string | null; category: { id: string; name: string } | null }[];
+  expenses: { linkId: string; fundTxnId: string; amountFromFund: string | null; id: string; date: string; createdAt: string; amount: string; note: string | null; counterpartyName: string | null; category: { id: string; name: string } | null }[];
 }
 export interface PayableDetail extends Payable {
   note: string | null; site: { name: string } | null;
-  payments: { id: string; date: string; amount: string; reference: string | null; note: string | null; voidedAt: string | null; account: { id: string; name: string } }[];
+  payments: { id: string; date: string; createdAt: string; amount: string; reference: string | null; note: string | null; voidedAt: string | null; account: { id: string; name: string } }[];
 }
 export interface RankRow { key: string | null; name: string; amount: string }
 export interface MoneyReport {
@@ -59,7 +62,7 @@ export interface MoneyReport {
   contracts: { id: string; name: string; received: string; spent: string; left: string }[];
   funds: { id: string; name: string | null; type: string; contract: string | null; date: string; amount: string; spent: string; remaining: string; spentPct: number }[];
   traced: string;
-  untraced: { count: number; amount: string; items: { id: string; date: string; amount: string; counterpartyName: string | null; category: { name: string } | null }[] };
+  untraced: { count: number; amount: string; items: { id: string; date: string; createdAt: string; amount: string; counterpartyName: string | null; category: { name: string } | null }[] };
   payables: { count: number; outstanding: string; overdue: number; items: { id: string; partyName: string; remaining: string; ageDays: number; overdue: boolean }[] };
 }
 export interface TxnFilters { direction?: string; chip?: string; q?: string; from?: string; to?: string; categoryId?: string; accountId?: string; siteId?: string }

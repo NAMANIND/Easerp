@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Statement } from "@/features/billing/types";
 import { useSettings } from "@/features/settings/hooks";
-import { shortDate } from "@/shared/dates";
+import { dateTime, shortDate } from "@/shared/dates";
 import { formatINR } from "@/shared/money";
 import { useMe } from "@/shared/use-me";
 
@@ -75,7 +75,7 @@ export function StatementDocument({ s, business }: { s: Statement; business: Sta
         <tbody>
           {s.entries.map((e, i) => (
             <tr key={i}>
-              <td>{shortDate(e.date)}</td><td>{e.label}</td>
+              <td>{dateTime(e.date, e.createdAt)}</td><td>{e.label}</td>
               <td className="r">{BigInt(e.debit) > 0n ? inr(e.debit) : ""}</td><td className="r">{BigInt(e.credit) > 0n ? inr(e.credit) : ""}</td><td className="r">{inr(e.balance)}</td>
             </tr>
           ))}

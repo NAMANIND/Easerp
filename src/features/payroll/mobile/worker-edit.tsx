@@ -6,10 +6,11 @@ import { toPaise } from "@/shared/money";
 import { Amount } from "@/ui/mobile/money";
 import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
+import { SitePicker } from "@/features/money/mobile/pickers";
 import { Chip } from "@/ui/primitives/chip";
 import { Field, Input } from "@/ui/primitives/input";
 import { Sheet } from "@/ui/primitives/sheet";
-import { usePayrollMutation, useSites } from "../hooks";
+import { usePayrollMutation } from "../hooks";
 import type { PayCycle, WorkerDetail } from "../types";
 
 const errMsg = (e: unknown) => (e instanceof ApiError ? (e.fields ? Object.values(e.fields)[0]! : e.message) : "Could not save");
@@ -72,7 +73,6 @@ export function SiteAssignmentSheet({ workerId, siteId, current, open, onClose }
   workerId: string; siteId?: string; open: boolean; onClose: () => void;
   current?: { siteName: string; cycle: PayCycle; ratePerDay: string | null; active: boolean };
 }) {
-  const { data: sites } = useSites();
   const [site, setSite] = useState(siteId ?? "");
   const [cycle, setCycle] = useState<PayCycle>(current?.cycle ?? "DAILY");
   const [rate, setRate] = useState(current?.ratePerDay ? String(Number(current.ratePerDay) / 100) : "");
@@ -87,7 +87,7 @@ export function SiteAssignmentSheet({ workerId, siteId, current, open, onClose }
       <div className="space-y-5">
         {isNew && !siteId && (
           <div><p className="mb-2 text-sm font-medium text-muted">Site</p>
-            <div className="flex flex-wrap gap-2">{sites?.map((s) => <Chip key={s.id} active={site === s.id} onClick={() => setSite(s.id)}>{s.name}</Chip>)}</div></div>
+            <SitePicker value={site} onChange={setSite} /></div>
         )}
         <div><p className="mb-2 text-sm font-medium text-muted">Paid</p><div className="flex gap-2">{CYCLES.map(([v, l]) => <Chip key={v} active={cycle === v} onClick={() => setCycle(v)}>{l}</Chip>)}</div></div>
         <Field label="Rate per day (₹)"><Input value={rate} inputMode="decimal" onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setRate(e.target.value)} /></Field>

@@ -6,7 +6,7 @@ import { openEntry } from "@/features/money/entry-store";
 import { useContract, useMoneyMutation } from "@/features/money/hooks";
 import { fundTypeLabel } from "@/features/money/types";
 import { api, ApiError } from "@/shared/api-client";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { useMe } from "@/shared/use-me";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Badge, ListSkeleton, Row, Section } from "@/ui/mobile/list";
@@ -69,7 +69,7 @@ export default function ContractPage({ params }: { params: Promise<{ id: string 
 
           <Section title="Expenses taken from it">
             {d.expenses.length === 0 ? <Row chevron={false} title="Nothing spent yet" /> : d.expenses.map((e) => (
-              <Row key={e.linkId} chevron={false} title={e.counterpartyName ?? e.category?.name ?? "Expense"} subtitle={`${shortDate(e.date)}${e.category ? ` · ${e.category.name}` : ""}`} trailing={<Amount paise={e.amountFromFund ?? e.amount} tone="out" className="font-semibold" />} />
+              <Row key={e.linkId} chevron={false} title={e.counterpartyName ?? e.category?.name ?? "Expense"} subtitle={`${dateTime(e.date, e.createdAt)}${e.category ? ` · ${e.category.name}` : ""}`} trailing={<Amount paise={e.amountFromFund ?? e.amount} tone="out" className="font-semibold" />} />
             ))}
           </Section>
 

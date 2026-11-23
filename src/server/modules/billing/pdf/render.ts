@@ -18,7 +18,7 @@ export async function renderBillPdf(ctx: TenantCtx, id: string, copy: CopyChoice
   const [logo, signature] = await Promise.all([loadImageForPdf(ctx, bill.supplierSnapshot?.logoId), loadImageForPdf(ctx, bill.supplierSnapshot?.signatureId)]);
   const data: PdfBill = {
     logo, signature,
-    number: bill.number, type: bill.type, date: new Date(bill.date).toISOString(), dueDate: bill.dueDate ? new Date(bill.dueDate).toISOString() : "", taxMode: bill.taxMode,
+    number: bill.number, type: bill.type, date: new Date(bill.date).toISOString(), createdAt: bill.createdAt ? new Date(bill.createdAt).toISOString() : null, dueDate: bill.dueDate ? new Date(bill.dueDate).toISOString() : "", taxMode: bill.taxMode,
     templateKey: bill.templateKey as TemplateKey, accentColor: bill.accentColor, placeOfSupply: bill.placeOfSupply, reverseCharge: bill.reverseCharge,
     poNo: bill.poNo, vehicleNo: bill.vehicleNo, ewayBillNo: bill.ewayBillNo,
     supplier: bill.supplierSnapshot, buyer: bill.buyerSnapshot, shipTo: bill.shipToSnapshot ?? null, items: bill.items.map((i: Record<string, any>) => ({ ...i, qty: String(i.qty), gstRate: i.gstRate == null ? null : String(i.gstRate), discountPct: i.discountPct == null ? null : String(i.discountPct), rate: String(i.rate), taxable: String(i.taxable), tax: String(i.tax), amount: String(i.amount) })), hsnSummary: bill.hsnSummary.map((h: Record<string, any>) => ({ ...h, gstRate: Number(h.gstRate), taxable: String(h.taxable), cgst: String(h.cgst), sgst: String(h.sgst), igst: String(h.igst), tax: String(h.tax) })),

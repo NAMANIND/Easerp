@@ -16,7 +16,7 @@ export async function createChallan(ctx: TenantCtx, input: z.infer<typeof create
 
   const items = input.items
     ? input.items.map((i) => ({ ...i, amount: i.amount ?? roundDiv(i.rate * qtyMilli(i.qty), 1000n) }))
-    : [{ name: "Amount", qty: "1", unit: "nos", rate: input.amountOnly!, amount: input.amountOnly! }];
+    : [{ name: "Amount", qty: "1", unit: "pcs", rate: input.amountOnly!, amount: input.amountOnly! }];
   const total = items.reduce((s, i) => s + i.amount, 0n);
 
   try {

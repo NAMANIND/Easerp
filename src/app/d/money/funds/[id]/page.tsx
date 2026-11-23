@@ -7,7 +7,7 @@ import { openEntry } from "@/features/money/entry-store";
 import { useFundStatement } from "@/features/money/hooks";
 import { fundStatementText, shareText } from "@/features/money/share";
 import { fundTypeLabel } from "@/features/money/types";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { useMe } from "@/shared/use-me";
 import { Amount } from "@/ui/mobile/money";
 import { toast } from "@/ui/mobile/toast";
@@ -27,7 +27,7 @@ export default function FundPage({ params }: { params: Promise<{ id: string }> }
     <>
       <PrintStyles />
       <Link href="/money/funds" className="no-print mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ChevronLeft size={16} />Funds</Link>
-      <PageHeader title={title} description={s ? `${fundTypeLabel(s.fund.type)} · received ${shortDate(s.source.date)}${s.source.counterpartyName ? ` from ${s.source.counterpartyName}` : ""} · ${s.source.account.name}` : undefined}
+      <PageHeader title={title} description={s ? `${fundTypeLabel(s.fund.type)} · received ${dateTime(s.source.date, s.source.createdAt)}${s.source.counterpartyName ? ` from ${s.source.counterpartyName}` : ""} · ${s.source.account.name}` : undefined}
         actions={s && <div className="no-print flex gap-2">
           {can("money:add") && !finished && <Button size="sm" onClick={() => openEntry({ fundTxnId: s.source.id })}>Spend from this fund</Button>}
           {can("money:add") && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil size={14} />Edit</Button>}
@@ -50,7 +50,7 @@ export default function FundPage({ params }: { params: Promise<{ id: string }> }
       <Panel title="Where this fund was spent" className="mt-6">
         <DataTable rows={s?.expenses} loading={isLoading} empty="Nothing has been spent from this fund yet."
           columns={[
-            { key: "date", header: "Date", cell: (e) => <span className="text-muted">{shortDate(e.date)}</span> },
+            { key: "date", header: "Date", cell: (e) => <span className="text-muted">{dateTime(e.date, e.createdAt)}</span> },
             { key: "what", header: "Spent on", cell: (e) => <div><p className="font-medium">{e.counterpartyName ?? e.category?.name ?? "Expense"}</p><p className="text-xs text-muted">{[e.counterpartyName ? e.category?.name : null, e.note].filter(Boolean).join(" · ")}</p></div> },
             { key: "amt", header: "From this fund", align: "right", cell: (e) => <Amount paise={e.amount} tone="out" className="font-semibold" /> },
           ]} />

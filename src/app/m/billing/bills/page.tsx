@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 import { useBillsList } from "@/features/billing/hooks";
 import { BillBadge } from "@/features/billing/mobile/bill-badge";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Avatar, EmptyState, ListSkeleton, Row, Section } from "@/ui/mobile/list";
 import { Amount } from "@/ui/mobile/money";
@@ -29,7 +29,7 @@ export default function AllBillsPage() {
           <Section>
             {data.map((b) => (
               <Row key={b.id} href={`/billing/bills/${b.id}`} leading={<Avatar name={b.customer.name} />} title={b.customer.name}
-                subtitle={<span className="flex items-center gap-2">{b.number} · {shortDate(b.date)} <BillBadge bill={b} /></span>}
+                subtitle={<span className="flex items-center gap-2">{b.number} · {dateTime(b.date, b.createdAt)} <BillBadge bill={b} /></span>}
                 trailing={<div><Amount paise={b.total} className={`font-semibold ${b.status === "VOID" ? "line-through opacity-50" : ""}`} />
                   {b.payment && b.payment.status !== "paid" && b.status === "ACTIVE" && <p className="text-xs text-muted">due <Amount paise={b.payment.outstanding} /></p>}</div>} />
             ))}

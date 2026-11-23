@@ -45,6 +45,8 @@ export interface LedgerEntry {
   debit: bigint;
   credit: bigint;
   balance: bigint;
+  /** When the entry was saved (null for the opening balance). */
+  createdAt: Date | null;
 }
 export interface Statement {
   customerId: string;
@@ -77,19 +79,19 @@ export function buildStatement(book: Book, defaultCreditDays: number, today: Dat
   const creditDays = book.customer.creditDays ?? defaultCreditDays;
   const t0 = startOfUtcDay(today);
 
-  interface Raw { key: string; kind: LedgerDoc["kind"]; id: string | null; label: string; date: Date; dueDate: Date; total: bigint; seq: number; unbilled: boolean }
+  interface Raw { key: string; kind: LedgerDoc["kind"]; id: string | null; label: string; date: Date; dueDate: Date; total: bigint; seq: number; unbilled: boolean; createdAt: Date | null }
   const raws: Raw[] = [];
   if (book.customer.openingBalance > 0n) {
     // old dues pre-date everything recorded here: date them on or before the earliest document
     const earliest = [...book.challans.map((c) => c.date), ...book.bills.map((b) => b.date), ...book.payments.map((p) => p.date)];
     const date = new Date(Math.min(+startOfUtcDay(book.customer.createdAt), ...earliest.map(Number)));
-    raws.push({ key: "opening", kind: "opening", id: null, label: "Opening balance", date, dueDate: addDays(date, creditDays), total: book.customer.openingBalance, seq: -1, unbilled: false });
+    raws.push({ key: "opening", kind: "opening", id: null, label: "Opening balance", date, dueDate: addDays(date, creditDays), total: book.customer.openingBalance, seq: -1, unbilled: false, createdAt: null });
   }
   for (const c of book.challans) {
-    raws.push({ key: docKey({ kind: "challan", id: c.id }), kind: "challan", id: c.id, label: `Challan ${c.bookNo}/${c.billNo}`, date: c.date, dueDate: addDays(c.date, creditDays), total: c.total, seq: +c.createdAt, unbilled: true });
+    raws.push({ key: docKey({ kind: "challan", id: c.id }), kind: "challan", id: c.id, label: `Challan ${c.bookNo}/${c.billNo}`, date: c.date, dueDate: addDays(c.date, creditDays), total: c.total, seq: +c.createdAt, unbilled: true, createdAt: c.createdAt });
   }
   for (const b of book.bills) {
-    raws.push({ key: docKey({ kind: "bill", id: b.id }), kind: "bill", id: b.id, label: `Bill ${b.number}`, date: b.date, dueDate: b.dueDate, total: b.total, seq: +b.createdAt, unbilled: false });
+    raws.push({ key: docKey({ kind: "bill", id: b.id }), kind: "bill", id: b.id, label: `Bill ${b.number}`, date: b.date, dueDate: b.dueDate, total: b.total, seq: +b.createdAt, unbilled: false, createdAt: b.createdAt });
   }
 
   // paid per document from stored allocations (allocations pointing at documents that no longer count are ignored)
@@ -131,8 +133,8 @@ export function buildStatement(book: Book, defaultCreditDays: number, today: Dat
 
   // chronological ledger with a running balance
   const events: Omit<LedgerEntry, "balance">[] = [
-    ...raws.map((r) => ({ date: r.date, kind: r.kind, id: r.id, label: r.label, debit: r.total, credit: 0n })),
-    ...book.payments.map((p) => ({ date: p.date, kind: "payment" as const, id: p.id, label: `Payment (${p.mode.toLowerCase()})${p.reference ? " " + p.reference : ""}`, debit: 0n, credit: p.amount })),
+    ...raws.map((r) => ({ date: r.date, kind: r.kind, id: r.id, label: r.label, debit: r.total, credit: 0n, createdAt: r.createdAt })),
+    ...book.payments.map((p) => ({ date: p.date, kind: "payment" as const, id: p.id, label: `Payment (${p.mode.toLowerCase()})${p.reference ? " " + p.reference : ""}`, debit: 0n, credit: p.amount, createdAt: p.createdAt })),
   ].sort((a, b) => +a.date - +b.date || rank(a.kind) - rank(b.kind));
   let running = 0n;
   const entries = events.map((e) => ({ ...e, balance: (running += e.debit - e.credit) }));

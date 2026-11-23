@@ -60,7 +60,7 @@ function Flow() {
     customerId, bookNo: bk, billNo: bl, date,
     paperOnly,
     attachmentId: photo ?? undefined,
-    ...(amountOnly ? { amountOnly: toPaise(amount).toString() } : { items: lines.filter((l) => l.name && l.rate).map((l) => ({ name: l.name, qty: l.qty || "1", unit: l.unit || "nos", rate: toPaise(l.rate).toString() })) }),
+    ...(amountOnly ? { amountOnly: toPaise(amount).toString() } : { items: lines.filter((l) => l.name && l.rate).map((l) => ({ name: l.name, qty: l.qty || "1", unit: l.unit || "pcs", rate: toPaise(l.rate).toString() })) }),
     ...(received && Number(recAmount) > 0 ? { receivedNow: { amount: toPaise(recAmount).toString(), mode: recMode, accountId: account } } : {}),
   }));
 
@@ -137,11 +137,11 @@ function Flow() {
             <Field label="Amount received (₹)"><Input value={recAmount} onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setRecAmount(e.target.value)} inputMode="decimal" placeholder="0" /></Field>
             <div className="flex flex-wrap gap-2">{MODES.map(([v, l]) => <Chip key={v} active={recMode === v} onClick={() => { setRecMode(v); setRecAccount(""); }}>{l}</Chip>)}</div>
             <div className="flex flex-wrap gap-2">{accounts?.map((a) => <Chip key={a.id} active={account === a.id} onClick={() => setRecAccount(a.id)}>{a.name}</Chip>)}</div>
-            <p className="text-xs text-muted">It becomes a fund in Expenses and clears this challan first.</p>
+            <p className="text-xs text-muted">It becomes a fund in Finances and clears this challan first.</p>
           </div>
         )}
       </main>
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 p-4 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] pt-3 backdrop-blur">
         <p className="text-center text-sm text-muted">Total <span className="font-semibold text-ink">{formatINR(BigInt(Math.round(total * 100)))}</span></p>
         <Button full size="lg" disabled={!bk || !bl || total <= 0 || m.isPending || (received && (!(Number(recAmount) > 0) || !account))}
           onClick={() => m.mutate(undefined as never, { onSuccess: () => setDone({ bookNo: bk, billNo: bl }), onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>

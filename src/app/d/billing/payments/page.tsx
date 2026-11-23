@@ -8,7 +8,7 @@ import { usePaymentPages } from "@/features/billing/desktop/lists";
 import { PaymentDialog } from "@/features/billing/desktop/payment-dialog";
 import { useBillingMutation } from "@/features/billing/hooks";
 import { api, ApiError } from "@/shared/api-client";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { ReasonModal } from "@/ui/admin/reason-modal";
 import { DataTable, PageHeader, Panel } from "@/ui/desktop/page";
 import { LoadMore } from "@/ui/desktop/paging";
@@ -42,7 +42,7 @@ export default function PaymentsPage() {
         </div>
         <DataTable rows={list.items} loading={list.isLoading} empty="No payments in this period."
           columns={[
-            { key: "d", header: "Date", cell: (p) => <span className={p.voidedAt ? "text-muted line-through" : ""}>{shortDate(p.date)}</span> },
+            { key: "d", header: "Date", cell: (p) => <span className={p.voidedAt ? "text-muted line-through" : ""}>{dateTime(p.date, p.createdAt)}</span> },
             { key: "c", header: "Customer", cell: (p) => <Link href={`/billing/customers/${p.customer.id}`} className="font-medium hover:text-brand">{p.customer.name}</Link> },
             { key: "m", header: "Mode", cell: (p) => <Pill tone="gray">{p.mode}</Pill> },
             { key: "r", header: "Reference", cell: (p) => <span className="text-muted">{p.reference ?? "—"}</span> },

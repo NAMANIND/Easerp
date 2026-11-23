@@ -1,11 +1,12 @@
 "use client";
+import { Can } from "@/ui/can";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { BillStatusPill, FilterTabs, downloadCsv, rupees, useDebounced } from "@/features/billing/desktop/common";
 import { useBillPages } from "@/features/billing/desktop/lists";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { DataTable, PageHeader, Panel } from "@/ui/desktop/page";
 import { LoadMore } from "@/ui/desktop/paging";
 import { Amount } from "@/ui/mobile/money";
@@ -24,7 +25,7 @@ export default function BillsPage() {
       <PageHeader title="Bills" description={data ? `${data.length}${hasMore ? "+" : ""} shown · ₹${(Number(outstanding) / 100).toLocaleString("en-IN")} outstanding` : undefined}
         actions={<>
           <Button size="sm" variant="outline" disabled={!data?.length} onClick={() => downloadCsv("bills.csv", ["Bill", "Customer", "Date", "Due", "Status", "Total", "Outstanding"], (data ?? []).map((b) => [b.number, b.customer.name, b.date.slice(0, 10), b.dueDate.slice(0, 10), b.status === "VOID" ? "Void" : b.payment?.status ?? "", rupees(b.total), b.payment && b.status === "ACTIVE" ? rupees(b.payment.outstanding) : "0.00"]))}>Export CSV</Button>
-          <Link href="/billing/bills/new"><Button size="sm"><Plus size={16} />Make bill</Button></Link>
+          <Can p="billing:bill"><Link href="/billing/bills/new"><Button size="sm"><Plus size={16} />Make bill</Button></Link></Can>
         </>} />
       <Panel>
         <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
@@ -35,7 +36,7 @@ export default function BillsPage() {
           columns={[
             { key: "n", header: "Bill", cell: (b) => <div><p className="font-medium">{b.number}</p><p className="text-xs text-muted">{b.type === "GST_INVOICE" ? "GST invoice" : "Simple bill"}</p></div> },
             { key: "c", header: "Customer", cell: (b) => b.customer.name },
-            { key: "d", header: "Date", cell: (b) => <span className="text-muted">{shortDate(b.date)}</span> },
+            { key: "d", header: "Date", cell: (b) => <span className="text-muted">{dateTime(b.date, b.createdAt)}</span> },
             { key: "due", header: "Due", cell: (b) => <span className="text-muted">{shortDate(b.dueDate)}</span> },
             { key: "s", header: "Status", cell: (b) => <BillStatusPill bill={b} /> },
             { key: "o", header: "Outstanding", align: "right", cell: (b) => b.payment && b.status === "ACTIVE" && BigInt(b.payment.outstanding) > 0n ? <Amount paise={b.payment.outstanding} /> : <span className="text-muted">—</span> },

@@ -23,7 +23,7 @@ export interface PdfImage { data: Buffer; format: "png" | "jpg" }
 export interface PdfBill {
   /** Company logo and signature, loaded by the renderer; either can be missing. */
   logo?: PdfImage | null; signature?: PdfImage | null;
-  number: string; type: "GST_INVOICE" | "SIMPLE"; date: string; dueDate: string; taxMode: "NONE" | "CGST_SGST" | "IGST";
+  number: string; type: "GST_INVOICE" | "SIMPLE"; date: string; /** When the bill was saved. */ createdAt?: string | null; dueDate: string; taxMode: "NONE" | "CGST_SGST" | "IGST";
   templateKey: TemplateKey; accentColor: string; placeOfSupply: string | null; reverseCharge: boolean;
   poNo: string | null; vehicleNo: string | null; ewayBillNo: string | null;
   supplier: { name: string; address?: string | null; gstin?: string | null; stateCode?: string | null; pan?: string | null; phone?: string | null; email?: string | null; bankDetails?: string | null; upiId?: string | null };
@@ -37,6 +37,16 @@ export interface PdfBill {
 }
 
 const inr = (p: string | bigint) => formatINR(p, { decimals: true });
+const IST = "Asia/Kolkata";
+const istDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: IST });
+/** The bill date, plus the time it was saved when that was the same day. */
+export function fmtDateTime(date: string, createdAt?: string | null): string {
+  const day = fmtDate(date);
+  if (!createdAt) return day;
+  const saved = new Date(createdAt);
+  if (istDay(saved) !== date.slice(0, 10)) return day;
+  return `${day}, ${saved.toLocaleTimeString("en-IN", { timeZone: IST, hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?([ap])m/i, (_, x: string) => ` ${x.toLowerCase()}m`)}`;
+}
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 
 /** One layout, three looks. `classic` = ruled table, `modern` = accent header band, `compact` = dense, smaller type. */
@@ -73,7 +83,7 @@ export function BillDocument({ bill, copies }: { bill: PdfBill; copies: CopyLabe
             <View style={s.row}>
               <View style={{ flex: 1 }}>
                 <Text style={s.title}>{gst ? "TAX INVOICE" : "BILL"}</Text>
-                <Text style={[s.muted, { marginTop: 2 }]}>No. {bill.number} · {fmtDate(bill.date)}{bill.dueDate ? ` · Due ${fmtDate(bill.dueDate)}` : ""}</Text>
+                <Text style={[s.muted, { marginTop: 2 }]}>No. {bill.number} · {fmtDateTime(bill.date, bill.createdAt)}{bill.dueDate ? ` · Due ${fmtDate(bill.dueDate)}` : ""}</Text>
               </View>
               <View style={{ alignItems: "flex-end" }}>
                 {bill.logo && <Image src={bill.logo} style={{ height: t === "compact" ? 24 : 34, width: 130, objectFit: "contain", objectPositionX: "right", marginBottom: 4 }} />}

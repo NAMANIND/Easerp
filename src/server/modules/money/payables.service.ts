@@ -43,7 +43,7 @@ export async function getPayable(ctx: TenantCtx, id: string) {
   const payments = await ctx.db.moneyTxn.findMany({
     where: { payableId: id },
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-    select: { id: true, date: true, amount: true, reference: true, note: true, voidedAt: true, account: { select: { id: true, name: true } } },
+    select: { id: true, date: true, createdAt: true, amount: true, reference: true, note: true, voidedAt: true, account: { select: { id: true, name: true } } },
   });
   return { ...withBal!, payments };
 }

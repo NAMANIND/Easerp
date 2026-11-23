@@ -19,9 +19,9 @@ export type { FundBalance };
 
 // ── queries ─────────────────────────────────────────────────────────────────
 /** Remaining balance of each fund (money-in txn) that still has money, oldest first. */
-export async function fundsWithBalance(tx: Tx, opts: { contractId?: string | null } = {}): Promise<FundBalance[]> {
+export async function fundsWithBalance(tx: Tx, opts: { contractId?: string | null; accountId?: string } = {}): Promise<FundBalance[]> {
   const funds = await tx.fund.findMany({
-    where: { finishedAt: null, txn: { voidedAt: null }, ...(opts.contractId ? { contractId: opts.contractId } : {}) },
+    where: { finishedAt: null, txn: { voidedAt: null, ...(opts.accountId ? { accountId: opts.accountId } : {}) }, ...(opts.contractId ? { contractId: opts.contractId } : {}) },
     include: { txn: { select: { id: true, amount: true, date: true, createdAt: true } } },
   });
   funds.sort((a, b) => +a.txn.date - +b.txn.date || +a.txn.createdAt - +b.txn.createdAt);
@@ -60,6 +60,8 @@ interface Common {
   attachmentId?: string | null;
   source?: TxnSource;
   sourceId?: string | null;
+  /** Ties entries saved together as one payment from several accounts. */
+  groupId?: string | null;
 }
 
 function assertPositive(amount: bigint) {
@@ -100,12 +102,15 @@ export async function postMoneyOut(
   const mode = input.funds ?? "auto";
   let parts: { fundTxnId: string; amount: bigint }[] = [];
   if (mode === "auto") {
-    parts = spillAcrossFunds(input.amount, await fundsWithBalance(tx, { contractId: input.contractId })).parts;
+    // Only funds held in the account being paid from: money can't be traced to a fund that sits in another account.
+    parts = spillAcrossFunds(input.amount, await fundsWithBalance(tx, { contractId: input.contractId, accountId: input.accountId })).parts;
   } else if (mode !== "none") {
     const total = mode.reduce((s, p) => s + p.amount, 0n);
     if (total > input.amount) throw new AppError("FUND_EXHAUSTED", "Funds picked add up to more than the amount");
     for (const p of mode) {
       assertPositive(p.amount);
+      const held = await tx.moneyTxn.findFirst({ where: { id: p.fundTxnId }, select: { accountId: true, account: { select: { name: true } } } });
+      if (held && held.accountId !== input.accountId) throw new AppError("VALIDATION", `That fund is held in ${held.account.name}, so it can only pay from ${held.account.name}`, { funds: "A fund can only pay from the account that holds it" });
       if ((await fundRemaining(tx, p.fundTxnId)) < p.amount) throw new AppError("FUND_EXHAUSTED", "A chosen fund does not have enough left");
     }
     parts = mode;
@@ -150,6 +155,7 @@ const base = (ctx: TenantCtx, i: Common) => ({
   attachmentId: i.attachmentId ?? null,
   source: i.source ?? "MANUAL",
   sourceId: i.sourceId ?? null,
+  groupId: i.groupId ?? null,
   createdById: ctx.user.id,
 });
 

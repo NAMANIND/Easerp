@@ -3,7 +3,7 @@ import { use } from "react";
 import { Printer, Share2 } from "lucide-react";
 import { useSlip } from "@/features/payroll/hooks";
 import { entryLabel, shareText, slipText } from "@/features/payroll/statement-text";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Badge, ListSkeleton } from "@/ui/mobile/list";
 import { Amount } from "@/ui/mobile/money";
@@ -20,7 +20,7 @@ export default function SlipPage({ params }: { params: Promise<{ id: string }> }
 
   async function share() {
     if (!s) return;
-    const res = await shareText(`Pay slip ${s.slipNo}`, slipText({ business: s.business.name, slipNo: s.slipNo, date: s.date, worker: s.worker.name, lines: s.lines, balanceBefore: s.balanceBefore, amountPaid: s.amountPaid, balanceAfter: s.balanceAfter }));
+    const res = await shareText(`Pay slip ${s.slipNo}`, slipText({ business: s.business.name, slipNo: s.slipNo, date: s.date, createdAt: s.createdAt, worker: s.worker.name, lines: s.lines, balanceBefore: s.balanceBefore, amountPaid: s.amountPaid, balanceAfter: s.balanceAfter }));
     if (res === "copied") toast("Slip copied");
     if (res === "failed") toast("Could not share", { tone: "error" });
   }
@@ -36,7 +36,7 @@ export default function SlipPage({ params }: { params: Promise<{ id: string }> }
             {s.business.address && <p className="text-sm text-muted">{s.business.address}</p>}
             <div className="flex items-start justify-between pt-3">
               <div><p className="text-xs uppercase tracking-wide text-muted">Pay slip</p><p className="font-semibold">{s.slipNo}</p></div>
-              <div className="text-right"><p className="text-xs uppercase tracking-wide text-muted">Date</p><p className="font-semibold">{shortDate(s.date)}</p></div>
+              <div className="text-right"><p className="text-xs uppercase tracking-wide text-muted">Date</p><p className="font-semibold">{dateTime(s.date, s.createdAt)}</p></div>
             </div>
             <p className="pt-2 text-sm text-muted">Paid to</p>
             <p className="text-lg font-semibold">{s.worker.name}</p>
@@ -51,7 +51,7 @@ export default function SlipPage({ params }: { params: Promise<{ id: string }> }
             {s.lines.length === 0 && <p className="px-4 py-3 text-sm text-muted">No other entries.</p>}
             {s.lines.map((l) => (
               <div key={l.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0"><p className="font-medium">{entryLabel(l.type)}{l.bonusKind ? ` · ${l.bonusKind.toLowerCase()}` : ""}</p><p className="text-xs text-muted">{shortDate(l.date)}{l.note ? ` · ${l.note}` : ""}</p></div>
+                <div className="min-w-0"><p className="font-medium">{entryLabel(l.type)}{l.bonusKind ? ` · ${l.bonusKind.toLowerCase()}` : ""}</p><p className="text-xs text-muted">{dateTime(l.date, l.createdAt)}{l.note ? ` · ${l.note}` : ""}</p></div>
                 <div className="text-right"><Amount paise={l.amount} tone={BigInt(l.amount) > 0n ? "in" : "out"} className="font-semibold" /><p className="text-xs text-muted">bal <Amount paise={l.balanceAfter} /></p></div>
               </div>
             ))}

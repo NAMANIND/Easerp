@@ -4,18 +4,18 @@ export interface CustomerRow {
   id: string; name: string; phone: string | null; gstin: string | null; balance: string; credit: string;
   unbilledTotal: string; unbilledCount: number; overdueTotal: string; aging: Aging;
 }
-export interface StatementEntry { date: string; kind: "opening" | "challan" | "bill" | "payment"; id: string | null; label: string; debit: string; credit: string; balance: string }
+export interface StatementEntry { date: string; createdAt: string | null; kind: "opening" | "challan" | "bill" | "payment"; id: string | null; label: string; debit: string; credit: string; balance: string }
 export interface Statement extends Omit<CustomerRow, "id" | "name" | "phone" | "gstin"> { customer: { id: string; name: string; phone: string | null; gstin: string | null }; entries: StatementEntry[] }
-export interface Challan { id: string; bookNo: string; billNo: string; date: string; status: "OPEN" | "BILLED" | "PAPER_ONLY" | "VOID"; total: string; customer: { id: string; name: string } }
+export interface Challan { id: string; bookNo: string; billNo: string; date: string; createdAt: string; status: "OPEN" | "BILLED" | "PAPER_ONLY" | "VOID"; total: string; customer: { id: string; name: string } }
 export interface PaymentState { paid: string; outstanding: string; status: "paid" | "partial" | "unpaid"; daysOverdue: number }
-export interface BillRow { id: string; customerId: string; number: string; type: "GST_INVOICE" | "SIMPLE"; date: string; dueDate: string; total: string; status: "ACTIVE" | "VOID"; customer: { id: string; name: string }; payment: PaymentState | null }
+export interface BillRow { id: string; customerId: string; number: string; type: "GST_INVOICE" | "SIMPLE"; date: string; createdAt: string; dueDate: string; total: string; status: "ACTIVE" | "VOID"; customer: { id: string; name: string }; payment: PaymentState | null }
 export interface BillingSummary {
   sales: { total: string; bills: number }; collected: { total: string; payments: number };
   outstanding: string; advanceCredit: string; overdue: string; unbilledChallans: { total: string; count: number }; customersWithDues: number;
 }
 
 export interface PaymentRow {
-  id: string; amount: string; mode: string; date: string; reference: string | null; voidedAt: string | null; voidReason: string | null;
+  id: string; amount: string; mode: string; date: string; createdAt: string; reference: string | null; voidedAt: string | null; voidReason: string | null;
   fundId: string | null; customer: { id: string; name: string };
 }
 export interface CustomerDetail {
@@ -23,7 +23,7 @@ export interface CustomerDetail {
   creditDays: number | null; openingBalance: string; notes: string | null;
 }
 export interface BillFull {
-  id: string; customerId: string; number: string; type: "GST_INVOICE" | "SIMPLE"; date: string; dueDate: string; status: "ACTIVE" | "VOID";
+  id: string; customerId: string; number: string; type: "GST_INVOICE" | "SIMPLE"; date: string; createdAt: string; dueDate: string; status: "ACTIVE" | "VOID";
   taxMode: "NONE" | "CGST_SGST" | "IGST"; placeOfSupply: string | null; reverseCharge: boolean; poNo: string | null; vehicleNo: string | null; ewayBillNo: string | null;
   shipToSnapshot?: { name: string; address?: string | null; gstin?: string | null; stateCode?: string | null } | null;
   templateKey: string; accentColor: string; mergeItems: boolean; discountPct: string | null; discountAmt: string; extraCharges: { label: string; amount: string; gstRate: number | null }[] | null;

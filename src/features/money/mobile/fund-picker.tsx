@@ -35,10 +35,23 @@ export function fundChoiceError(c: FundChoice, amount: string, funds: Fund[] | u
   return null;
 }
 
+/** Round tick: green when selected. */
+export function Tick({ on }: { on: boolean }) {
+  return <span className={cn("grid size-6 shrink-0 place-items-center rounded-full border-2", on ? "border-success bg-success text-white" : "border-border")}>{on && <Check size={14} strokeWidth={3} />}</span>;
+}
+
 /** "Paid from": auto (oldest first), choose one or more funds, or general funds. */
-export function FundPicker({ amount, choice, onChange }: { amount: string; choice: FundChoice; onChange: (c: FundChoice) => void }) {
+export function FundPicker({ amount, choice, onChange, accountId, showAccount = false, autoPreview = true }: {
+  amount: string; choice: FundChoice; onChange: (c: FundChoice) => void;
+  /** Only offer funds held in this account (a fund can only pay from the account that holds it). */
+  accountId?: string;
+  /** Show which account holds each fund (used when the funds themselves decide the accounts). */
+  showAccount?: boolean;
+  /** Show the built-in "oldest first" preview in Auto mode. The New entry form draws its own, per account. */
+  autoPreview?: boolean;
+}) {
   const { data } = useFunds("active");
-  const funds = [...(data ?? [])].sort((a, b) => +new Date(a.txn.date) - +new Date(b.txn.date));
+  const funds = [...(data ?? []).filter((f) => !accountId || f.txn.account.id === accountId)].sort((a, b) => +new Date(a.txn.date) - +new Date(b.txn.date));
   const total = amount && Number(amount) > 0 ? toPaise(amount) : 0n;
   const auto = spillAcrossFunds(total, funds.map((f) => ({ fundTxnId: f.txnId, remaining: BigInt(f.remaining) })));
   const byId = new Map(funds.map((f) => [f.txnId, f]));
@@ -67,12 +80,12 @@ export function FundPicker({ amount, choice, onChange }: { amount: string; choic
 
       {choice.mode === "none" && <p className="rounded-xl bg-surface px-4 py-3 text-sm text-muted">Not taken from any fund. It is saved as <b>general funds</b>, and you can link it to a fund later from the transaction.</p>}
 
-      {choice.mode === "auto" && (
+      {choice.mode === "auto" && autoPreview && (
         <div className="divide-y divide-border rounded-xl border border-border">
           {funds.length === 0 && <p className="px-4 py-3 text-sm text-muted">No funds yet, so this is saved as general funds.</p>}
           {auto.parts.map((p) => {
             const f = byId.get(p.fundTxnId)!;
-            return <div key={p.fundTxnId} className="flex items-center justify-between px-4 py-3"><div><p className="font-medium">{fundName(f)}</p><p className="text-xs text-muted">oldest first · {formatINR(f.remaining)} left</p></div><Amount paise={p.amount} tone="out" className="font-semibold" /></div>;
+            return <div key={p.fundTxnId} className="flex items-center gap-3 px-4 py-3"><Tick on /><div className="min-w-0 flex-1"><p className="font-medium">{fundName(f)}</p><p className="text-xs text-muted">oldest first · {formatINR(f.remaining)} left</p></div><Amount paise={p.amount} tone="out" className="font-semibold" /></div>;
           })}
           {total > 0n && auto.general > 0n && funds.length > 0 && <div className="flex items-center justify-between px-4 py-3"><p className="font-medium">General funds</p><Amount paise={auto.general} className="font-semibold" /></div>}
           {total === 0n && funds.length > 0 && <p className="px-4 py-3 text-sm text-muted">The oldest fund with money left is used first and carries on into the next.</p>}
@@ -88,8 +101,8 @@ export function FundPicker({ amount, choice, onChange }: { amount: string; choic
               return (
                 <div key={f.id} className={cn(on && "bg-brand-soft/60")}>
                   <button onClick={() => toggle(f)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
-                    <span className={cn("grid size-6 shrink-0 place-items-center rounded-full border-2", on ? "border-brand bg-brand text-brand-ink" : "border-border")}>{on && <Check size={14} strokeWidth={3} />}</span>
-                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{fundName(f)}</span><span className="block truncate text-xs text-muted">{f.contract?.name ?? fundTypeLabel(f.type)} · {shortDate(f.txn.date)}</span></span>
+                    <Tick on={on} />
+                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{fundName(f)}</span><span className="block truncate text-xs text-muted">{showAccount && <b className="font-semibold text-ink">{f.txn.account.name} · </b>}{f.contract?.name ?? fundTypeLabel(f.type)} · {shortDate(f.txn.date)}</span></span>
                     <span className="text-sm"><Amount paise={f.remaining} className="font-semibold" /><span className="block text-right text-xs text-muted">left</span></span>
                   </button>
                   {on && (

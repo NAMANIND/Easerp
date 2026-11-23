@@ -1,11 +1,10 @@
 "use client";
 import { DateChip } from "@/ui/primitives/date-chip";
-import { useAccounts, useCategories } from "../hooks";
+import { useAccounts } from "../hooks";
 import { monthBounds, monthLabel, monthRangeOf } from "../period";
 import type { TxnFilters } from "../types";
-import { useSites } from "@/features/payroll/hooks";
-import { cn } from "@/ui/cn";
 import { Button } from "@/ui/primitives/button";
+import { CategoryPicker, SitePicker } from "./pickers";
 import { Chip } from "@/ui/primitives/chip";
 import { Sheet } from "@/ui/primitives/sheet";
 
@@ -24,9 +23,7 @@ const Label = ({ children }: { children: React.ReactNode }) => <p className="mb-
 
 /** Month, category, account and site filters for the transactions list. */
 export function TxnFilterSheet({ open, value, onChange, onClose }: { open: boolean; value: TxnFilters; onChange: (f: TxnFilters) => void; onClose: () => void }) {
-  const { data: categories } = useCategories();
   const { data: accounts } = useAccounts();
-  const { data: sites } = useSites();
   const p = periodKey(value);
   const set = (patch: Partial<TxnFilters>) => onChange({ ...value, ...patch });
   const toggle = <K extends "categoryId" | "accountId" | "siteId">(k: K, id: string) => set({ [k]: value[k] === id ? undefined : id } as Partial<TxnFilters>);
@@ -44,9 +41,9 @@ export function TxnFilterSheet({ open, value, onChange, onClose }: { open: boole
             <DateChip type="month" value={ym} active={p === "other"} placeholder="Pick month" max={monthBounds(0).from.slice(0, 7)} display={ym ? monthLabel(ym) : ""} onChange={(v) => set(monthRangeOf(v))} />
           </div>
         </div>
-        <div><Label>Category</Label><div className="flex flex-wrap gap-2">{categories?.map((c) => <Chip key={c.id} active={value.categoryId === c.id} onClick={() => toggle("categoryId", c.id)}>{c.name}</Chip>)}</div></div>
+        <div><Label>Category</Label><CategoryPicker canCreate={false} value={value.categoryId ?? ""} onChange={(id) => set({ categoryId: id || undefined })} /></div>
         <div><Label>Account</Label><div className="flex flex-wrap gap-2">{accounts?.map((a) => <Chip key={a.id} active={value.accountId === a.id} onClick={() => toggle("accountId", a.id)}>{a.name}</Chip>)}</div></div>
-        {sites && sites.length > 0 && <div><Label>Site</Label><div className="flex flex-wrap gap-2">{sites.map((s) => <Chip key={s.id} active={value.siteId === s.id} onClick={() => toggle("siteId", s.id)}>{s.name}</Chip>)}</div></div>}
+        <div><Label>Site</Label><SitePicker canCreate={false} value={value.siteId ?? ""} onChange={(id) => set({ siteId: id || undefined })} /></div>
         <div className="grid grid-cols-2 gap-3">
           <Button variant="outline" size="lg" onClick={() => onChange({ direction: value.direction, chip: value.chip, q: value.q })}>Clear</Button>
           <Button size="lg" onClick={onClose}>Done</Button>

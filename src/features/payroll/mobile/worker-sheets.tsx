@@ -46,7 +46,7 @@ export function AdvanceSheet({ workerId, name, open, onClose }: Props) {
       <div className="space-y-5">
         <AmountInput value={amount} onChange={setAmount} autoFocus />
         <Field label="Note (optional)"><Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. asked for money today" /></Field>
-        <FundPicker amount={amount} choice={funds} onChange={setFunds} />
+        <FundPicker amount={amount} choice={funds} onChange={setFunds} accountId={account} />
         {fundError && <p role="alert" className="text-sm text-danger">{fundError}</p>}
         {chips}
         <p className="text-xs text-muted">It is taken off the next payout automatically.</p>
@@ -85,7 +85,7 @@ export function BonusSheet({ workerId, name, open, onClose }: Props) {
         </label>
         {payNow && (
           <>
-            <FundPicker amount={amount} choice={funds} onChange={setFunds} />
+            <FundPicker amount={amount} choice={funds} onChange={setFunds} accountId={account} />
             {fundError && <p role="alert" className="text-sm text-danger">{fundError}</p>}
             {chips}
           </>
@@ -181,7 +181,7 @@ export function PayoutSheet({ workerId, name, open, onClose, summary }: Props & 
           </button>
           {choice === "custom" && <AmountInput value={custom} onChange={setCustom} autoFocus />}
         </div>
-        <FundPicker amount={amount} choice={funds} onChange={setFunds} />
+        <FundPicker amount={amount} choice={funds} onChange={setFunds} accountId={account} />
         {fundError && <p role="alert" className="text-sm text-danger">{fundError}</p>}
         <div className="flex gap-2">{MODES.map(([v, l]) => <Chip key={v} active={mode === v} onClick={() => setMode(v)}>{l}</Chip>)}</div>
         {chips}

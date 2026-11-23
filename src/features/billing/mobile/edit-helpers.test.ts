@@ -14,7 +14,7 @@ describe("pricingBody", () => {
   const base = { mode: "none" as const, discount: "", extras: [], roundOff: true, placeOfSupply: "", gst: true };
   it("keeps only complete lines and converts rupees to paise strings", () => {
     const body = pricingBody({ ...base, lines: [{ ...blankLine(), description: "Cement", qty: "10", rate: "380", gstRate: "28", hsn: "2523" }, blankLine()] });
-    expect(body.items).toEqual([{ description: "Cement", qty: "10", unit: "nos", rate: "38000", hsn: "2523", discountPct: null, gstRate: 28 }]);
+    expect(body.items).toEqual([{ description: "Cement", qty: "10", unit: "pcs", rate: "38000", hsn: "2523", discountPct: null, gstRate: 28 }]);
   });
   it("drops GST fields on a simple bill", () => {
     const body = pricingBody({ ...base, gst: false, lines: [{ ...blankLine(), description: "Labour", rate: "500", gstRate: "18", hsn: "9954" }] });

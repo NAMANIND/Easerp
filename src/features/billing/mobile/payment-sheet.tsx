@@ -16,7 +16,7 @@ import type { PaymentPreviewResult } from "../types";
 
 const MODES = [["CASH", "Cash"], ["UPI", "UPI"], ["BANK", "Bank"], ["CHEQUE", "Cheque"]] as const;
 
-/** Record a customer payment. Clears the oldest dues first, or one chosen bill; it also becomes a fund in Expenses. */
+/** Record a customer payment. Clears the oldest dues first, or one chosen bill; it also becomes a fund in Finances. */
 export function PaymentSheet({ customerId, name, due, open, onClose, billId }: { customerId: string; name: string; due: string; open: boolean; onClose: () => void; billId?: string }) {
   const { data: accounts } = useAccounts();
   const { data: bills } = useBillsList({ customerId });

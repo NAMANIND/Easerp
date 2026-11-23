@@ -3,7 +3,7 @@ import { Can } from "@/ui/can";
 import Link from "next/link";
 import { BarChart3, FilePlus2, FileText, Receipt, Settings, Users } from "lucide-react";
 import { useBills, useBillingSummary } from "@/features/billing/hooks";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Avatar, EmptyState, ListSkeleton, Row, Section } from "@/ui/mobile/list";
 import { Amount } from "@/ui/mobile/money";
@@ -42,7 +42,7 @@ export default function BillingHome() {
         </Section>
         {isLoading ? <ListSkeleton rows={3} /> : !bills?.length ? <EmptyState title="No bills yet" hint="Add challans, then turn them into a bill, or make a new bill directly." /> : (
           <Section title="Recent bills">
-            {bills.map((b) => <Row key={b.id} href={`/billing/bills/${b.id}`} leading={<Avatar name={b.customer.name} />} title={b.customer.name} subtitle={`${b.number} · ${shortDate(b.date)}`} trailing={<Amount paise={b.total} className="font-semibold" />} />)}
+            {bills.map((b) => <Row key={b.id} href={`/billing/bills/${b.id}`} leading={<Avatar name={b.customer.name} />} title={b.customer.name} subtitle={`${b.number} · ${dateTime(b.date, b.createdAt)}`} trailing={<Amount paise={b.total} className="font-semibold" />} />)}
           </Section>
         )}
       </main>

@@ -6,7 +6,7 @@ import { useTxns } from "@/features/money/hooks";
 import { countFilters, TxnFilterSheet } from "@/features/money/mobile/txn-filter-sheet";
 import { TxnSheet } from "@/features/money/mobile/txn-sheet";
 import type { Txn, TxnFilters } from "@/features/money/types";
-import { dayLabel } from "@/shared/dates";
+import { dayLabel, timeNote } from "@/shared/dates";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Badge, EmptyState, ListSkeleton, Row } from "@/ui/mobile/list";
 import { Amount } from "@/ui/mobile/money";
@@ -50,7 +50,7 @@ function Txns() {
               {rows.map((t) => (
                 <Row key={t.id} chevron={false} onClick={() => setOpen(t)}
                   title={<span className={t.voidedAt ? "text-muted line-through" : ""}>{t.counterpartyName ?? t.category?.name ?? (t.direction === "IN" ? "Money in" : t.direction === "OUT" ? "Money out" : "Transfer")}</span>}
-                  subtitle={[t.category?.name, t.account.name].filter(Boolean).join(" · ")}
+                  subtitle={[timeNote(t.date, t.createdAt), t.category?.name, t.account.name].filter(Boolean).join(" · ")}
                   trailing={<div className={t.voidedAt ? "opacity-40" : ""}><Amount paise={t.amount} tone={t.direction === "IN" ? "in" : t.direction === "OUT" ? "out" : "none"} className="font-semibold" />
                     {t.direction === "OUT" && t.derived?.tracedStatus === "NOT_TRACED" && !t.voidedAt && <div><Badge tone="warning">Not traced</Badge></div>}</div>} />
               ))}

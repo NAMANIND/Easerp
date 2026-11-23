@@ -9,7 +9,7 @@ import { BillStatusPill, ChallanStatusPill, FilterTabs, Pill, rupees, shareText 
 import { PaymentDialog } from "@/features/billing/desktop/payment-dialog";
 import { useBillingMutation, useBillsList, useChallans, useCustomerDetail, usePayments, useStatement } from "@/features/billing/hooks";
 import { api, ApiError } from "@/shared/api-client";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { ReasonModal } from "@/ui/admin/reason-modal";
 import { DataTable, PageHeader, Panel, StatCard } from "@/ui/desktop/page";
 import { usePrintStatement } from "@/ui/desktop/print-statement";
@@ -75,7 +75,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
             <DataTable rows={bills.data} loading={bills.isLoading} empty="No bills for this customer yet." onRowClick={(b) => router.push(`/billing/bills/${b.id}`)}
               columns={[
                 { key: "n", header: "Bill", cell: (b) => <span className="font-medium">{b.number}</span> },
-                { key: "d", header: "Date", cell: (b) => <span className="text-muted">{shortDate(b.date)}</span> },
+                { key: "d", header: "Date", cell: (b) => <span className="text-muted">{dateTime(b.date, b.createdAt)}</span> },
                 { key: "due", header: "Due", cell: (b) => <span className="text-muted">{shortDate(b.dueDate)}</span> },
                 { key: "s", header: "Status", cell: (b) => <BillStatusPill bill={b} /> },
                 { key: "o", header: "Outstanding", align: "right", cell: (b) => b.payment && b.status === "ACTIVE" ? <Amount paise={b.payment.outstanding} /> : <span className="text-muted">—</span> },
@@ -98,7 +98,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
         <Panel title="Payments">
           <DataTable rows={payments.data} loading={payments.isLoading} empty="No payments yet."
             columns={[
-              { key: "d", header: "Date", cell: (p) => <span className={p.voidedAt ? "text-muted line-through" : ""}>{shortDate(p.date)}</span> },
+              { key: "d", header: "Date", cell: (p) => <span className={p.voidedAt ? "text-muted line-through" : ""}>{dateTime(p.date, p.createdAt)}</span> },
               { key: "m", header: "Mode", cell: (p) => <Pill tone="gray">{p.mode}</Pill> },
               { key: "r", header: "Reference", cell: (p) => <span className="text-muted">{p.reference ?? "—"}</span> },
               { key: "f", header: "Fund", cell: (p) => p.fundId && !p.voidedAt ? <Link href={`/money/funds/${p.fundId}`} className="font-medium text-brand">Open fund</Link> : <span className="text-muted">—</span> },
@@ -111,11 +111,11 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
       {tab === "statement" && (
         <Panel title="Statement" action={s && <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={() => printStatement(s)}><Printer size={15} />Print</Button>
-          <Button size="sm" variant="outline" onClick={() => shareText(`Statement · ${s.customer.name}`, `${s.customer.name} statement\n${s.entries.map((e) => `${shortDate(e.date)}  ${e.label}  ${BigInt(e.credit) > 0n ? "-" + rupees(e.credit) : rupees(e.debit)}`).join("\n")}\nBalance due: ₹${rupees(s.balance)}`, s.customer.phone)}><Share2 size={15} />Share</Button>
+          <Button size="sm" variant="outline" onClick={() => shareText(`Statement · ${s.customer.name}`, `${s.customer.name} statement\n${s.entries.map((e) => `${dateTime(e.date, e.createdAt)}  ${e.label}  ${BigInt(e.credit) > 0n ? "-" + rupees(e.credit) : rupees(e.debit)}`).join("\n")}\nBalance due: ₹${rupees(s.balance)}`, s.customer.phone)}><Share2 size={15} />Share</Button>
         </div>}>
           <DataTable rows={s ? [...s.entries].reverse().map((e, i) => ({ ...e, id: String(i) })) : undefined} loading={isLoading} empty="No entries."
             columns={[
-              { key: "d", header: "Date", cell: (e) => <span className="text-muted">{shortDate(e.date)}</span> },
+              { key: "d", header: "Date", cell: (e) => <span className="whitespace-nowrap text-muted">{dateTime(e.date, e.createdAt)}</span> },
               { key: "l", header: "Details", cell: (e) => <span className="font-medium">{e.label}</span> },
               { key: "db", header: "Debit", align: "right", cell: (e) => BigInt(e.debit) > 0n ? <Amount paise={e.debit} /> : "" },
               { key: "cr", header: "Credit", align: "right", cell: (e) => BigInt(e.credit) > 0n ? <Amount paise={e.credit} tone="in" /> : "" },

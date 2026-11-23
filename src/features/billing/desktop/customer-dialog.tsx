@@ -32,9 +32,11 @@ export function CustomerDialog({ customer, open, onClose, onSaved }: { customer?
       <div className="grid gap-4 sm:grid-cols-2">
         <DField label="Name" className="sm:col-span-2"><DInput value={f.name} onChange={set("name")} autoFocus /></DField>
         <DField label="Phone"><DInput value={f.phone} onChange={set("phone")} inputMode="tel" /></DField>
-        <DField label="GSTIN (optional)" error={g && !g.valid ? g.reason : undefined} hint={g?.valid ? `Valid · ${g.stateName} · PAN ${g.pan}` : undefined}>
-          <DInput value={f.gstin} onChange={(e) => setF((v) => ({ ...v, gstin: e.target.value.toUpperCase() }))} maxLength={15} />
-        </DField>
+        {customer && (
+          <DField label="GSTIN (optional)" error={g && !g.valid ? g.reason : undefined} hint={g?.valid ? `Valid · ${g.stateName} · PAN ${g.pan}` : undefined}>
+            <DInput value={f.gstin} onChange={(e) => setF((v) => ({ ...v, gstin: e.target.value.toUpperCase() }))} maxLength={15} />
+          </DField>
+        )}
         <DField label="Address" className="sm:col-span-2"><DTextarea rows={2} value={f.address} onChange={set("address")} /></DField>
         <DField label="Credit days" hint="Blank uses the business default"><DInput value={f.creditDays} onChange={(e) => /^\d*$/.test(e.target.value) && set("creditDays")(e)} inputMode="numeric" /></DField>
         <DField label="Old dues before Easerp (₹)"><DInput value={f.opening} onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && set("opening")(e)} inputMode="decimal" /></DField>

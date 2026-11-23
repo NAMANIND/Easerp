@@ -1,4 +1,5 @@
-import { Banknote, FileText, LayoutDashboard, Settings, Users, type LucideIcon } from "lucide-react";
+import { FileText, LayoutDashboard, Settings, Users, type LucideIcon } from "lucide-react";
+import { FinancesIcon } from "@/ui/finances-icon";
 
 export interface NavChild { href: string; label: string }
 export interface NavItem { href: string; label: string; icon: LucideIcon; module?: "PAYROLL" | "BILLING" | "MONEY" | "REPORTS"; children?: NavChild[] }
@@ -6,6 +7,10 @@ export interface NavItem { href: string; label: string; icon: LucideIcon; module
 /** The desktop client's whole route map. URLs are the same as on mobile (the proxy picks the page set). */
 export const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/money", label: "Finances", icon: FinancesIcon, module: "MONEY", children: [
+    { href: "/money", label: "Overview" }, { href: "/money/txns", label: "Transactions" }, { href: "/money/funds", label: "Funds" },
+    { href: "/money/contracts", label: "Contracts" }, { href: "/money/payables", label: "To pay" }, { href: "/money/move", label: "Move cash" }, { href: "/money/report", label: "Report" },
+  ] },
   { href: "/payroll", label: "Payroll", icon: Users, module: "PAYROLL", children: [
     { href: "/payroll", label: "Overview" }, { href: "/payroll/workers", label: "Workers" },
     { href: "/payroll/attendance", label: "Attendance" }, { href: "/payroll/sites", label: "Sites" }, { href: "/payroll/summary", label: "Summary" },
@@ -13,10 +18,6 @@ export const NAV: NavItem[] = [
   { href: "/billing", label: "Billing", icon: FileText, module: "BILLING", children: [
     { href: "/billing", label: "Overview" }, { href: "/billing/customers", label: "Customers" }, { href: "/billing/challans", label: "Challans" },
     { href: "/billing/bills", label: "Bills" }, { href: "/billing/payments", label: "Payments" }, { href: "/billing/report", label: "Report" },
-  ] },
-  { href: "/money", label: "Expenses", icon: Banknote, module: "MONEY", children: [
-    { href: "/money", label: "Overview" }, { href: "/money/txns", label: "Transactions" }, { href: "/money/funds", label: "Funds" },
-    { href: "/money/contracts", label: "Contracts" }, { href: "/money/payables", label: "To pay" }, { href: "/money/move", label: "Move cash" }, { href: "/money/report", label: "Report" },
   ] },
   { href: "/settings", label: "Settings", icon: Settings, children: [
     { href: "/settings", label: "Overview" }, { href: "/settings/business", label: "Business" }, { href: "/settings/billing", label: "Bills & template" },

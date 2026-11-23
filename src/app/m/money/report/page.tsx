@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMoneyReport } from "@/features/money/hooks";
 import { monthBounds } from "@/features/money/period";
 import { fundTypeLabel, type RankRow } from "@/features/money/types";
-import { isoDate, shortDate } from "@/shared/dates";
+import { isoDate, shortDate, dateTime } from "@/shared/dates";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Badge, Row, Section, Skeleton } from "@/ui/mobile/list";
 import { Amount } from "@/ui/mobile/money";
@@ -79,7 +79,7 @@ export default function ReportPage() {
               {r.untraced.count === 0 ? <Row chevron={false} title="Every expense is traced" trailing={<Badge tone="success">All good</Badge>} /> : (
                 <>
                   <Row chevron={false} title={`${r.untraced.count} expense${r.untraced.count === 1 ? "" : "s"}`} trailing={<Amount paise={r.untraced.amount} className="font-semibold" />} />
-                  {r.untraced.items.map((i) => <Row key={i.id} chevron={false} title={i.counterpartyName ?? i.category?.name ?? "Expense"} subtitle={shortDate(i.date)} trailing={<Amount paise={i.amount} tone="out" />} />)}
+                  {r.untraced.items.map((i) => <Row key={i.id} chevron={false} title={i.counterpartyName ?? i.category?.name ?? "Expense"} subtitle={dateTime(i.date, i.createdAt)} trailing={<Amount paise={i.amount} tone="out" />} />)}
                 </>
               )}
             </Section>

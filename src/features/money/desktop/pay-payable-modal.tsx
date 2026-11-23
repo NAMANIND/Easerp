@@ -37,7 +37,7 @@ export function PayPayableModal({ payable, onClose }: { payable: Pick<Payable, "
             <DField label="Paid with"><DSelect value={account} onChange={(e) => setAccountId(e.target.value)}>{accounts?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</DSelect></DField>
             <DField label="Date"><DInput type="date" value={date} max={isoDate()} onChange={(e) => e.target.value && setDate(e.target.value)} /></DField>
           </div>
-          <FundPicker amount={value} choice={funds} onChange={setFunds} />
+          <FundPicker amount={value} choice={funds} onChange={setFunds} accountId={account} />
           {fundError && <p role="alert" className="text-sm text-danger">{fundError}</p>}
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>

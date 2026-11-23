@@ -12,7 +12,7 @@ export interface EditLine { description: string; hsn: string; qty: string; unit:
 export interface EditExtra { label: string; amount: string; gstRate: string }
 export type DiscountMode = "none" | "pct" | "amt";
 
-export const blankLine = (): EditLine => ({ description: "", hsn: "", qty: "1", unit: "nos", rate: "", discountPct: "", gstRate: "" });
+export const blankLine = (): EditLine => ({ description: "", hsn: "", qty: "1", unit: "", rate: "", discountPct: "", gstRate: "" });
 
 /** A line the server can price: has a name, a positive quantity and rate. */
 export const isValidLine = (l: EditLine) => l.description.trim() !== "" && Number(l.qty) > 0 && Number(l.rate) > 0;
@@ -20,7 +20,7 @@ export const isValidLine = (l: EditLine) => l.description.trim() !== "" && Numbe
 /** The pricing part of the request, shared by the live preview and the save. */
 export function pricingBody(s: { lines: EditLine[]; mode: DiscountMode; discount: string; extras: EditExtra[]; roundOff: boolean; placeOfSupply: string; gst: boolean }) {
   const items = s.lines.filter(isValidLine).map((l) => ({
-    description: l.description.trim(), qty: l.qty, unit: l.unit.trim() || "nos", rate: toPaise(l.rate).toString(),
+    description: l.description.trim(), qty: l.qty, unit: l.unit.trim() || "pcs", rate: toPaise(l.rate).toString(),
     ...(s.gst && l.hsn.trim() ? { hsn: l.hsn.trim() } : {}),
     discountPct: l.discountPct !== "" ? Number(l.discountPct) : null,
     ...(s.gst && l.gstRate !== "" ? { gstRate: Number(l.gstRate) } : {}),

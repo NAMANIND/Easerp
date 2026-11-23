@@ -951,6 +951,7 @@ model MoneyTxn {
   voidedAt         DateTime?
   voidReason       String?
   voidedById       String?
+  groupId          String? // entries saved together as ONE payment from several accounts share this
 
   fund     Fund? // present when direction = IN (every money-in is a fund)
   asParent TxnLink[] @relation("LinkParent")
@@ -959,6 +960,7 @@ model MoneyTxn {
   @@index([orgId, date])
   @@index([orgId, direction, date])
   @@index([orgId, source, sourceId])
+  @@index([orgId, groupId])
   @@map("money_txns")
 }
 

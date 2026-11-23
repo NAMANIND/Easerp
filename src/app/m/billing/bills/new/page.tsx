@@ -17,6 +17,7 @@ import { Button } from "@/ui/primitives/button";
 import { Chip } from "@/ui/primitives/chip";
 import { Input } from "@/ui/primitives/input";
 import { cn } from "@/ui/cn";
+import { BillPreviewSheet } from "@/features/billing/mobile/create-preview-sheet";
 
 /** Shown when GST is chosen but the company GSTIN has not been set yet. It is set once in Settings, never while billing. */
 function GstinNotice() {
@@ -50,6 +51,8 @@ function ChallanFlow({ presetCustomer }: { presetCustomer: string | null }) {
   const total = picked.reduce((s, c) => s + BigInt(c.total), 0n);
   const m = useBillingMutation(() => api.post<{ id: string; number: string; total: string }>("/api/v1/bills", { customerId, type, challanIds: picked.map((c) => c.id) }));
   const customer = customers?.find((c) => c.id === customerId);
+  const [previewing, setPreviewing] = useState(false);
+  const previewBody = { customerId, type, challanIds: picked.map((c) => c.id) };
 
 
   if (!customerId) return (
@@ -89,19 +92,18 @@ function ChallanFlow({ presetCustomer }: { presetCustomer: string | null }) {
           </>
         )}
       </main>
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 p-4 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] pt-3 backdrop-blur">
         <p className="text-center text-sm text-muted">{picked.length} selected · <Amount paise={total} className="font-semibold text-ink" /> before tax</p>
-        <Button full size="lg" disabled={!picked.length || needsGstin || m.isPending}
-          onClick={() => m.mutate(undefined as never, { onSuccess: (b) => { const made = b as { id: string; number: string }; toast(`Bill ${made.number} created`); router.replace(`/billing/bills/${made.id}?created=1`); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>
-          Create bill
-        </Button>
+        <Button full size="lg" disabled={!picked.length || needsGstin} onClick={() => setPreviewing(true)}>Preview bill</Button>
       </div>
+      <BillPreviewSheet open={previewing} onClose={() => setPreviewing(false)} body={previewing ? previewBody : null} type={type} pending={m.isPending}
+        onConfirm={() => m.mutate(undefined as never, { onSuccess: (b) => { const made = b as { id: string }; router.replace(`/billing/bills/${made.id}`); }, onError: (e) => { setPreviewing(false); toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }); } })} />
     </>
   );
 }
 
 interface Line { description: string; qty: string; rate: string; gstRate: string; hsn: string; unit: string }
-const blank = (): Line => ({ description: "", qty: "1", rate: "", gstRate: "", hsn: "", unit: "nos" });
+const blank = (): Line => ({ description: "", qty: "1", rate: "", gstRate: "", hsn: "", unit: "" });
 const GST_RATES = ["0", "5", "12", "18", "28"];
 
 /** A bill with no challan behind it: pick the customer, type or pick the items. */
@@ -122,10 +124,12 @@ function ManualFlow({ presetCustomer }: { presetCustomer: string | null }) {
   const valid = lines.filter((l) => l.description.trim() && Number(l.rate) > 0 && Number(l.qty) > 0);
   const subtotal = valid.reduce((s, l) => s + Number(l.qty) * Number(l.rate), 0);
   const set = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
-  const m = useBillingMutation(() => api.post<{ id: string; number: string; total: string }>("/api/v1/bills", {
+  const billBody = {
     customerId, type,
-    items: valid.map((l) => ({ description: l.description.trim(), qty: l.qty, unit: l.unit, rate: toPaise(l.rate).toString(), ...(gst && l.hsn ? { hsn: l.hsn } : {}), ...(gst && l.gstRate !== "" ? { gstRate: Number(l.gstRate) } : {}) })),
-  }));
+    items: valid.map((l) => ({ description: l.description.trim(), qty: l.qty, unit: l.unit.trim() || "pcs", rate: toPaise(l.rate).toString(), ...(gst && l.hsn ? { hsn: l.hsn } : {}), ...(gst && l.gstRate !== "" ? { gstRate: Number(l.gstRate) } : {}) })),
+  };
+  const m = useBillingMutation(() => api.post<{ id: string; number: string; total: string }>("/api/v1/bills", billBody));
+  const [previewing, setPreviewing] = useState(false);
 
 
   if (!customerId) return (
@@ -158,9 +162,9 @@ function ManualFlow({ presetCustomer }: { presetCustomer: string | null }) {
                 {lines.length > 1 && <button aria-label="Remove line" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="grid size-12 shrink-0 place-items-center text-muted"><Trash2 size={18} /></button>}
               </div>
               <div className="grid grid-cols-3 gap-2">
-                <Input placeholder="Qty" inputMode="decimal" value={l.qty} onChange={(e) => set(i, { qty: e.target.value })} />
-                <Input placeholder="Unit" value={l.unit} onChange={(e) => set(i, { unit: e.target.value })} />
-                <Input placeholder="Rate ₹" inputMode="decimal" value={l.rate} onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && set(i, { rate: e.target.value })} />
+                <label className="block"><span className="mb-1 block text-[11px] font-medium text-muted">Qty</span><Input placeholder="1" inputMode="decimal" value={l.qty} onChange={(e) => set(i, { qty: e.target.value })} /></label>
+                <label className="block"><span className="mb-1 block text-[11px] font-medium text-muted">Unit</span><Input placeholder="pcs (Optional)" className="px-3 placeholder:text-sm" value={l.unit} onChange={(e) => set(i, { unit: e.target.value })} /></label>
+                <label className="block"><span className="mb-1 block text-[11px] font-medium text-muted">Rate ₹</span><Input placeholder="0" inputMode="decimal" value={l.rate} onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && set(i, { rate: e.target.value })} /></label>
               </div>
               {gst && (
                 <div className="space-y-2">
@@ -173,13 +177,12 @@ function ManualFlow({ presetCustomer }: { presetCustomer: string | null }) {
           <Button variant="outline" full onClick={() => setLines([...lines, blank()])}><Plus size={18} />Add item</Button>
         </div>
       </main>
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 p-4 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] pt-3 backdrop-blur">
         <p className="text-center text-sm text-muted">{valid.length} item{valid.length === 1 ? "" : "s"} · {formatINR(BigInt(Math.round(subtotal * 100)))} before tax</p>
-        <Button full size="lg" disabled={!valid.length || needsGstin || m.isPending}
-          onClick={() => m.mutate(undefined as never, { onSuccess: (b) => { const made = b as { id: string; number: string }; toast(`Bill ${made.number} created`); router.replace(`/billing/bills/${made.id}?created=1`); }, onError: (e) => toast(e instanceof ApiError ? (e.fields ? Object.values(e.fields)[0]! : e.message) : "Failed", { tone: "error" }) })}>
-          Create bill
-        </Button>
+        <Button full size="lg" disabled={!valid.length || needsGstin} onClick={() => setPreviewing(true)}>Preview bill</Button>
       </div>
+      <BillPreviewSheet open={previewing} onClose={() => setPreviewing(false)} body={previewing ? billBody : null} type={type} pending={m.isPending}
+        onConfirm={() => m.mutate(undefined as never, { onSuccess: (b) => { const made = b as { id: string }; router.replace(`/billing/bills/${made.id}`); }, onError: (e) => { setPreviewing(false); toast(e instanceof ApiError ? (e.fields ? Object.values(e.fields)[0]! : e.message) : "Failed", { tone: "error" }); } })} />
     </>
   );
 }

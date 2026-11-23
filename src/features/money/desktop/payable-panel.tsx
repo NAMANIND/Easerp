@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api, ApiError } from "@/shared/api-client";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { useMe } from "@/shared/use-me";
 import { Amount } from "@/ui/mobile/money";
 import { toast } from "@/ui/mobile/toast";
@@ -45,7 +45,7 @@ function Body({ id }: { id: string }) {
           <ul className="divide-y divide-border rounded-lg border border-border text-sm">
             {p.payments.map((x) => (
               <li key={x.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                <span className={x.voidedAt ? "text-muted line-through" : ""}>{shortDate(x.date)} <span className="text-xs text-muted">· {x.account.name}{x.voidedAt ? " · voided" : ""}</span></span>
+                <span className={x.voidedAt ? "text-muted line-through" : ""}>{dateTime(x.date, x.createdAt)} <span className="text-xs text-muted">· {x.account.name}{x.voidedAt ? " · voided" : ""}</span></span>
                 <span className="flex items-center gap-3"><Amount paise={x.amount} tone="out" className={x.voidedAt ? "font-semibold opacity-40" : "font-semibold"} />
                   {!x.voidedAt && can("money:void") && <button className="text-xs font-semibold text-danger" onClick={() => setVoiding({ kind: "payment", txnId: x.id })}>Void</button>}</span>
               </li>

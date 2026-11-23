@@ -40,7 +40,7 @@ export const statementQuery = z.object({ from: date.optional() });
 // ── catalog ─────────────────────────────────────────────────────────────────
 export const createCatalogBody = z.object({
   name: z.string().min(1).max(150),
-  unit: z.string().max(20).default("nos"),
+  unit: z.string().max(20).default("pcs"),
   defaultRate: paise.nullish(),
   hsn: z.string().max(10).nullish(),
   gstRate: pct.nullish(),
@@ -52,7 +52,7 @@ export const listCatalogQuery = pageQuery.extend({ q: z.string().optional(), act
 const challanItem = z.object({
   name: z.string().min(1).max(200),
   qty,
-  unit: z.string().max(20).default("nos"),
+  unit: z.string().max(20).default("pcs"),
   rate: paise,
   /** Optional: defaults to qty × rate. */
   amount: paise.optional(),
@@ -87,7 +87,7 @@ export const billItem = z.object({
   description: z.string().min(1).max(300),
   hsn: z.string().max(10).nullish(),
   qty,
-  unit: z.string().max(20).default("nos"),
+  unit: z.string().max(20).default("pcs"),
   rate: paise,
   discountPct: pct.nullish(),
   gstRate: pct.nullish(),
@@ -140,11 +140,15 @@ export const listBillsQuery = pageQuery.extend({
 });
 
 /** Live totals for the edit-bill screen. Nothing is saved. */
-export const previewBillBody = billOptions.extend({
-  customerId: z.string().min(1),
-  type: z.enum(["GST_INVOICE", "SIMPLE"]).default("GST_INVOICE"),
-  items: z.array(billItem).min(1).max(200),
-});
+export const previewBillBody = billOptions
+  .extend({
+    customerId: z.string().min(1),
+    type: z.enum(["GST_INVOICE", "SIMPLE"]).default("GST_INVOICE"),
+    /** Explicit lines, or the challans the bill would be made from. */
+    items: z.array(billItem).min(1).max(200).optional(),
+    challanIds: z.array(z.string()).max(200).optional(),
+  })
+  .refine((b) => b.challanIds?.length || b.items?.length, "Pick challans or add item lines");
 
 // ── payments ────────────────────────────────────────────────────────────────
 export const createPaymentBody = z.object({

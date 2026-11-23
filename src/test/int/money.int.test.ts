@@ -8,8 +8,8 @@ import { createPaymentBody, statementQuery } from "@/server/modules/billing/sche
 import { createAccount, listAccounts } from "@/server/modules/money/accounts.service";
 import { listFunds } from "@/server/modules/money/funds.service";
 import { getPayable, payPayable, voidPayable } from "@/server/modules/money/payables.service";
-import { createAccountBody, createTransferBody, listAccountsQuery, listFundsQuery, payPayableBody } from "@/server/modules/money/schemas";
-import { createTransfer, voidTxnById } from "@/server/modules/money/txns.service";
+import { createAccountBody, createSplitTxnBody, createTransferBody, listAccountsQuery, listFundsQuery, payPayableBody } from "@/server/modules/money/schemas";
+import { createSplitTxn, createTransfer, voidTxnById } from "@/server/modules/money/txns.service";
 import { cashAccountId, errorOf, newAdmin, newOrg, parse } from "./kit";
 import { addBill, addCustomer, addExpense, addFund, addPayable, addPayment } from "./world";
 
@@ -196,5 +196,57 @@ describe("customer payments: allocation, credit and voiding", () => {
     const fundTxn = await db.moneyTxn.findFirstOrThrow({ where: { orgId: c.orgId, source: "BILLING", direction: "IN" } });
     expect(fundTxn.voidedAt).not.toBeNull();
     void createPaymentBody;
+  });
+});
+
+describe("funds belong to accounts; one payment from several accounts", () => {
+  const bankId = async (c: TenantCtx) => (await createAccount(c, parse(createAccountBody, { name: "Test Bank", kind: "BANK" }))).id;
+  const split = (c: TenantCtx, legs: unknown[]) => createSplitTxn(c, parse(createSplitTxnBody, { date: "2026-11-12", counterpartyName: "HP", legs }));
+
+  it("auto only uses funds held in the account being paid from", async () => {
+    const c = await fresh();
+    const bank = await bankId(c);
+    await addFund(c, 10_000, { accountId: bank });
+    const cashFund = await addFund(c, 30_000);
+    const exp = await addExpense(c, 25_000, "auto"); // paid from cash
+    expect(exp.paidFrom.map((p) => [p.fundTxnId, big(p.amount)])).toEqual([[cashFund.id, 25_000n]]);
+  });
+
+  it("refuses to trace an expense to a fund held in a different account", async () => {
+    const c = await fresh();
+    const bank = await bankId(c);
+    const bankFund = await addFund(c, 10_000, { accountId: bank });
+    expect(await errorOf(() => addExpense(c, 10_000, [{ fundTxnId: bankFund.id, amount: "10000" }]))).toMatchObject({ code: "VALIDATION" });
+  });
+
+  it("splits into one entry per account, each traced to its own funds, voided together", async () => {
+    const c = await fresh();
+    const bank = await bankId(c);
+    const cash = await cashAccountId(c);
+    const cashFund = await addFund(c, 90_000);
+    const bankFund = await addFund(c, 10_000, { accountId: bank });
+    const r = await split(c, [
+      { accountId: cash, amount: "110000", funds: [{ fundTxnId: cashFund.id, amount: "90000" }] },
+      { accountId: bank, amount: "10000", funds: [{ fundTxnId: bankFund.id, amount: "10000" }] },
+    ]);
+    expect(r.txns).toHaveLength(2);
+    expect(r.groupId).toMatch(/^grp_/);
+    const rows = await c.db.moneyTxn.findMany({ where: { groupId: r.groupId! }, select: { accountId: true, amount: true } });
+    expect(rows.map((x) => [x.accountId, x.amount]).sort()).toEqual([[bank, 10_000n], [cash, 110_000n]].sort());
+    const s = await fundState(c);
+    expect(s.get(cashFund.id)).toEqual({ remaining: 0n, finished: true });
+    expect(s.get(bankFund.id)).toEqual({ remaining: 0n, finished: true });
+
+    await voidTxnById(c, r.txns[1]!.id, "mistake");
+    expect(await c.db.moneyTxn.count({ where: { groupId: r.groupId!, voidedAt: null } })).toBe(0);
+    const after = await fundState(c);
+    expect(after.get(cashFund.id)!.remaining).toBe(90_000n);
+    expect(after.get(bankFund.id)!.remaining).toBe(10_000n);
+  });
+
+  it("rejects a leg that lists the same account twice", async () => {
+    const c = await fresh();
+    const cash = await cashAccountId(c);
+    expect(await errorOf(() => split(c, [{ accountId: cash, amount: "100", funds: "none" }, { accountId: cash, amount: "100", funds: "none" }]))).toMatchObject({ code: "VALIDATION" });
   });
 });

@@ -16,3 +16,9 @@ export function ViewSwitch({ to }: { to: "mobile" | "desktop" }) {
     </Button>
   );
 }
+
+/** The same switch as a settings row. */
+export function switchView(to: "mobile" | "desktop") {
+  document.cookie = `ease_view=${to}; path=/; max-age=31536000; samesite=lax`;
+  window.location.reload();
+}

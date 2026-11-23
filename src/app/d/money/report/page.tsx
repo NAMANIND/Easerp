@@ -5,7 +5,7 @@ import { Printer } from "lucide-react";
 import { useMoneyReport } from "@/features/money/hooks";
 import { monthBounds } from "@/features/money/period";
 import { fundTypeLabel, type RankRow } from "@/features/money/types";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { Amount } from "@/ui/mobile/money";
 import { Button } from "@/ui/primitives/button";
 import { PrintStyles } from "@/ui/desktop/money-print";
@@ -58,7 +58,7 @@ export default function MoneyReportPage() {
         </Panel>
         <Panel title={`Not traced to a fund${d ? ` (${d.untraced.count})` : ""}`} action={<Link href="/money/txns?chip=untraced" className="no-print text-sm font-medium text-brand">Open in Transactions</Link>}>
           <DataTable rows={d?.untraced.items} loading={isLoading} empty="Every expense in this period is traced."
-            columns={[{ key: "d", header: "Date", cell: (e) => <span className="text-muted">{shortDate(e.date)}</span> }, { key: "w", header: "Spent on", cell: (e) => <span className="font-medium">{e.counterpartyName ?? e.category?.name ?? "Expense"}</span> }, { key: "a", header: "Amount", align: "right", cell: (e) => <Amount paise={e.amount} tone="out" className="font-semibold" /> }]} />
+            columns={[{ key: "d", header: "Date", cell: (e) => <span className="text-muted">{dateTime(e.date, e.createdAt)}</span> }, { key: "w", header: "Spent on", cell: (e) => <span className="font-medium">{e.counterpartyName ?? e.category?.name ?? "Expense"}</span> }, { key: "a", header: "Amount", align: "right", cell: (e) => <Amount paise={e.amount} tone="out" className="font-semibold" /> }]} />
         </Panel>
         <Panel title={`Credit purchases to pay${d ? ` (${d.payables.count})` : ""}`} action={<Link href="/money/payables" className="no-print text-sm font-medium text-brand">Open To pay</Link>}>
           <DataTable rows={d?.payables.items} loading={isLoading} empty="Nothing to pay."

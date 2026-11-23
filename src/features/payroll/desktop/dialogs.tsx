@@ -1,4 +1,5 @@
 "use client";
+import { SitePicker } from "@/features/money/mobile/pickers";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
@@ -11,10 +12,10 @@ import { Amount } from "@/ui/mobile/money";
 import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
 import { Chip } from "@/ui/primitives/chip";
-import { DField, DInput, DSelect, DTextarea, Toggle } from "@/ui/desktop/controls";
+import { DField, DInput, DTextarea, Toggle } from "@/ui/desktop/controls";
 import { Modal } from "@/ui/desktop/page";
 import { MarkSegment, RupeeInput, Stepper, type Mark } from "@/ui/desktop/payroll-bits";
-import { useLedger, usePayrollMutation, useSites } from "../hooks";
+import { useLedger, usePayrollMutation } from "../hooks";
 import type { AttendanceStatus, Ledger, MonthDay, PayCycle, WorkerDetail } from "../types";
 
 const errMsg = (e: unknown) => (e instanceof ApiError ? (e.fields ? Object.values(e.fields)[0]! : e.message) : "Something went wrong");
@@ -47,7 +48,7 @@ export function AdvanceDialog({ workerId, name, open, onClose }: Base) {
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); if (amount && !fundError) submit(); }}>
         <DField label="Amount"><RupeeInput value={amount} onChange={setAmount} autoFocus /></DField>
         <DField label="Note (optional)"><DInput value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. asked for money today" /></DField>
-        <FundPicker amount={amount} choice={funds} onChange={setFunds} />
+        <FundPicker amount={amount} choice={funds} onChange={setFunds} accountId={account} />
         {fundError && <p role="alert" className="text-sm text-danger">{fundError}</p>}
         {chips}
         <p className="text-xs text-muted">It is taken off the next payout automatically.</p>
@@ -83,7 +84,7 @@ export function BonusDialog({ workerId, name, open, onClose }: Base) {
         </div>
         {payNow && (
           <>
-            <FundPicker amount={amount} choice={funds} onChange={setFunds} />
+            <FundPicker amount={amount} choice={funds} onChange={setFunds} accountId={account} />
             {fundError && <p role="alert" className="text-sm text-danger">{fundError}</p>}
             {chips}
           </>
@@ -165,7 +166,7 @@ export function PayoutDialog({ workerId, name, open, onClose, summary }: Base & 
           </button>
         </div>
         {choice === "custom" && <DField label="Amount"><RupeeInput value={custom} onChange={setCustom} autoFocus /></DField>}
-        <FundPicker amount={amount} choice={funds} onChange={setFunds} />
+        <FundPicker amount={amount} choice={funds} onChange={setFunds} accountId={account} />
         {fundError && <p role="alert" className="text-sm text-danger">{fundError}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <div><Label>Payment mode</Label><div className="flex gap-2">{MODES.map(([v, l]) => <Chip key={v} className="h-8 px-3 text-[13px]" active={mode === v} onClick={() => setMode(v)}>{l}</Chip>)}</div></div>
@@ -244,7 +245,6 @@ export function LeftDialog({ worker, open, onClose }: { worker: WorkerDetail; op
 // ── site assignment ─────────────────────────────────────────────────────────
 const CYCLES: [PayCycle, string][] = [["DAILY", "Daily"], ["WEEKLY", "Weekly"], ["MONTHLY", "Monthly"]];
 export function SiteDialog({ workerId, siteId, current, open, onClose }: { workerId: string; siteId?: string; open: boolean; onClose: () => void; current?: { siteName: string; cycle: PayCycle; ratePerDay: string | null; active: boolean } }) {
-  const { data: sites } = useSites();
   const [site, setSite] = useState(siteId ?? "");
   const [cycle, setCycle] = useState<PayCycle>(current?.cycle ?? "DAILY");
   const [rate, setRate] = useState(current?.ratePerDay ? String(Number(current.ratePerDay) / 100) : "");
@@ -255,7 +255,7 @@ export function SiteDialog({ workerId, siteId, current, open, onClose }: { worke
   return (
     <Modal open={open} onClose={onClose} title={isNew ? (siteId ? "Add to this site" : "Add a site") : current.siteName} width="max-w-md">
       <div className="space-y-4">
-        {isNew && !siteId && <DField label="Site"><DSelect value={site} onChange={(e) => setSite(e.target.value)}><option value="">Choose a site</option>{sites?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</DSelect></DField>}
+        {isNew && !siteId && <div><span className="mb-1.5 block text-sm font-medium">Site</span><SitePicker dense value={site} onChange={setSite} /></div>}
         <div><Label>Paid</Label><div className="flex gap-2">{CYCLES.map(([v, l]) => <Chip key={v} className="h-8 px-3 text-[13px]" active={cycle === v} onClick={() => setCycle(v)}>{l}</Chip>)}</div></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <DField label="Rate per day"><RupeeInput value={rate} onChange={setRate} /></DField>
@@ -274,7 +274,6 @@ export function SiteDialog({ workerId, siteId, current, open, onClose }: { worke
 // ── add worker ──────────────────────────────────────────────────────────────
 export function AddWorkerDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
-  const { data: sites } = useSites();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [siteId, setSiteId] = useState("");
@@ -289,9 +288,7 @@ export function AddWorkerDialog({ open, onClose }: { open: boolean; onClose: () 
           <DField label="Name"><DInput value={name} onChange={(e) => setName(e.target.value)} autoFocus /></DField>
           <DField label="Phone (optional)"><DInput value={phone} inputMode="tel" onChange={(e) => setPhone(e.target.value)} /></DField>
         </div>
-        <DField label="Works at (optional)" hint={sites?.length === 0 ? "Add a site in Settings first, or skip for now." : undefined}>
-          <DSelect value={siteId} onChange={(e) => setSiteId(e.target.value)}><option value="">No site yet</option>{sites?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</DSelect>
-        </DField>
+        <div><span className="mb-1.5 block text-sm font-medium">Works at (optional)</span><SitePicker dense value={siteId} onChange={setSiteId} /></div>
         {siteId && (
           <div className="grid gap-4 sm:grid-cols-2">
             <div><Label>Paid</Label><div className="flex gap-2">{CYCLES.map(([v, l]) => <Chip key={v} className="h-8 px-3 text-[13px]" active={cycle === v} onClick={() => setCycle(v)}>{l}</Chip>)}</div></div>

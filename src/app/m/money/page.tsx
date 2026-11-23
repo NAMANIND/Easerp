@@ -7,7 +7,7 @@ import { AppBar } from "@/ui/mobile/app-bar";
 import { Row, Section, Skeleton } from "@/ui/mobile/list";
 import { Amount } from "@/ui/mobile/money";
 
-/** Expenses home: balances, what needs attention, then the places to go. */
+/** Finances home: balances, what needs attention, then the places to go. */
 export default function MoneyHome() {
   const { data: s, isLoading } = useMoneySummary();
   const { can } = useMe();
@@ -18,7 +18,7 @@ export default function MoneyHome() {
 
   return (
     <>
-      <AppBar large title="Expenses" subtitle="Money in, money out" />
+      <AppBar large title="Finances" subtitle="Money in, money out" />
       <main className="space-y-6 pb-8">
         {isLoading || !s ? <div className="px-4"><Skeleton className="h-28 w-full rounded-card" /></div> : (
           <div className="mx-4 grid grid-cols-2 gap-3">

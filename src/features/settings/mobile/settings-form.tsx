@@ -30,7 +30,7 @@ export function SettingsScreen({ children }: { children: (s: Settings, save: (pa
 }
 
 export const SaveBar = ({ onClick, disabled, busy }: { onClick: () => void; disabled?: boolean; busy?: boolean }) => (
-  <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-border bg-bg/95 p-4 backdrop-blur">
+  <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-border bg-bg/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] pt-3 backdrop-blur">
     <Button full size="lg" disabled={disabled || busy} onClick={onClick}>{busy ? "Saving…" : "Save"}</Button>
   </div>
 );

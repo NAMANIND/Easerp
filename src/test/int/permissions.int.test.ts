@@ -7,6 +7,14 @@ import { POST as paymentRoute } from "@/app/api/v1/payments/route";
 import { POST as billRoute } from "@/app/api/v1/bills/route";
 import { POST as voidBillRoute } from "@/app/api/v1/bills/[id]/void/route";
 import { POST as txnRoute } from "@/app/api/v1/txns/route";
+import { POST as splitRoute } from "@/app/api/v1/txns/split/route";
+import { POST as previewBillRoute } from "@/app/api/v1/bills/preview/route";
+import { POST as customerRoute } from "@/app/api/v1/customers/route";
+import { POST as categoryRoute } from "@/app/api/v1/categories/route";
+import { POST as siteRoute } from "@/app/api/v1/sites/route";
+import { POST as workerRoute } from "@/app/api/v1/workers/route";
+import { POST as contractRoute } from "@/app/api/v1/contracts/route";
+import { POST as linkRoute } from "@/app/api/v1/txn-links/route";
 import { PATCH as settingsRoute } from "@/app/api/v1/settings/route";
 import { GET as membersRoute } from "@/app/api/v1/members/route";
 import { GET as meRoute } from "@/app/api/v1/me/route";
@@ -89,6 +97,37 @@ describe("permission matrix (real route handlers, real roles)", () => {
     const r = await call(listWorkersRoute);
     expect(r.status).toBe(401);
     expect(code(r)).toBe("UNAUTHENTICATED");
+  });
+});
+
+describe("the things the New entry form and its drop-downs can create", () => {
+  const split = () => ({ date: "2026-11-10", counterpartyName: "HP", legs: [{ accountId: cash, amount: "100", funds: "none" }] });
+  const preview = () => ({ customerId: customer.id, type: "SIMPLE", items: [{ description: "x", qty: "1", rate: "100" }] });
+
+  it("Viewer is refused every one of them", async () => {
+    await signInAs(viewer);
+    for (const [route, body] of [[splitRoute, split()], [previewBillRoute, preview()], [customerRoute, { name: "V" }], [categoryRoute, { name: "V" }], [siteRoute, { name: "V" }], [workerRoute, { name: "V" }], [contractRoute, { name: "V" }]] as const) {
+      expect(code(await call(route, { method: "POST", body }))).toBe("FORBIDDEN");
+    }
+  });
+
+  it("Supervisor can spend (including split payments) and make contracts, but cannot create customers, categories, sites or workers, preview bills or link funds", async () => {
+    await signInAs(supervisor);
+    expect((await call(splitRoute, { method: "POST", body: split() })).status).toBe(201);
+    expect((await call(contractRoute, { method: "POST", body: { name: `C ${uid()}` } })).status).toBe(201);
+    for (const [route, body] of [[customerRoute, { name: "S" }], [categoryRoute, { name: "S" }], [siteRoute, { name: "S" }], [workerRoute, { name: "S" }], [previewBillRoute, preview()]] as const) {
+      expect(code(await call(route, { method: "POST", body }))).toBe("FORBIDDEN");
+    }
+    expect(code(await call(linkRoute, { method: "POST", body: { parentTxnId: "x", childTxnId: "y", linkTypeId: "z", amount: "1" } }))).toBe("FORBIDDEN");
+  });
+
+  it("Billing clerk can add customers and preview bills, but cannot spend, split payments, or create workers, sites, categories or contracts", async () => {
+    await signInAs(clerk);
+    expect((await call(customerRoute, { method: "POST", body: { name: `K ${uid()}` } })).status).toBe(201);
+    expect((await call(previewBillRoute, { method: "POST", body: preview() })).status).toBe(200);
+    for (const [route, body] of [[splitRoute, split()], [workerRoute, { name: "K" }], [siteRoute, { name: "K" }], [categoryRoute, { name: "K" }], [contractRoute, { name: "K" }]] as const) {
+      expect(code(await call(route, { method: "POST", body }))).toBe("FORBIDDEN");
+    }
   });
 });
 

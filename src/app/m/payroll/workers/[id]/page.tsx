@@ -11,7 +11,7 @@ import { EditWorkerSheet, LeftSheet, SiteAssignmentSheet } from "@/features/payr
 import { WorkerCalendar } from "@/features/payroll/mobile/worker-calendar";
 import { entryLabel, shareText, statementText } from "@/features/payroll/statement-text";
 import type { LedgerEntry } from "@/features/payroll/types";
-import { isoDate, shortDate } from "@/shared/dates";
+import { isoDate, shortDate, dateTime } from "@/shared/dates";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Avatar, Badge, EmptyState, ListSkeleton, Row, Section } from "@/ui/mobile/list";
 import { Amount } from "@/ui/mobile/money";
@@ -162,7 +162,7 @@ function EntryRow({ e, onClick }: { e: LedgerEntry; onClick: () => void }) {
   return (
     <Row onClick={onClick} chevron={false}
       title={<span className={e.voidedAt ? "line-through text-muted" : ""}>{entryLabel(e.type)}{e.bonusKind ? ` · ${e.bonusKind.toLowerCase()}` : ""}</span>}
-      subtitle={`${shortDate(e.date)}${e.note ? ` · ${e.note}` : ""}${e.voidedAt ? " · voided" : ""}`}
+      subtitle={`${dateTime(e.date, e.createdAt)}${e.note ? ` · ${e.note}` : ""}${e.voidedAt ? " · voided" : ""}`}
       trailing={<div className={e.voidedAt ? "opacity-40" : ""}><Amount paise={e.amount} tone={positive ? "in" : "out"} className="font-semibold" /><p className="text-xs text-muted">bal <Amount paise={e.balanceAfter} /></p></div>} />
   );
 }
@@ -175,7 +175,7 @@ function EntrySheet({ entry, onClose, onVoid }: { entry: LedgerEntry | null; onC
         <div className="space-y-4">
           <Amount paise={entry.amount} tone={BigInt(entry.amount) > 0n ? "in" : "out"} className="block text-4xl font-bold" />
           <div className="divide-y divide-border rounded-card border border-border">
-            <Row chevron={false} title="Date" trailing={shortDate(entry.date)} />
+            <Row chevron={false} title="Date" trailing={dateTime(entry.date, entry.createdAt)} />
             {entry.note && <Row chevron={false} title="Note" trailing={entry.note} />}
             <Row chevron={false} title="Balance after" trailing={<Amount paise={entry.balanceAfter} />} />
             {entry.voidedAt && <Row chevron={false} title="Voided" subtitle={entry.voidReason ?? undefined} />}

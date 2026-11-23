@@ -3,7 +3,7 @@ import { useState } from "react";
 import { openEntry } from "@/features/money/entry-store";
 import { useFunds } from "@/features/money/hooks";
 import { fundTypeLabel } from "@/features/money/types";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { useMe } from "@/shared/use-me";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { EmptyState, ListSkeleton, Row, Section } from "@/ui/mobile/list";
@@ -25,7 +25,7 @@ export default function FundsPage() {
               <div key={f.id} className="flex items-stretch">
                 <div className="min-w-0 flex-1">
                   <Row href={`/money/funds/${f.id}`} title={f.name ?? f.txn.counterpartyName ?? fundTypeLabel(f.type)}
-                    subtitle={`${f.contract?.name ?? fundTypeLabel(f.type)} · ${shortDate(f.txn.date)}`}
+                    subtitle={`${f.contract?.name ?? fundTypeLabel(f.type)} · ${dateTime(f.txn.date, f.txn.createdAt)}`}
                     trailing={<div className="w-24"><Amount paise={f.remaining} className="font-semibold" /><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface"><div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, f.spentPct)}%` }} /></div></div>} />
                 </div>
                 {!f.finished && can("money:add") && (

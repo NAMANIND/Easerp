@@ -25,7 +25,7 @@ export async function moneyReport(ctx: TenantCtx, q: z.infer<typeof moneyReportQ
       where: { ...live, direction: "OUT", asChild: { none: { voidedAt: null, linkType: { tracksAmount: true } } } },
       orderBy: { amount: "desc" },
       take: 10,
-      select: { id: true, date: true, amount: true, counterpartyName: true, category: { select: { name: true } } },
+      select: { id: true, date: true, createdAt: true, amount: true, counterpartyName: true, category: { select: { name: true } } },
     }),
     ctx.db.moneyTxn.aggregate({ where: { ...live, direction: "OUT", asChild: { none: { voidedAt: null, linkType: { tracksAmount: true } } } }, _sum: { amount: true }, _count: true }),
     ctx.db.fund.findMany({

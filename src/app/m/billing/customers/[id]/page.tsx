@@ -10,7 +10,7 @@ import { PaymentSheet } from "@/features/billing/mobile/payment-sheet";
 import type { PaymentRow, Statement } from "@/features/billing/types";
 import { BillBadge } from "@/features/billing/mobile/bill-badge";
 import { api, ApiError } from "@/shared/api-client";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { formatINR } from "@/shared/money";
 import { usePrintStatement } from "@/ui/desktop/print-statement";
 import { AppBar } from "@/ui/mobile/app-bar";
@@ -26,7 +26,7 @@ type Tab = "overview" | "bills" | "payments" | "statement";
 
 /** Plain-text statement for WhatsApp and friends. */
 function statementText(s: Statement) {
-  const lines = [...s.entries].map((e) => `${shortDate(e.date)}  ${e.label}  ${BigInt(e.credit) > 0n ? "-" + formatINR(e.credit) : formatINR(e.debit)}  (bal ${formatINR(e.balance)})`);
+  const lines = [...s.entries].map((e) => `${dateTime(e.date, e.createdAt)}  ${e.label}  ${BigInt(e.credit) > 0n ? "-" + formatINR(e.credit) : formatINR(e.debit)}  (bal ${formatINR(e.balance)})`);
   return `Statement for ${s.customer.name}\n${lines.join("\n")}\n\nBalance due: ${formatINR(s.balance)}`;
 }
 function shareText(title: string, text: string, phone?: string | null) {
@@ -44,7 +44,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
   const aging: [string, string][] = s ? [["Not due", s.aging.notDue], ["1–15 days", s.aging.d1to15], ["16–30 days", s.aging.d16to30], ["30+ days", s.aging.d30plus]] : [];
   return (
     <>
-      <AppBar back title={s?.customer.name ?? "Customer"} action={detail && <button aria-label="Edit customer" onClick={() => setEditing(true)} className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Pencil size={20} /></button>} />
+      <AppBar back title={s?.customer.name ?? "Customer"} action={detail && <Can p="billing:challan"><button aria-label="Edit customer" onClick={() => setEditing(true)} className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Pencil size={20} /></button></Can>} />
       {isLoading || !s ? <ListSkeleton rows={3} /> : (
         <main className="space-y-5 pb-8">
           <div className="flex flex-col items-center gap-1 px-4 pt-2 text-center">
@@ -81,7 +81,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
               <div className="grid grid-cols-2 gap-2 px-4"><Button variant="soft" onClick={() => printStatement(s)}><Printer size={18} />Print</Button><Button variant="soft" onClick={() => shareText(`Statement ${s.customer.name}`, statementText(s), s.customer.phone)}><Share2 size={18} />Share</Button></div>
               <Section>
                 {[...s.entries].reverse().map((e, i) => (
-                  <Row key={i} chevron={false} title={e.label} subtitle={shortDate(e.date)}
+                  <Row key={i} chevron={false} title={e.label} subtitle={dateTime(e.date, e.createdAt)}
                     trailing={<div><Amount paise={BigInt(e.credit) > 0n ? e.credit : e.debit} tone={BigInt(e.credit) > 0n ? "in" : "none"} className="font-semibold" /><p className="text-xs text-muted">bal <Amount paise={e.balance} /></p></div>} />
                 ))}
               </Section>
@@ -105,12 +105,12 @@ function BillsTab({ customerId }: { customerId: string }) {
     <>
       <Section title="Bills">
         {!bills?.length ? <Row chevron={false} title="No bills yet" /> : bills.map((b) => (
-          <Row key={b.id} href={`/billing/bills/${b.id}`} title={b.number} subtitle={<span className="flex items-center gap-2">{shortDate(b.date)} <BillBadge bill={b} /></span>} trailing={<Amount paise={b.total} className="font-semibold" />} />
+          <Row key={b.id} href={`/billing/bills/${b.id}`} title={b.number} subtitle={<span className="flex items-center gap-2">{dateTime(b.date, b.createdAt)} <BillBadge bill={b} /></span>} trailing={<Amount paise={b.total} className="font-semibold" />} />
         ))}
       </Section>
       <Section title="Challans">
         {!challans?.length ? <Row chevron={false} title="No challans yet" /> : challans.map((c) => (
-          <Row key={c.id} chevron={false} title={`Challan ${c.bookNo}/${c.billNo}`} subtitle={<span className="flex items-center gap-2">{shortDate(c.date)} <Badge tone={tone[c.status]}>{label[c.status]}</Badge></span>} trailing={<Amount paise={c.total} className="font-semibold" />} />
+          <Row key={c.id} chevron={false} title={`Challan ${c.bookNo}/${c.billNo}`} subtitle={<span className="flex items-center gap-2">{dateTime(c.date, c.createdAt)} <Badge tone={tone[c.status]}>{label[c.status]}</Badge></span>} trailing={<Amount paise={c.total} className="font-semibold" />} />
         ))}
       </Section>
     </>
@@ -130,7 +130,7 @@ function PaymentsTab({ customerId }: { customerId: string }) {
         {data.map((p) => (
           <div key={p.id} className="flex min-h-[64px] items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1">
-              <p className={`font-medium ${p.voidedAt ? "line-through text-muted" : ""}`}>{shortDate(p.date)} · {p.mode.toLowerCase()}{p.reference ? ` ${p.reference}` : ""}</p>
+              <p className={`font-medium ${p.voidedAt ? "line-through text-muted" : ""}`}>{dateTime(p.date, p.createdAt)} · {p.mode.toLowerCase()}{p.reference ? ` ${p.reference}` : ""}</p>
               <p className="text-xs text-muted">
                 {p.voidedAt ? `Voided: ${p.voidReason ?? ""}` : p.fundId ? <Link href={`/money/funds/${p.fundId}`} className="font-semibold text-brand">Open its fund</Link> : "Payment"}
               </p>

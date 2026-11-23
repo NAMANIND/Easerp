@@ -10,7 +10,7 @@ import { KpiCard } from "@/features/dashboard/kpi";
 import { openEntry } from "@/features/money/entry-store";
 import { useMoneySummary, useTxns } from "@/features/money/hooks";
 import { useDue } from "@/features/payroll/hooks";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { useMe } from "@/shared/use-me";
 import { cn } from "@/ui/cn";
 import { DataTable, PageHeader, Panel, StatCard } from "@/ui/desktop/page";
@@ -146,7 +146,7 @@ export default function DesktopDashboard() {
           <Panel title="Latest transactions" className="lg:col-span-2" action={<Link href="/money/txns" className="text-sm font-medium text-brand">View all</Link>}>
             <DataTable rows={txns.data?.slice(0, 8)} loading={txns.isLoading} empty="No transactions yet."
               columns={[
-                { key: "date", header: "Date", cell: (t) => <span className="text-muted">{shortDate(t.date)}</span> },
+                { key: "date", header: "Date", cell: (t) => <span className="text-muted">{dateTime(t.date, t.createdAt)}</span> },
                 { key: "what", header: "Details", cell: (t) => <div><p className={t.voidedAt ? "font-medium text-muted line-through" : "font-medium"}>{t.counterpartyName ?? t.category?.name ?? (t.direction === "IN" ? "Money in" : t.direction === "OUT" ? "Money out" : "Transfer")}</p><p className="text-xs text-muted">{[t.category?.name, t.account.name].filter(Boolean).join(" · ")}</p></div> },
                 { key: "amount", header: "Amount", align: "right", cell: (t) => <Amount paise={t.amount} tone={t.direction === "IN" ? "in" : t.direction === "OUT" ? "out" : "none"} className="font-semibold" /> },
               ]} />

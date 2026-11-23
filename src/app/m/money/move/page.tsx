@@ -62,7 +62,7 @@ export default function MovePage() {
         <DateChips value={date} onChange={setDate} />
         <Input placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
       </main>
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 p-4 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] pt-3 backdrop-blur">
         <p className="text-center text-xs text-muted">A move is not income or expense, and creates no fund.</p>
         <Button full size="lg" disabled={!valid || !can("money:transfer") || m.isPending}
           onClick={() => m.mutate(undefined as never, { onSuccess: () => { toast("Moved"); router.back(); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>

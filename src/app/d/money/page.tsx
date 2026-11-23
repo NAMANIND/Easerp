@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeftRight, BarChart3, Briefcase, PiggyBank, Receipt } from "lucide-react";
 import { fundTitle } from "@/features/money/desktop/labels";
 import { useFunds, useMoneySummary, useTxns } from "@/features/money/hooks";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { Amount } from "@/ui/mobile/money";
 import { TraceTag } from "@/ui/desktop/money-chips";
 import { DataTable, PageHeader, Panel, StatCard } from "@/ui/desktop/page";
@@ -18,7 +18,7 @@ const LINKS = [
   { href: "/money/report", label: "Report", hint: "Where money went", icon: BarChart3 },
 ];
 
-/** Expenses overview: balances, today, what needs attention, funds and the latest movements. */
+/** Finances overview: balances, today, what needs attention, funds and the latest movements. */
 export default function MoneyOverview() {
   const router = useRouter();
   const { data: s, isLoading } = useMoneySummary();
@@ -31,7 +31,7 @@ export default function MoneyOverview() {
 
   return (
     <>
-      <PageHeader title="Expenses" description="Money in, money out, and where every rupee went." />
+      <PageHeader title="Finances" description="Money in, money out, and where every rupee went." />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {s?.accounts.slice(0, 2).map((a) => <StatCard key={a.id} label={a.name} value={<Amount paise={a.balance} />} hint={a.kind === "CASH" ? "Cash" : a.kind === "BANK" ? "Bank" : "Wallet"} />)}
         {isLoading && <><StatCard label="Cash" loading value={null} /><StatCard label="Bank" loading value={null} /></>}
@@ -54,7 +54,7 @@ export default function MoneyOverview() {
         <Panel title="Latest transactions" className="lg:col-span-2" action={<Link href="/money/txns" className="text-sm font-medium text-brand">View all</Link>}>
           <DataTable rows={txns.data?.slice(0, 7)} loading={txns.isLoading} empty="No transactions yet." onRowClick={() => router.push("/money/txns")}
             columns={[
-              { key: "d", header: "Date", cell: (t) => <span className="text-muted">{shortDate(t.date)}</span> },
+              { key: "d", header: "Date", cell: (t) => <span className="text-muted">{dateTime(t.date, t.createdAt)}</span> },
               { key: "w", header: "Details", cell: (t) => <div><p className={t.voidedAt ? "font-medium line-through opacity-50" : "font-medium"}>{t.counterpartyName ?? t.category?.name ?? (t.direction === "IN" ? "Money in" : t.direction === "OUT" ? "Money out" : "Transfer")}</p><p className="text-xs text-muted">{t.account.name}</p></div> },
               { key: "t", header: "Fund", cell: (t) => <TraceTag direction={t.direction} status={t.derived?.tracedStatus ?? ""} voided={!!t.voidedAt} /> },
               { key: "a", header: "Amount", align: "right", cell: (t) => <Amount paise={t.amount} tone={t.direction === "IN" ? "in" : t.direction === "OUT" ? "out" : "none"} className="font-semibold" /> },

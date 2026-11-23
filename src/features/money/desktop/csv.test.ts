@@ -3,7 +3,7 @@ import { txnsToCsv } from "./csv";
 import type { Txn } from "../types";
 
 const t = (over: Partial<Txn>): Txn => ({
-  id: "1", direction: "OUT", amount: "123450", date: "2026-11-22T00:00:00.000Z", note: null, counterpartyName: null, source: "MANUAL",
+  id: "1", direction: "OUT", amount: "123450", date: "2026-11-22T00:00:00.000Z", createdAt: "2026-11-22T10:30:00.000Z", note: null, counterpartyName: null, source: "MANUAL",
   voidedAt: null, voidReason: null, account: { id: "a", name: "Cash in hand" }, toAccount: null, category: null, fund: null,
   derived: { traced: "0", tracedStatus: "NOT_TRACED" }, ...over,
 });

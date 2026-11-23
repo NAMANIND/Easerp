@@ -6,7 +6,7 @@ import { fundTitle } from "@/features/money/desktop/labels";
 import { openEntry } from "@/features/money/entry-store";
 import { useFunds } from "@/features/money/hooks";
 import { fundTypeLabel, type Fund } from "@/features/money/types";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { useMe } from "@/shared/use-me";
 import { Amount } from "@/ui/mobile/money";
 import { Button } from "@/ui/primitives/button";
@@ -33,7 +33,7 @@ export default function FundsPage() {
         <DataTable<Fund> rows={data} loading={isLoading} empty={tab === "active" ? "No active funds. Every money-in you record becomes one." : "No finished funds yet."}
           onRowClick={(f) => router.push(`/money/funds/${f.id}`)}
           columns={[
-            { key: "fund", header: "Fund", cell: (f) => <div><p className="font-medium">{fundTitle(f)}</p><p className="text-xs text-muted">{fundTypeLabel(f.type)} · {shortDate(f.txn.date)} · {f.txn.account.name}</p></div> },
+            { key: "fund", header: "Fund", cell: (f) => <div><p className="font-medium">{fundTitle(f)}</p><p className="text-xs text-muted">{fundTypeLabel(f.type)} · {dateTime(f.txn.date, f.txn.createdAt)} · {f.txn.account.name}</p></div> },
             { key: "contract", header: "Contract", cell: (f) => f.contract ? <Link href={`/money/contracts/${f.contract.id}`} onClick={(e) => e.stopPropagation()} className="font-medium text-brand">{f.contract.name}</Link> : <span className="text-muted">No contract</span> },
             { key: "received", header: "Received", align: "right", cell: (f) => <Amount paise={f.txn.amount} /> },
             { key: "spent", header: "Spent", align: "right", cell: (f) => <Amount paise={f.spent} className="text-muted" /> },

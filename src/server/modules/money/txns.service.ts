@@ -2,12 +2,12 @@ import type { Prisma } from "@prisma/client";
 import type { z } from "zod";
 import { audit } from "../../audit";
 import type { TenantCtx } from "../../auth/context";
-import { invalidState, notFound } from "../../http/errors";
+import { AppError, invalidState, notFound } from "../../http/errors";
 import { pageArgs, paginate } from "../../http/pagination";
 import { actor, assertRefs, rawTx, reader, spentByParent, syncPayableStatus, tracedByChild } from "./helpers";
 import { canEditAmount, fundPosition, tracedStatus } from "./math";
 import { fundRemaining, fundsWithBalance, postMoneyIn, postMoneyOut, postTransfer, voidTxn } from "./posting";
-import type { createTransferBody, createTxnBody, listTxnsQuery, updateTxnBody } from "./schemas";
+import type { createSplitTxnBody, createTransferBody, createTxnBody, listTxnsQuery, updateTxnBody } from "./schemas";
 
 const CANDIDATE_CAP = 5000;
 
@@ -94,7 +94,11 @@ export async function getTxn(ctx: TenantCtx, id: string) {
   });
   if (!txn) throw notFound("Transaction");
   const [derived] = await withDerived(ctx, [txn]);
-  return { ...txn, derived: derived!.derived };
+  // the other parts of a payment that was taken from several accounts
+  const group = txn.groupId
+    ? await ctx.db.moneyTxn.findMany({ where: { groupId: txn.groupId, id: { not: id } }, select: { id: true, amount: true, voidedAt: true, account: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } })
+    : [];
+  return { ...txn, derived: derived!.derived, group };
 }
 
 /** Manual money in (creates a Fund) or money out (optionally paid from funds). */
@@ -137,6 +141,34 @@ export async function createTxn(ctx: TenantCtx, input: z.infer<typeof createTxnB
   });
 }
 
+/**
+ * One payment taken from several accounts (cash + bank...). Saved as one entry per account, tied together by a
+ * shared groupId so it reads as a single payment but each account's balance and each fund trace is exact.
+ */
+export async function createSplitTxn(ctx: TenantCtx, input: z.infer<typeof createSplitTxnBody>) {
+  ctx.require("money:add");
+  if (new Set(input.legs.map((l) => l.accountId)).size !== input.legs.length) {
+    throw new AppError("VALIDATION", "Each account can appear only once", { legs: "Each account can appear only once" });
+  }
+  return ctx.db.$transaction(async (tx) => {
+    await assertRefs(tx, { categoryId: input.categoryId, siteId: input.siteId, contractId: input.contractId });
+    const groupId = input.legs.length > 1 ? `grp_${crypto.randomUUID()}` : null;
+    const out = [];
+    for (const leg of input.legs) {
+      await assertRefs(tx, { accountId: leg.accountId });
+      const { txn, links } = await postMoneyOut(tx, ctx, {
+        amount: leg.amount, date: input.date, accountId: leg.accountId, categoryId: input.categoryId, siteId: input.siteId, contractId: input.contractId,
+        counterpartyName: input.counterpartyName, counterpartyType: input.counterpartyType, counterpartyId: input.counterpartyId,
+        reference: input.reference, note: input.note, attachmentId: input.attachmentId, groupId, funds: leg.funds,
+      });
+      const traced = links.reduce((s, l) => s + l.amount, 0n);
+      await audit({ orgId: ctx.orgId, ...actor(ctx), action: "txn.out", entityType: "money_txn", entityId: txn.id, after: { amount: txn.amount, groupId, accountId: leg.accountId, tracedFrom: links } }, rawTx(tx));
+      out.push({ ...txn, derived: { traced, tracedStatus: tracedStatus(txn.amount, traced) } });
+    }
+    return { id: out[0]!.id, groupId, txns: out };
+  });
+}
+
 export async function createTransfer(ctx: TenantCtx, input: z.infer<typeof createTransferBody>) {
   return ctx.db.$transaction(async (tx) => {
     await assertRefs(tx, { accountId: input.fromAccountId, toAccountId: input.toAccountId });
@@ -158,6 +190,9 @@ export async function voidTxnById(ctx: TenantCtx, id: string, reason: string) {
     if (t.source === "PAYROLL" || t.source === "BILLING") {
       throw invalidState(`This entry was created by ${t.source === "PAYROLL" ? "Payroll" : "Billing"}. Void it there so the ledger stays correct.`);
     }
+    // A payment taken from several accounts is one payment: voiding any part voids all of it.
+    const siblings = t.groupId ? await tx.moneyTxn.findMany({ where: { groupId: t.groupId, voidedAt: null, id: { not: id } } }) : [];
+    for (const sib of siblings) await voidTxn(tx, ctx, sib.id, reason);
     const voided = await voidTxn(tx, ctx, id, reason);
     if (t.payableId) await syncPayableStatus(tx, t.payableId);
     await audit({ orgId: ctx.orgId, ...actor(ctx), action: "txn.void", entityType: "money_txn", entityId: id, before: { amount: t.amount, direction: t.direction }, reason }, rawTx(tx));

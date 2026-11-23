@@ -1,6 +1,5 @@
 "use client";
 import { Can } from "@/ui/can";
-import { CreatedBanner } from "@/features/billing/created-banner";
 import Link from "next/link";
 import { use, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -50,7 +49,6 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
 
   return (
     <>
-      <CreatedBanner bill={{ id: b.id, number: b.number }} />
       <PageHeader title={b.number} description={`${b.customer.name} · ${shortDate(b.date)} · due ${shortDate(b.dueDate)}`}
         actions={<>
           <Can p="billing:bill">{b.status === "ACTIVE" && <Link href={`/billing/bills/${id}/edit`}><Button size="sm" variant="outline"><Pencil size={15} />Edit</Button></Link>}</Can>

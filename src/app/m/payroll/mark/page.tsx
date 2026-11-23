@@ -205,7 +205,7 @@ export default function MarkAttendance() {
             </Section>
           )}
         </main>
-        <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 p-4 backdrop-blur">
+        <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] pt-3 backdrop-blur">
           <p className="text-center text-xs text-muted">{count("PRESENT")} present · {count("HALF")} half · {count("ABSENT")} absent{unmarked ? ` · ${unmarked} left` : ""}</p>
           <Button full size="lg" disabled={!rows.length || unmarked > 0 || save.isPending} onClick={() => submit(false)}>{unmarked > 0 ? `Mark ${unmarked} more to save` : "Save attendance"}</Button>
           {unmarked > 0 && rows.length > unmarked && <button className="w-full py-1 text-sm font-semibold text-brand" onClick={() => submit(true)}>Save, finish later</button>}

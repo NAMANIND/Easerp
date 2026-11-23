@@ -7,6 +7,8 @@ export interface SlipRow {
   type: "EARNING" | "BONUS" | "CASH_RETURNED" | "CORRECTION" | "ADVANCE" | "PAYOUT";
   amount: bigint;
   date: Date;
+  /** When the entry was saved. */
+  createdAt?: Date;
   note: string | null;
   bonusKind: string | null;
   voidedAt: Date | null;

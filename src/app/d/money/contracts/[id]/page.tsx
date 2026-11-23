@@ -8,7 +8,7 @@ import { openEntry } from "@/features/money/entry-store";
 import { useContract, useMoneyMutation } from "@/features/money/hooks";
 import { fundTypeLabel } from "@/features/money/types";
 import { api, ApiError } from "@/shared/api-client";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { useMe } from "@/shared/use-me";
 import { Amount } from "@/ui/mobile/money";
 import { toast } from "@/ui/mobile/toast";
@@ -31,8 +31,8 @@ export default function ContractPage({ params }: { params: Promise<{ id: string 
       <Link href="/money/contracts" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ChevronLeft size={16} />Contracts</Link>
       <PageHeader title={d?.contract.name ?? "Contract"} description={d ? [d.contract.customer?.name, d.contract.site?.name].filter(Boolean).join(" · ") || undefined : undefined}
         actions={d && can("money:add") && <>
-          {!closed && spendFund && <Button size="sm" onClick={() => openEntry({ fundTxnId: spendFund.txnId })}>Spend from this contract</Button>}
-          <Button size="sm" variant="outline" onClick={() => setRenaming(true)}><Pencil size={14} />Rename</Button>
+          {!closed && spendFund && can("money:add") && <Button size="sm" onClick={() => openEntry({ fundTxnId: spendFund.txnId })}>Spend from this contract</Button>}
+          {can("money:add") && <Button size="sm" variant="outline" onClick={() => setRenaming(true)}><Pencil size={14} />Rename</Button>}
           <Button size="sm" variant="outline" disabled={status.isPending} onClick={() => status.mutate(closed ? "ACTIVE" : "CLOSED", { onSuccess: () => toast(closed ? "Reopened" : "Closed"), onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>{closed ? "Reopen" : "Close contract"}</Button>
         </>} />
       {closed && <div className="mb-4"><Tag>Closed</Tag></div>}
@@ -64,7 +64,7 @@ export default function ContractPage({ params }: { params: Promise<{ id: string 
       <Panel title="Expenses taken from this contract" className="mt-6">
         <DataTable rows={d?.expenses.map((e) => ({ ...e, id: e.linkId }))} loading={isLoading} empty="No expenses yet."
           columns={[
-            { key: "d", header: "Date", cell: (e) => <span className="text-muted">{shortDate(e.date)}</span> },
+            { key: "d", header: "Date", cell: (e) => <span className="text-muted">{dateTime(e.date, e.createdAt)}</span> },
             { key: "w", header: "Spent on", cell: (e) => <div><p className="font-medium">{e.counterpartyName ?? e.category?.name ?? "Expense"}</p><p className="text-xs text-muted">{[e.counterpartyName ? e.category?.name : null, e.note].filter(Boolean).join(" · ")}</p></div> },
             { key: "a", header: "From fund", align: "right", cell: (e) => <Amount paise={e.amountFromFund ?? e.amount} tone="out" className="font-semibold" /> },
           ]} />

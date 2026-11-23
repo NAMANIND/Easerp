@@ -3,16 +3,22 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { PiggyBank } from "lucide-react";
 import { submitEntry, type EntryInput } from "@/features/entry/submit";
-import { useCustomers } from "@/features/billing/hooks";
+import { CustomerPicker } from "@/features/billing/mobile/customer-picker";
 import { DateChips } from "@/features/money/mobile/date-chips";
 import { resolveFundChoice } from "@/features/money/fund-choice";
 import { AUTO, FundPicker, fundChoiceError, fundsParam, type FundChoice } from "@/features/money/mobile/fund-picker";
-import { useAccounts, useCategories, useContracts, useFunds } from "@/features/money/hooks";
+import { CategoryPicker, ContractPicker, SitePicker, WorkerPicker } from "@/features/money/mobile/pickers";
+import { PaidWith, planPayment } from "@/features/money/mobile/paid-with";
+import { legsParam } from "@/features/money/legs";
+import { useAccounts, useContracts, useFunds } from "@/features/money/hooks";
 import { FUND_TYPES } from "@/features/money/types";
-import { useSites, useWorkers } from "@/features/payroll/hooks";
+import { useWorkers } from "@/features/payroll/hooks";
 import { PhotoField } from "@/features/uploads/photo-field";
 import { api, ApiError } from "@/shared/api-client";
 import { isoDate } from "@/shared/dates";
+import { toPaise } from "@/shared/money";
+import { entryAbilities } from "@/shared/access";
+import { useMe } from "@/shared/use-me";
 import { cn } from "../cn";
 import { Button } from "../primitives/button";
 import { Chip } from "../primitives/chip";
@@ -29,22 +35,30 @@ const Label = ({ children }: { children: React.ReactNode }) => <p className="mb-
 /** The New entry form: Money out / Money in. Amount first, one tap on a chip, Save always visible. */
 export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; initialFundTxnId?: string }) {
   const qc = useQueryClient();
+  const { data: me, can } = useMe();
+  const ab = entryAbilities(can);
   const { data: accounts } = useAccounts();
-  const { data: categories } = useCategories();
-  const { data: sites } = useSites();
   const { data: contracts } = useContracts();
   const { data: activeFunds } = useFunds("active");
-  const [tab, setTab] = useState<Tab>("out");
-  const [outMode, setOutMode] = useState<OutMode>("EXPENSE");
-  const [act, setAct] = useState<WorkerAct>("ADVANCE");
+  // What is offered follows what this person is allowed to do; until they choose, the first thing they can do is used.
+  const [chosenTab, setTab] = useState<Tab | null>(null);
+  const tab: Tab = chosenTab ?? (ab.out || !ab.in ? "out" : "in");
+  const [chosenOut, setOutMode] = useState<OutMode | null>(null);
+  const outMode: OutMode = chosenOut ?? (ab.expense || !ab.workerPay ? "EXPENSE" : "WORKER");
+  const [chosenAct, setAct] = useState<WorkerAct | null>(null);
+  const act: WorkerAct = chosenAct ?? (ab.advance || !ab.wages ? "ADVANCE" : "WAGES");
   const [amount, setAmount] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [party, setParty] = useState("");
   const [accountId, setAccountId] = useState("");
+  /** Accounts an expense is paid from (Auto / General): one tapped = the whole amount, several = an amount each. */
+  const [acctTyped, setAcctTyped] = useState<Record<string, string>>({});
   const [payLater, setPayLater] = useState(false);
-  const [fundType, setFundType] = useState<string>("PROJECT_ADVANCE");
+  const [chosenFund, setFundType] = useState<string | null>(null);
+  const fundType = chosenFund ?? (ab.fundIn || !ab.customerPayment ? "PROJECT_ADVANCE" : "CUSTOMER_PAYMENT");
   const [workerId, setWorkerId] = useState("");
   const [customerId, setCustomerId] = useState("");
+  const [customerName, setCustomerName] = useState("");
   const [q, setQ] = useState("");
   const [date, setDate] = useState(isoDate());
   const [siteId, setSiteId] = useState("");
@@ -54,12 +68,10 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
   const [fundName, setFundName] = useState("");
   const [contractId, setContractId] = useState("");
   const [newContract, setNewContract] = useState("");
-  const [addingContract, setAddingContract] = useState(false);
   const [billPhoto, setBillPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const { data: workers } = useWorkers({ q: outMode === "WORKER" ? q : "", filter: "all" });
-  const { data: customers } = useCustomers({ q: tab === "in" && fundType === "CUSTOMER_PAYMENT" ? q : "", filter: "" });
   const account = accountId || accounts?.find((a) => a.kind === "CASH")?.id || accounts?.[0]?.id || "";
   const worker = workers?.find((w) => w.id === workerId);
   const isCustomer = tab === "in" && fundType === "CUSTOMER_PAYMENT";
@@ -68,17 +80,20 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
   const spendsFromFunds = tab === "out" && !(outMode === "EXPENSE" && payLater);
   const funds = resolveFundChoice(rawFunds, amount, Object.fromEntries((activeFunds ?? []).map((f) => [f.txnId, BigInt(f.remaining)])));
   const fundError = spendsFromFunds ? fundChoiceError(funds, amount, activeFunds) : null;
+  const splitsAccounts = tab === "out" && outMode === "EXPENSE" && !payLater;
+  const plan = planPayment({ total: Number(amount) > 0 ? toPaise(amount) : 0n, choice: funds, funds: activeFunds, typed: acctTyped, restAccountId: account, defaultAccountId: account });
+  const accountError = splitsAccounts && Number(amount) > 0 && plan.left !== 0n ? "The amounts from each account must add up to the total" : null;
 
   function build(): EntryInput | null {
     const common = { date, note: note || undefined };
     const tag = { contractId: contractId || undefined, newContract: newContract || undefined };
-    if (tab === "out" && outMode === "EXPENSE") return { kind: "EXPENSE", amount, categoryId: categoryId || undefined, paidTo: party || undefined, accountId: account, siteId: siteId || undefined, payLater, funds: fundsParam(funds), attachmentId: billPhoto ?? undefined, ...common };
+    if (tab === "out" && outMode === "EXPENSE") return { kind: "EXPENSE", amount, categoryId: categoryId || undefined, paidTo: party || undefined, accountId: account, siteId: siteId || undefined, payLater, funds: fundsParam(funds), legs: splitsAccounts ? legsParam(plan.legs) : undefined, attachmentId: billPhoto ?? undefined, ...common };
     if (tab === "out") return workerId ? { kind: act === "ADVANCE" ? "WORKER_ADVANCE" : "WORKER_WAGES", workerId, amount, accountId: account, funds: fundsParam(funds), ...common } : null;
     if (isCustomer) return customerId ? { kind: "CUSTOMER_PAYMENT", customerId, amount, mode: accounts?.find((a) => a.id === account)?.kind === "BANK" ? "BANK" : "CASH", accountId: account, reference: reference || undefined, ...tag, ...common } : null;
     return { kind: "MONEY_IN", amount, fundType, from: party || undefined, accountId: account, reference: reference || undefined, fundName: fundName || undefined, ...tag, ...common };
   }
   const entry = build();
-  const valid = !!entry && Number(amount) > 0 && !fundError;
+  const valid = !!entry && Number(amount) > 0 && !fundError && !accountError;
 
   async function save(another: boolean) {
     if (!entry) return;
@@ -87,8 +102,8 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
       const { undoTxnId } = await submitEntry(entry);
       await qc.invalidateQueries();
       const msg = tab === "in" ? "Saved as a new fund" : "Saved";
-      toast(msg, undoTxnId ? { action: { label: "Undo", run: async () => { await api.post(`/api/v1/txns/${undoTxnId}/void`, { reason: "Undone right after saving" }); await qc.invalidateQueries(); toast("Entry removed"); } } } : {});
-      if (another) { setAmount(""); setParty(""); setNote(""); setReference(""); setFundName(""); setFunds(AUTO); setBillPhoto(null); setBusy(false); } else onDone();
+      toast(msg, undoTxnId && ab.undo ? { action: { label: "Undo", run: async () => { await api.post(`/api/v1/txns/${undoTxnId}/void`, { reason: "Undone right after saving" }); await qc.invalidateQueries(); toast("Entry removed"); } } } : {});
+      if (another) { setAmount(""); setParty(""); setNote(""); setReference(""); setFundName(""); setFunds(AUTO); setAcctTyped({}); setBillPhoto(null); setBusy(false); } else onDone();
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "Could not save", { tone: "error" });
       setBusy(false);
@@ -102,9 +117,10 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
 
   return (
     <div className="space-y-6">
-      <div role="tablist" className="grid grid-cols-2 rounded-xl bg-surface p-1">
-        {(["out", "in"] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setQ(""); setFunds(AUTO); }}
+      {!ab.any && !!me && <p role="alert" className="rounded-xl bg-surface px-4 py-3 text-sm text-muted">Your role can&apos;t add entries. Ask the owner if you need to.</p>}
+      <div role="tablist" className={cn("grid rounded-xl bg-surface p-1", ab.out && ab.in ? "grid-cols-2" : "grid-cols-1")}>
+        {(["out", "in"] as const).filter((t) => (t === "out" ? ab.out : ab.in)).map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setQ(""); setFunds(AUTO); setAcctTyped({}); }}
             className={cn("h-11 rounded-lg text-base font-semibold transition", tab === t ? "bg-bg shadow-sm" : "text-muted")}>
             {t === "out" ? "Money out" : "Money in"}
           </button>
@@ -116,14 +132,13 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
       {tab === "out" && (
         <>
           <div className="flex gap-2">
-            <Chip active={outMode === "EXPENSE"} onClick={() => setOutMode("EXPENSE")}>Expense</Chip>
-            <Chip active={outMode === "WORKER"} onClick={() => setOutMode("WORKER")}>Worker pay</Chip>
+            {ab.expense && <Chip active={outMode === "EXPENSE"} onClick={() => setOutMode("EXPENSE")}>Expense</Chip>}
+            {ab.workerPay && <Chip active={outMode === "WORKER"} onClick={() => setOutMode("WORKER")}>Worker pay</Chip>}
           </div>
 
           {outMode === "EXPENSE" ? (
             <>
-              <div><Label>What for</Label>
-                <div className="flex flex-wrap gap-2">{categories?.filter((c) => !c.isSystem).map((c) => <Chip key={c.id} active={categoryId === c.id} onClick={() => setCategoryId(categoryId === c.id ? "" : c.id)}>{c.name}</Chip>)}</div></div>
+              <div><Label>What for</Label><CategoryPicker value={categoryId} onChange={setCategoryId} /></div>
               <Input placeholder="Paid to (optional)" value={party} onChange={(e) => setParty(e.target.value)} />
               <label className="flex items-center justify-between rounded-xl border border-border px-4 py-3">
                 <span><span className="block font-medium">Pay later (credit)</span><span className="block text-xs text-muted">Bought on credit. No fund is used until you pay.</span></span>
@@ -132,27 +147,21 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
             </>
           ) : (
             <>
-              <div className="flex gap-2"><Chip active={act === "ADVANCE"} onClick={() => setAct("ADVANCE")}>Give advance</Chip><Chip active={act === "WAGES"} onClick={() => setAct("WAGES")}>Pay wages</Chip></div>
-              <Input placeholder="Search worker" value={q} onChange={(e) => setQ(e.target.value)} />
-              <div className="max-h-44 divide-y divide-border overflow-y-auto rounded-xl border border-border">
-                {workers?.slice(0, 20).map((w) => (
-                  <button key={w.id} onClick={() => { setWorkerId(w.id); if (act === "WAGES" && BigInt(w.toPayNow) > 0n) setAmount((Number(w.toPayNow) / 100).toString()); }}
-                    className={cn("flex w-full items-center justify-between px-4 py-3 text-left", workerId === w.id && "bg-brand-soft")}>
-                    <span className="font-medium">{w.name}</span><span className="text-sm text-muted">owed <Amount paise={w.toPayNow} /></span>
-                  </button>
-                ))}
-              </div>
+              <div className="flex gap-2">{ab.advance && <Chip active={act === "ADVANCE"} onClick={() => setAct("ADVANCE")}>Give advance</Chip>}{ab.wages && <Chip active={act === "WAGES"} onClick={() => setAct("WAGES")}>Pay wages</Chip>}</div>
+              <WorkerPicker value={workerId} onPick={(w) => { setWorkerId(w?.id ?? ""); if (w && act === "WAGES" && BigInt(w.toPayNow) > 0n) setAmount((Number(w.toPayNow) / 100).toString()); }} />
               {act === "WAGES" && worker && <p className="text-sm text-muted">Wages can&apos;t be more than <Amount paise={worker.balance} className="font-semibold text-ink" />.</p>}
             </>
           )}
 
-          {spendsFromFunds && <FundPicker amount={amount} choice={funds} onChange={setFunds} />}
+          {spendsFromFunds && (splitsAccounts
+            ? <FundPicker amount={amount} choice={funds} onChange={setFunds} showAccount autoPreview={false} />
+            : <FundPicker amount={amount} choice={funds} onChange={setFunds} accountId={account} />)}
           {fundError && <p role="alert" className="text-sm text-danger">{fundError}</p>}
-          {!(outMode === "EXPENSE" && payLater) && accountChips}
+          {splitsAccounts
+            ? <PaidWith accounts={accounts} total={Number(amount) > 0 ? toPaise(amount) : 0n} choice={funds} funds={activeFunds} typed={Object.keys(acctTyped).length ? acctTyped : { [account]: "" }} onTyped={setAcctTyped} restAccountId={account} onRest={setAccountId} plan={plan} />
+            : !(outMode === "EXPENSE" && payLater) && accountChips}
           <DateChips value={date} onChange={setDate} />
-          {outMode === "EXPENSE" && sites && sites.length > 0 && (
-            <div><Label>Site (optional)</Label><div className="flex flex-wrap gap-2">{sites.map((s) => <Chip key={s.id} active={siteId === s.id} onClick={() => setSiteId(siteId === s.id ? "" : s.id)}>{s.name}</Chip>)}</div></div>
-          )}
+          {outMode === "EXPENSE" && <div><Label>Site (optional)</Label><SitePicker value={siteId} onChange={setSiteId} /></div>}
           <Input placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
           {outMode === "EXPENSE" && <PhotoField purpose="expense" label="Bill photo (optional)" hint="Keep a picture of the bill with this expense." value={billPhoto} onChange={setBillPhoto} />}
         </>
@@ -161,17 +170,10 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
       {tab === "in" && (
         <>
           <div><Label>Type</Label>
-            <div className="flex flex-wrap gap-2">{FUND_TYPES.map(([v, l]) => <Chip key={v} active={fundType === v} onClick={() => { setFundType(v); setQ(""); }}>{l}</Chip>)}</div></div>
+            <div className="flex flex-wrap gap-2">{FUND_TYPES.filter(([v]) => (v === "CUSTOMER_PAYMENT" ? ab.customerPayment : ab.fundIn)).map(([v, l]) => <Chip key={v} active={fundType === v} onClick={() => { setFundType(v); setQ(""); }}>{l}</Chip>)}</div></div>
           {isCustomer ? (
             <>
-              <Input placeholder="Search customer" value={q} onChange={(e) => setQ(e.target.value)} />
-              <div className="max-h-44 divide-y divide-border overflow-y-auto rounded-xl border border-border">
-                {customers?.slice(0, 20).map((c) => (
-                  <button key={c.id} onClick={() => setCustomerId(c.id)} className={cn("flex w-full items-center justify-between px-4 py-3 text-left", customerId === c.id && "bg-brand-soft")}>
-                    <span className="font-medium">{c.name}</span><span className="text-sm text-muted">due <Amount paise={c.balance} /></span>
-                  </button>
-                ))}
-              </div>
+              <CustomerPicker value={customerId} name={customerName} onChange={(id, n) => { setCustomerId(id); setCustomerName(n); }} />
               <p className="text-sm text-muted">Applied to their oldest dues first.</p>
             </>
           ) : <Input placeholder="From whom (optional)" value={party} onChange={(e) => setParty(e.target.value)} />}
@@ -183,11 +185,7 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
             </div>
             {!isCustomer && <Input placeholder={nextInstalment ? `Fund name (default: ${nextInstalment})` : "Fund name (optional)"} value={fundName} onChange={(e) => setFundName(e.target.value)} />}
             <div><Label>Contract / project (optional)</Label>
-              <div className="flex flex-wrap gap-2">
-                {contracts?.map((c) => <Chip key={c.id} active={contractId === c.id} onClick={() => { setContractId(contractId === c.id ? "" : c.id); setNewContract(""); setAddingContract(false); }}>{c.name}</Chip>)}
-                <Chip active={addingContract} onClick={() => { setAddingContract(!addingContract); setContractId(""); setNewContract(""); }}>+ New contract</Chip>
-              </div>
-              {addingContract && <Input className="mt-2" placeholder="New contract name" value={newContract} onChange={(e) => setNewContract(e.target.value)} autoFocus />}
+              <ContractPicker value={contractId} onChange={(id) => { setContractId(id); setNewContract(""); }} />
               {contractName && <p className="mt-2 text-xs text-muted">Tagged to <b>{contractName}</b></p>}
             </div>
           </div>

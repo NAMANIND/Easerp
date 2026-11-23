@@ -9,4 +9,4 @@ export interface OrgRow {
 export interface AuditRow { id: string; orgId: string | null; actorUserId: string | null; actorIsAdmin: boolean; action: string; entityType: string; entityId: string | null; reason: string | null; createdAt: string; after: unknown; before: unknown }
 export interface PlanRow { id: string; code: string; name: string; maxUsers: number | null; maxSites: number | null; modules: string[]; note: string | null; active: boolean; _count: { orgs: number } }
 export interface Stats { orgs: { active: number; suspended: number; archived: number; newThisMonth: number }; users: number; planMix: { planId: string | null; orgs: number }[] }
-export const MODULES = [["PAYROLL", "Payroll"], ["BILLING", "Billing"], ["MONEY", "Expenses & money"], ["REPORTS", "Reports"]] as const;
+export const MODULES = [["PAYROLL", "Payroll"], ["BILLING", "Billing"], ["MONEY", "Finances & money"], ["REPORTS", "Reports"]] as const;

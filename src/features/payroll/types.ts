@@ -15,7 +15,7 @@ export interface WorkerDetail extends WorkerListItem {
 export interface DueSummary { totalToPay: string; advancesOut: string; workers: Pick<WorkerListItem, "id" | "name" | "phone" | "leftOn" | "balance" | "upcoming" | "toPayNow">[] }
 
 export type LedgerType = "EARNING" | "BONUS" | "CASH_RETURNED" | "CORRECTION" | "ADVANCE" | "PAYOUT";
-export interface LedgerEntry { id: string; type: LedgerType; payoutId: string | null; txnId: string | null; amount: string; date: string; note: string | null; bonusKind: string | null; voidedAt: string | null; voidReason: string | null; balanceAfter: string }
+export interface LedgerEntry { id: string; type: LedgerType; payoutId: string | null; txnId: string | null; amount: string; date: string; createdAt: string; note: string | null; bonusKind: string | null; voidedAt: string | null; voidReason: string | null; balanceAfter: string }
 export interface Ledger { openingBalance: string; entries: LedgerEntry[]; summary: { balance: string; upcoming: string; toPayNow: string; suggested: { due: string; full: string } } }
 
 export interface AttendanceRow {
@@ -40,7 +40,7 @@ export interface SheetData {
 }
 
 export interface Slip {
-  id: string; slipNo: string; date: string; mode: string; note: string | null; voided: boolean;
+  id: string; slipNo: string; date: string; createdAt: string; mode: string; note: string | null; voided: boolean;
   worker: { id: string; name: string; phone: string | null };
   business: { name: string; address: string | null; phone: string | null };
   openingBalance: string; balanceBefore: string; amountPaid: string; balanceAfter: string;

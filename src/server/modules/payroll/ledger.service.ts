@@ -196,6 +196,7 @@ export async function getPayoutSlip(ctx: TenantCtx, payoutId: string) {
     id: payout.id,
     slipNo: payout.slipNo,
     date: payout.date,
+    createdAt: payout.createdAt,
     mode: payout.mode,
     note: payout.note,
     worker: payout.worker,

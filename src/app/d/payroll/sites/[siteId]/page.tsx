@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import Link from "next/link";
 import { use, useState } from "react";
 import { ChevronLeft, Plus, Search } from "lucide-react";
@@ -28,7 +29,7 @@ export default function SiteWorkers({ params }: { params: Promise<{ siteId: stri
     <>
       <Link href="/payroll/sites" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ChevronLeft size={15} />Sites</Link>
       <PageHeader title={siteName} description="Workers assigned here with their own rate and pay cycle."
-        actions={<><Button size="sm" variant="outline" onClick={() => setCreating(true)}>New worker</Button><Button size="sm" onClick={() => setPicking(true)}><Plus size={16} />Add existing worker</Button></>} />
+        actions={<Can p="payroll:rates"><Button size="sm" variant="outline" onClick={() => setCreating(true)}>New worker</Button><Button size="sm" onClick={() => setPicking(true)}><Plus size={16} />Add existing worker</Button></Can>} />
       <Panel>
         <DataTable rows={here.data} loading={here.isLoading} empty="Nobody is assigned here yet. Add an existing worker or create a new one."
           onRowClick={(w) => setEdit(w)}

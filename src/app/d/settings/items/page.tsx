@@ -44,11 +44,11 @@ export default function ItemsSettings() {
 
 function ItemDialog({ item, onClose }: { item: Item | null; onClose: () => void }) {
   const qc = useQueryClient();
-  const [f, setF] = useState({ name: item?.name ?? "", unit: item?.unit ?? "nos", rate: item?.defaultRate ? String(Number(item.defaultRate) / 100) : "", hsn: item?.hsn ?? "", gst: item?.gstRate != null ? String(Number(item.gstRate)) : "", active: item?.active !== false });
+  const [f, setF] = useState({ name: item?.name ?? "", unit: item?.unit ?? "", rate: item?.defaultRate ? String(Number(item.defaultRate) / 100) : "", hsn: item?.hsn ?? "", gst: item?.gstRate != null ? String(Number(item.gstRate)) : "", active: item?.active !== false });
   const [busy, setBusy] = useState(false);
   async function save() {
     setBusy(true);
-    const body = { name: f.name.trim(), unit: f.unit.trim() || "nos", defaultRate: f.rate ? toPaise(f.rate).toString() : null, hsn: f.hsn.trim() || null, gstRate: f.gst === "" ? null : Number(f.gst), ...(item ? { active: f.active } : {}) };
+    const body = { name: f.name.trim(), unit: f.unit.trim() || "pcs", defaultRate: f.rate ? toPaise(f.rate).toString() : null, hsn: f.hsn.trim() || null, gstRate: f.gst === "" ? null : Number(f.gst), ...(item ? { active: f.active } : {}) };
     try {
       if (item) await api.patch(`/api/v1/catalog/${item.id}`, body); else await api.post("/api/v1/catalog", body);
       await qc.invalidateQueries({ queryKey: ["catalog"] });
@@ -59,7 +59,7 @@ function ItemDialog({ item, onClose }: { item: Item | null; onClose: () => void 
     <Modal open onClose={onClose} title={item ? "Edit item" : "Add item"}>
       <div className="grid gap-4 sm:grid-cols-2">
         <DField label="Item name" className="sm:col-span-2"><DInput value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></DField>
-        <DField label="Unit"><DInput value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} /></DField>
+        <DField label="Unit"><DInput placeholder="pcs (Optional)" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} /></DField>
         <DField label="Usual rate (₹)"><DInput value={f.rate} inputMode="decimal" onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setF({ ...f, rate: e.target.value })} /></DField>
         <DField label="HSN / SAC code"><DInput value={f.hsn} inputMode="numeric" onChange={(e) => setF({ ...f, hsn: e.target.value })} /></DField>
         <div><p className="mb-2 text-sm font-medium">GST %</p><div className="flex flex-wrap gap-2"><Chip active={f.gst === ""} onClick={() => setF({ ...f, gst: "" })}>None</Chip>{GST.map((r) => <Chip key={r} active={f.gst === r} onClick={() => setF({ ...f, gst: r })}>{r}%</Chip>)}</div></div>

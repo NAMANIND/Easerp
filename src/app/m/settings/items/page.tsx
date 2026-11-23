@@ -44,11 +44,11 @@ export default function ItemsPage() {
 
 function ItemSheet({ item, onClose }: { item: CatalogItem | null; onClose: () => void }) {
   const qc = useQueryClient();
-  const [f, setF] = useState({ name: item?.name ?? "", unit: item?.unit ?? "nos", rate: item?.defaultRate ? String(Number(item.defaultRate) / 100) : "", hsn: item?.hsn ?? "", gst: item?.gstRate != null ? String(Number(item.gstRate)) : "" });
+  const [f, setF] = useState({ name: item?.name ?? "", unit: item?.unit ?? "", rate: item?.defaultRate ? String(Number(item.defaultRate) / 100) : "", hsn: item?.hsn ?? "", gst: item?.gstRate != null ? String(Number(item.gstRate)) : "" });
   const [busy, setBusy] = useState(false);
   async function save() {
     setBusy(true);
-    const body = { name: f.name.trim(), unit: f.unit.trim() || "nos", defaultRate: f.rate ? toPaise(f.rate).toString() : null, hsn: f.hsn.trim() || null, gstRate: f.gst === "" ? null : Number(f.gst) };
+    const body = { name: f.name.trim(), unit: f.unit.trim() || "pcs", defaultRate: f.rate ? toPaise(f.rate).toString() : null, hsn: f.hsn.trim() || null, gstRate: f.gst === "" ? null : Number(f.gst) };
     try {
       if (item) await api.patch(`/api/v1/catalog/${item.id}`, body); else await api.post("/api/v1/catalog", body);
       await qc.invalidateQueries({ queryKey: ["catalog"] });
@@ -60,7 +60,7 @@ function ItemSheet({ item, onClose }: { item: CatalogItem | null; onClose: () =>
       <div className="space-y-4">
         <Field label="Item name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Unit"><Input value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} /></Field>
+          <Field label="Unit"><Input placeholder="pcs (Optional)" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} /></Field>
           <Field label="Usual rate (₹)"><Input value={f.rate} inputMode="decimal" onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setF({ ...f, rate: e.target.value })} /></Field>
         </div>
         <Field label="HSN / SAC code"><Input value={f.hsn} inputMode="numeric" onChange={(e) => setF({ ...f, hsn: e.target.value })} /></Field>

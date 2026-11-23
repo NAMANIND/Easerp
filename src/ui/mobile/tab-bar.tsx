@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Banknote, FileText, Home, Plus, Users } from "lucide-react";
+import { FileText, Home, Plus, Users } from "lucide-react";
+import { FinancesIcon } from "@/ui/finances-icon";
 import { closeEntry, openEntry, useEntryStore } from "@/features/money/entry-store";
 import { useMe } from "@/shared/use-me";
 import { canMakeEntry, canOpen } from "@/shared/access";
@@ -12,13 +13,13 @@ import { EntryForm } from "./entry-form";
 
 const TABS = [
   { href: "/", label: "Home", icon: Home, module: null },
+  { href: "/money", label: "Finances", icon: FinancesIcon, module: "MONEY" },
   { href: "/payroll", label: "Payroll", icon: Users, module: "PAYROLL" },
   { href: "/billing", label: "Billing", icon: FileText, module: "BILLING" },
-  { href: "/money", label: "Expenses", icon: Banknote, module: "MONEY" },
 ] as const;
 
-/** Screens that are step-by-step flows own the bottom of the screen, so the tab bar hides on them. */
-const isFlow = (path: string) => /\/(new|mark|pay|edit|attendance|move)(\/|$)/.test(path);
+/** Screens that are step-by-step flows, and settings forms with a Save bar, own the bottom of the screen, so the tab bar hides on them. */
+const isFlow = (path: string) => /\/(new|mark|pay|edit|attendance|move)(\/|$)/.test(path) || /^\/settings\/(business|billing|payroll)$/.test(path);
 
 /** Native-style bottom tab bar with a raised centre "New entry" button. */
 export function TabBar() {

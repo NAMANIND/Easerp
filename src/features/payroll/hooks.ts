@@ -1,5 +1,5 @@
 "use client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api-client";
 import type { AttendanceDay, DueSummary, Ledger, Overview, SheetData, Site, Slip, SummaryReport, WorkerDetail, WorkerListItem, WorkerMonth } from "./types";
 
@@ -8,7 +8,7 @@ export const useDue = () => useQuery({ queryKey: ["payroll-due"], queryFn: () =>
 
 export function useWorkers(opts: { q: string; filter: string; siteId?: string }) {
   const qs = new URLSearchParams({ filter: opts.filter, limit: "100", ...(opts.q ? { q: opts.q } : {}), ...(opts.siteId ? { siteId: opts.siteId } : {}) });
-  return useQuery({ queryKey: ["workers", opts], queryFn: async () => (await api.list<WorkerListItem>(`/api/v1/workers?${qs}`)).items });
+  return useQuery({ queryKey: ["workers", opts], queryFn: async () => (await api.list<WorkerListItem>(`/api/v1/workers?${qs}`)).items, placeholderData: keepPreviousData, staleTime: 30_000 });
 }
 export const useWorker = (id: string) => useQuery({ queryKey: ["worker", id], queryFn: () => api.get<WorkerDetail>(`/api/v1/workers/${id}`) });
 export function useLedger(id: string, range: { from?: string; to?: string } = {}) {

@@ -1,18 +1,18 @@
 "use client";
 import Link from "next/link";
-import { Banknote, ChevronRight, FileText, Settings, Users } from "lucide-react";
+import { ChevronRight, FileText, Settings, Users } from "lucide-react";
+import { FinancesIcon } from "@/ui/finances-icon";
 import { api } from "@/shared/api-client";
 import { useMe } from "@/shared/use-me";
 import { canOpen } from "@/shared/access";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { FirmChip } from "@/ui/mobile/firm-chip";
 import { Skeleton } from "@/ui/mobile/list";
-import { ViewSwitch } from "@/ui/mobile/view-switch";
 
 const MODULES = [
+  { key: "MONEY", href: "/money", label: "Finances", hint: "Money in, money out", icon: FinancesIcon },
   { key: "PAYROLL", href: "/payroll", label: "Payroll", hint: "Attendance, workers, pay", icon: Users },
   { key: "BILLING", href: "/billing", label: "Billing", hint: "Challans, bills, payments", icon: FileText },
-  { key: "MONEY", href: "/money", label: "Expenses", hint: "Money in, money out", icon: Banknote },
 ] as const;
 
 /** Mobile Home: input-first. Greeting + module tiles. No numbers (those live on Summary and desktop). */
@@ -42,7 +42,6 @@ export default function MobileHome() {
         ))}
         <div className="flex items-center justify-between pt-3">
           {can("reports:org") ? <Link href="/summary" className="text-sm font-semibold text-brand">See summary</Link> : <span />}
-          <ViewSwitch to="desktop" />
         </div>
       </main>
     </>

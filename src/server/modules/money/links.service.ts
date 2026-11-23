@@ -81,6 +81,11 @@ export async function createLink(ctx: TenantCtx, input: z.infer<typeof createLin
 
     let amount: bigint | null = null;
     if (type.tracksAmount) {
+      // Money can only be traced to a fund held in the same account it was paid from.
+      if (parent.direction === "IN" && child.direction === "OUT" && parent.accountId !== child.accountId) {
+        const held = await tx.moneyAccount.findFirst({ where: { id: parent.accountId }, select: { name: true } });
+        throw new AppError("VALIDATION", `That fund is held in ${held?.name ?? "another account"}. A fund can only pay for entries made from the same account.`, { parentTxnId: "Held in a different account" });
+      }
       if (!input.amount) throw new AppError("VALIDATION", "This link type needs an amount", { amount: "Required" });
       amount = input.amount;
       const used = (await spentByParent(tx, [parent.id])).get(parent.id) ?? 0n;

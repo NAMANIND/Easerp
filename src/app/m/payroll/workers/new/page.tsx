@@ -1,13 +1,14 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useSites, usePayrollMutation } from "@/features/payroll/hooks";
+import { usePayrollMutation } from "@/features/payroll/hooks";
 import type { PayCycle } from "@/features/payroll/types";
 import { api, ApiError } from "@/shared/api-client";
 import { toPaise } from "@/shared/money";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
+import { SitePicker } from "@/features/money/mobile/pickers";
 import { Chip } from "@/ui/primitives/chip";
 import { Field, Input } from "@/ui/primitives/input";
 
@@ -16,7 +17,6 @@ const CYCLES: [PayCycle, string][] = [["DAILY", "Daily"], ["WEEKLY", "Weekly"], 
 /** Add worker: name, phone, first site with pay cycle and daily rate. */
 export default function NewWorker() {
   const router = useRouter();
-  const { data: sites } = useSites();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [siteId, setSiteId] = useState("");
@@ -38,10 +38,7 @@ export default function NewWorker() {
         <Field label="Phone (optional)"><Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" /></Field>
         <div className="space-y-2">
           <p className="text-sm font-medium text-muted">Works at</p>
-          <div className="flex flex-wrap gap-2">
-            {sites?.map((s) => <Chip key={s.id} active={siteId === s.id} onClick={() => setSiteId(siteId === s.id ? "" : s.id)}>{s.name}</Chip>)}
-            {sites?.length === 0 && <p className="text-sm text-muted">Add a site in Settings first, or skip for now.</p>}
-          </div>
+          <SitePicker value={siteId} onChange={setSiteId} />
         </div>
         {siteId && (
           <>
@@ -53,7 +50,7 @@ export default function NewWorker() {
           </>
         )}
       </main>
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-border bg-bg/95 p-4 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-border bg-bg/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] pt-3 backdrop-blur">
         <Button full size="lg" disabled={!valid || m.isPending}
           onClick={() => m.mutate(undefined as never, {
             onSuccess: (w) => { toast("Worker added"); router.replace(`/payroll/workers/${(w as { id: string }).id}`); },

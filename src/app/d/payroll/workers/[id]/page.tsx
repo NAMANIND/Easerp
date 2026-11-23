@@ -10,7 +10,7 @@ import { DesktopWorkerCalendar } from "@/features/payroll/desktop/worker-calenda
 import { useLedger, useWorker } from "@/features/payroll/hooks";
 import { entryLabel, shareText, statementText } from "@/features/payroll/statement-text";
 import type { LedgerEntry } from "@/features/payroll/types";
-import { isoDate, shortDate } from "@/shared/dates";
+import { isoDate, shortDate, dateTime } from "@/shared/dates";
 import { Amount } from "@/ui/mobile/money";
 import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
@@ -56,7 +56,7 @@ export default function WorkerProfile({ params }: { params: Promise<{ id: string
   }
 
   const entryColumns = (withActions: boolean) => [
-    { key: "date", header: "Date", cell: (e: LedgerEntry & { id: string }) => <span className="text-muted">{shortDate(e.date)}</span> },
+    { key: "date", header: "Date", cell: (e: LedgerEntry & { id: string }) => <span className="text-muted">{dateTime(e.date, e.createdAt)}</span> },
     { key: "type", header: "Entry", cell: (e: LedgerEntry & { id: string }) => <span className={e.voidedAt ? "text-muted line-through" : "font-medium"}>{entryLabel(e.type)}{e.bonusKind ? ` · ${e.bonusKind.toLowerCase()}` : ""}</span> },
     { key: "note", header: "Note", cell: (e: LedgerEntry & { id: string }) => <span className="text-muted">{e.note ?? ""}{e.voidedAt ? ` voided: ${e.voidReason ?? ""}` : ""}</span> },
     { key: "amt", header: "Amount", align: "right" as const, cell: (e: LedgerEntry & { id: string }) => <span className={e.voidedAt ? "opacity-40" : ""}><Amount paise={e.amount} tone={BigInt(e.amount) > 0n ? "in" : "out"} className="font-semibold" /></span> },

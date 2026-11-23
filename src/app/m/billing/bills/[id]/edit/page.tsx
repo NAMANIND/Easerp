@@ -102,9 +102,9 @@ function EditForm({ bill }: { bill: BillFull }) {
                   {lines.length > 1 && <button aria-label="Remove item" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="grid size-12 shrink-0 place-items-center text-muted"><Trash2 size={18} /></button>}
                 </div>
                 <div className="grid grid-cols-4 gap-2">
-                  <Input placeholder="Qty" inputMode="decimal" value={l.qty} onChange={(e) => /^\d*(\.\d{0,3})?$/.test(e.target.value) && setLine(i, { qty: e.target.value })} />
-                  <Input placeholder="Unit" value={l.unit} onChange={(e) => setLine(i, { unit: e.target.value })} />
-                  <Input placeholder="Rate ₹" inputMode="decimal" value={l.rate} onChange={money((v) => setLine(i, { rate: v }))} className="col-span-2" />
+                  <label className="block"><span className="mb-1 block text-[11px] font-medium leading-tight text-muted">Qty</span><Input placeholder="1" inputMode="decimal" value={l.qty} onChange={(e) => /^\d*(\.\d{0,3})?$/.test(e.target.value) && setLine(i, { qty: e.target.value })} /></label>
+                  <label className="block"><span className="mb-1 block text-[11px] font-medium leading-tight text-muted">Unit</span><Input placeholder="pcs (Optional)" className="px-3 placeholder:text-sm" value={l.unit} onChange={(e) => setLine(i, { unit: e.target.value })} /></label>
+                  <label className="col-span-2 block"><span className="mb-1 block text-[11px] font-medium leading-tight text-muted">Rate ₹</span><Input placeholder="0" inputMode="decimal" value={l.rate} onChange={money((v) => setLine(i, { rate: v }))} /></label>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <Input placeholder="Discount %" inputMode="decimal" value={l.discountPct} onChange={(e) => /^\d{0,3}(\.\d{0,2})?$/.test(e.target.value) && Number(e.target.value || 0) <= 100 && setLine(i, { discountPct: e.target.value })} />
@@ -192,7 +192,7 @@ function EditForm({ bill }: { bill: BillFull }) {
         </div>
       </main>
 
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 p-4 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md space-y-2 border-t border-border bg-bg/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] pt-3 backdrop-blur">
         {p ? (
           <div className="space-y-0.5 text-sm" aria-live="polite">
             <div className="flex justify-between text-muted"><span>Taxable value</span><Amount paise={p.taxableValue} /></div>

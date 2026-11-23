@@ -4,17 +4,18 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PiggyBank } from "lucide-react";
 import { api, ApiError } from "@/shared/api-client";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { formatINR, toPaise } from "@/shared/money";
 import { useMe } from "@/shared/use-me";
-import { useSites } from "@/features/payroll/hooks";
 import { Button } from "@/ui/primitives/button";
 import { AttachmentThumb } from "@/features/uploads/attachment-thumb";
 import { Amount } from "@/ui/mobile/money";
+import { cn } from "@/ui/cn";
+import { CategoryPicker, SitePicker } from "../mobile/pickers";
 import { toast } from "@/ui/mobile/toast";
-import { DField, DInput, DSelect } from "@/ui/desktop/controls";
+import { DField, DInput } from "@/ui/desktop/controls";
 import { DetailList, SidePanel } from "@/ui/desktop/money-side-panel";
-import { useCategories, useFunds, useMoneyMutation, useTxnDetail } from "../hooks";
+import { useFunds, useMoneyMutation, useTxnDetail } from "../hooks";
 import { fundTypeLabel, type Txn, type TxnDetail } from "../types";
 
 type Mode = "view" | "link" | "edit" | "void";
@@ -27,7 +28,7 @@ export function TxnPanel({ txn, onClose }: { txn: Txn | null; onClose: () => voi
   const close = () => { setMode("view"); onClose(); };
   const title = txn ? (txn.direction === "IN" ? "Money in" : txn.direction === "OUT" ? "Money out" : "Transfer") : "";
   return (
-    <SidePanel open={!!txn} onClose={close} title={title} subtitle={txn ? shortDate(txn.date) : undefined}>
+    <SidePanel open={!!txn} onClose={close} title={title} subtitle={txn ? dateTime(txn.date, txn.createdAt) : undefined}>
       {txn && (mode === "view" ? <View txn={txn} detail={detail} go={setMode} /> :
         mode === "link" ? <Link2Fund txn={txn} back={() => setMode("view")} /> :
         mode === "edit" ? <Edit key={txn.id} txn={txn} detail={detail} back={() => setMode("view")} /> :
@@ -53,6 +54,15 @@ function View({ txn, detail, go }: { txn: Txn; detail: TxnDetail | undefined; go
         ["Source", txn.source === "MANUAL" ? null : txn.source.charAt(0) + txn.source.slice(1).toLowerCase()],
         ["Voided", txn.voidedAt ? txn.voidReason ?? "Yes" : null],
       ]} />
+      {!!detail?.group?.length && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Same payment, also paid from</p>
+              <div className="divide-y divide-border rounded-lg border border-border">
+                {detail.group.map((g) => <div key={g.id} className={cn("flex items-center justify-between px-4 py-3", g.voidedAt && "line-through opacity-60")}><span className="font-medium">{g.account.name}</span><Amount paise={g.amount} className="font-semibold" /></div>)}
+              </div>
+              <p className="text-xs text-muted">Voiding this entry voids the whole payment.</p>
+            </div>
+          )}
       {(txn as unknown as { attachmentId?: string | null }).attachmentId && (
         <div className="space-y-1.5">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Bill photo</p>
@@ -89,6 +99,8 @@ function View({ txn, detail, go }: { txn: Txn; detail: TxnDetail | undefined; go
 
 function Link2Fund({ txn, back }: { txn: Txn; back: () => void }) {
   const { data: funds } = useFunds("active");
+  // a fund can only pay for entries made from the account that holds it
+  const sameAccount = funds?.filter((f) => f.txn.account.id === txn.account.id);
   const { data: types } = useQuery({ queryKey: ["link-types"], queryFn: () => api.get<{ id: string; name: string }[]>("/api/v1/link-types"), staleTime: 300_000 });
   const untraced = BigInt(txn.amount) - BigInt(txn.derived?.traced ?? "0");
   const [fundTxnId, setFundTxnId] = useState("");
@@ -99,14 +111,14 @@ function Link2Fund({ txn, back }: { txn: Txn; back: () => void }) {
     <>
       <p className="text-sm text-muted">Choose the fund this money came from. Up to <b className="text-ink">{formatINR(untraced)}</b> can be linked.</p>
       <ul className="divide-y divide-border rounded-lg border border-border text-sm">
-        {funds?.map((f) => (
+        {sameAccount?.map((f) => (
           <li key={f.id}><label className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-surface/60">
             <input type="radio" name="fund" checked={fundTxnId === f.txnId} onChange={() => pick(f.txnId, f.remaining)} className="accent-[var(--color-brand)]" />
             <span className="min-w-0 flex-1"><span className="block font-medium">{f.name ?? f.txn.counterpartyName ?? fundTypeLabel(f.type)}</span><span className="block text-xs text-muted">{f.contract?.name ?? shortDate(f.txn.date)}</span></span>
             <span><Amount paise={f.remaining} className="font-semibold" /> <span className="text-xs text-muted">left</span></span>
           </label></li>
         ))}
-        {funds?.length === 0 && <li className="px-4 py-6 text-center text-muted">No fund has money left.</li>}
+        {sameAccount?.length === 0 && <li className="px-4 py-6 text-center text-muted">No fund held in {txn.account.name} has money left.</li>}
       </ul>
       {fundTxnId && <DField label="Amount from this fund (₹)"><DInput inputMode="decimal" value={amount} onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setAmount(e.target.value)} /></DField>}
       <div className="flex gap-2">
@@ -118,8 +130,6 @@ function Link2Fund({ txn, back }: { txn: Txn; back: () => void }) {
 }
 
 function Edit({ txn, detail, back }: { txn: Txn; detail: TxnDetail | undefined; back: () => void }) {
-  const { data: categories } = useCategories();
-  const { data: sites } = useSites();
   const [note, setNote] = useState(txn.note ?? "");
   const [party, setParty] = useState(txn.counterpartyName ?? "");
   const [categoryId, setCategoryId] = useState(txn.category?.id ?? "");
@@ -146,8 +156,8 @@ function Edit({ txn, detail, back }: { txn: Txn; detail: TxnDetail | undefined; 
       {!isTransfer && <DField label="Amount (₹)" hint={amountLocked ? (detail ? "Locked: this entry is linked to a fund or a purchase. Void it and enter it again to change the amount." : "Loading…") : undefined}>
         <DInput value={amount} inputMode="decimal" disabled={amountLocked} onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setAmount(e.target.value)} /></DField>}
       {!isTransfer && <DField label={txn.direction === "IN" ? "From" : "Paid to"}><DInput value={party} onChange={(e) => setParty(e.target.value)} /></DField>}
-      {!isTransfer && <DField label="Category"><DSelect value={categoryId} onChange={(e) => setCategoryId(e.target.value)}><option value="">None</option>{categories?.filter((c) => !c.isSystem || c.id === categoryId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</DSelect></DField>}
-      {!isTransfer && !!sites?.length && <DField label="Site"><DSelect value={siteId} onChange={(e) => setSiteId(e.target.value)}><option value="">None</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</DSelect></DField>}
+      {!isTransfer && <div><span className="mb-1.5 block text-sm font-medium">Category</span><CategoryPicker dense value={categoryId} onChange={setCategoryId} /></div>}
+      {!isTransfer && <div><span className="mb-1.5 block text-sm font-medium">Site</span><SitePicker dense value={siteId} onChange={setSiteId} /></div>}
       <DField label="Note"><DInput value={note} onChange={(e) => setNote(e.target.value)} /></DField>
       <div className="flex gap-2"><Button size="sm" disabled={m.isPending || (!isTransfer && (!amount || Number(amount) <= 0))} onClick={save}>Save</Button><Button size="sm" variant="ghost" onClick={back}>Cancel</Button></div>
     </>

@@ -4,7 +4,7 @@ import { PayPayableSheet } from "@/features/money/mobile/pay-payable-sheet";
 import { VoidReasonSheet } from "@/features/money/mobile/void-reason-sheet";
 import { useMoneyMutation, usePayable } from "@/features/money/hooks";
 import { api, ApiError } from "@/shared/api-client";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { useMe } from "@/shared/use-me";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Badge, ListSkeleton, Row, Section } from "@/ui/mobile/list";
@@ -51,7 +51,7 @@ export default function PayablePage({ params }: { params: Promise<{ id: string }
           <Section title="Payments">
             {p.payments.length === 0 ? <Row chevron={false} title="Nothing paid yet" /> : p.payments.map((x) => (
               <Row key={x.id} onClick={!x.voidedAt && can("money:void") ? () => setVoiding({ kind: "payment", txnId: x.id }) : undefined} chevron={false}
-                title={<span className={x.voidedAt ? "text-muted line-through" : ""}>{shortDate(x.date)}</span>} subtitle={x.account.name + (x.voidedAt ? " · voided" : "")}
+                title={<span className={x.voidedAt ? "text-muted line-through" : ""}>{dateTime(x.date, x.createdAt)}</span>} subtitle={x.account.name + (x.voidedAt ? " · voided" : "")}
                 trailing={<span className={x.voidedAt ? "opacity-40" : ""}><Amount paise={x.amount} tone="out" className="font-semibold" /></span>} />
             ))}
           </Section>

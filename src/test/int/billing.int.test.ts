@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { TenantCtx } from "@/server/auth/context";
 import { db } from "@/server/db/client";
 import { gstinChecksumChar } from "@/shared/gst";
-import { createBill, getBill, voidBill } from "@/server/modules/billing/bills";
+import { createBill, getBill, previewBill, voidBill } from "@/server/modules/billing/bills";
 import { createCustomer } from "@/server/modules/billing/customers";
-import { createBillBody, createCustomerBody } from "@/server/modules/billing/schemas";
+import { createBillBody, createCustomerBody, previewBillBody } from "@/server/modules/billing/schemas";
 import { errorOf, newAdmin, newOrg, parse } from "./kit";
 import { addBill, addChallan, addCustomer } from "./world";
 
@@ -134,5 +134,26 @@ describe("GST", () => {
     const b = (await getBill(c, bill.id)) as unknown as { supplierSnapshot: { name: string } };
     expect(b.supplierSnapshot.name).not.toBe("Renamed Co");
     void createBill; void createBillBody;
+  });
+});
+
+describe("bill preview (nothing saved)", () => {
+  it("previews a bill from challans with the same total as creating it, and leaves the challans open", async () => {
+    const c = await fresh();
+    const cust = await addCustomer(c);
+    const ch1 = await addChallan(c, cust.id, "100000");
+    const ch2 = await addChallan(c, cust.id, "50000");
+    const p = await previewBill(c, parse(previewBillBody, { customerId: cust.id, type: "SIMPLE", challanIds: [ch1.id, ch2.id] }));
+    expect(big(p.total)).toBe(150_000n);
+    expect(p.lines.length).toBeGreaterThan(0);
+    for (const id of [ch1.id, ch2.id]) expect((await db.challan.findUniqueOrThrow({ where: { id } })).status).toBe("OPEN");
+    expect(await db.bill.count({ where: { customerId: cust.id } })).toBe(0);
+    const bill = await addBill(c, cust.id, { type: "SIMPLE", challanIds: [ch1.id, ch2.id] });
+    expect(big(bill.total)).toBe(big(p.total));
+  });
+  it("needs challans or items", async () => {
+    const c = await fresh();
+    const cust = await addCustomer(c);
+    expect(await errorOf(async () => previewBill(c, parse(previewBillBody, { customerId: cust.id, type: "SIMPLE" })))).not.toBeNull();
   });
 });

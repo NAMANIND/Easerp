@@ -84,7 +84,7 @@ export async function getContract(ctx: TenantCtx, id: string) {
 
   const links = await ctx.db.txnLink.findMany({
     where: { parentTxnId: { in: live.map((f) => f.txnId) }, voidedAt: null, linkType: { tracksAmount: true }, child: { voidedAt: null } },
-    include: { child: { select: { id: true, date: true, amount: true, note: true, counterpartyName: true, category: { select: { id: true, name: true } } } } },
+    include: { child: { select: { id: true, date: true, createdAt: true, amount: true, note: true, counterpartyName: true, category: { select: { id: true, name: true } } } } },
     orderBy: { child: { date: "desc" } },
   });
 

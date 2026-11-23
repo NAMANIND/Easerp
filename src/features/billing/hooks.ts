@@ -1,12 +1,12 @@
 "use client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api-client";
 import type { BillFull, BillRow, BillingReport, BillingSummary, Challan, CustomerDetail, CustomerRow, PaymentRow, Statement } from "./types";
 
 export const useBillingSummary = () => useQuery({ queryKey: ["billing-summary"], queryFn: () => api.get<BillingSummary>("/api/v1/billing/summary") });
 export function useCustomers(p: { q: string; filter: string }) {
   const qs = new URLSearchParams({ limit: "100", ...(p.q ? { q: p.q } : {}), ...(p.filter ? { filter: p.filter } : {}) });
-  return useQuery({ queryKey: ["customers", p], queryFn: async () => (await api.list<CustomerRow>(`/api/v1/customers?${qs}`)).items });
+  return useQuery({ queryKey: ["customers", p], queryFn: async () => (await api.list<CustomerRow>(`/api/v1/customers?${qs}`)).items, placeholderData: keepPreviousData, staleTime: 30_000 });
 }
 export const useStatement = (id: string) => useQuery({ queryKey: ["statement", id], queryFn: () => api.get<Statement>(`/api/v1/customers/${id}/statement`) });
 export const useChallans = (customerId: string | null, status?: string) =>

@@ -9,7 +9,7 @@ interface FundTag { contractId?: string; newContract?: string; fundName?: string
 
 /** What the New entry form can record. Each kind maps to one API call; all rules live server-side. */
 export type EntryInput =
-  | ({ kind: "EXPENSE"; amount: string; categoryId?: string; paidTo?: string; accountId: string; siteId?: string; payLater?: boolean; funds: Funds; /** Photo of the bill (an attachment id). */ attachmentId?: string } & Common)
+  | ({ kind: "EXPENSE"; amount: string; categoryId?: string; paidTo?: string; accountId: string; siteId?: string; payLater?: boolean; funds: Funds; /** Paid from one or more accounts, each traced to funds held in that account. Replaces accountId/funds. */ legs?: { accountId: string; amount: string; funds: Funds }[]; /** Photo of the bill (an attachment id). */ attachmentId?: string } & Common)
   | ({ kind: "WORKER_ADVANCE"; workerId: string; amount: string; accountId: string; funds: Funds } & Common)
   | ({ kind: "WORKER_WAGES"; workerId: string; amount: string; accountId: string; funds: Funds } & Common)
   | ({ kind: "MONEY_IN"; amount: string; fundType: string; from?: string; accountId: string; reference?: string } & FundTag & Common)
@@ -29,6 +29,9 @@ export async function submitEntry(e: EntryInput): Promise<{ undoTxnId?: string }
       if (e.payLater) {
         await api.post("/api/v1/payables", { partyName: e.paidTo || "Supplier", amount, billDate: date, categoryId: e.categoryId, siteId: e.siteId, note: e.note, attachmentId: e.attachmentId });
         return {};
+      }
+      if (e.legs?.length) {
+        return { undoTxnId: (await api.post<{ id: string }>("/api/v1/txns/split", { date, legs: e.legs, categoryId: e.categoryId, siteId: e.siteId, counterpartyName: e.paidTo, note: e.note, attachmentId: e.attachmentId })).id };
       }
       return { undoTxnId: (await api.post<{ id: string }>("/api/v1/txns", { direction: "OUT", amount, date, accountId: e.accountId, categoryId: e.categoryId, siteId: e.siteId, counterpartyName: e.paidTo, note: e.note, funds: e.funds, attachmentId: e.attachmentId })).id };
     case "WORKER_ADVANCE":

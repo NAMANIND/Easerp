@@ -17,7 +17,7 @@ import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
 
 interface Line { name: string; qty: string; unit: string; rate: string }
-const blank = (): Line => ({ name: "", qty: "1", unit: "nos", rate: "" });
+const blank = (): Line => ({ name: "", qty: "1", unit: "", rate: "" });
 const cell = "h-9 w-full rounded-md border border-border bg-bg px-2 text-sm outline-none focus:border-brand focus:ring-1 focus:ring-brand/30";
 const MODES = [["CASH", "Cash"], ["UPI", "UPI"], ["BANK", "Bank"], ["CHEQUE", "Cheque"]] as const;
 
@@ -60,7 +60,7 @@ function Form() {
 
   const m = useBillingMutation(() => api.post("/api/v1/challans", {
     customerId: customer!.id, bookNo: bk, billNo: bl, date, paperOnly, attachmentId: photo ?? undefined,
-    ...(amountOnly ? { amountOnly: toPaise(amount).toString() } : { items: lines.filter((l) => l.name && Number(l.rate) > 0).map((l) => ({ name: l.name, qty: l.qty || "1", unit: l.unit || "nos", rate: toPaise(l.rate).toString() })) }),
+    ...(amountOnly ? { amountOnly: toPaise(amount).toString() } : { items: lines.filter((l) => l.name && Number(l.rate) > 0).map((l) => ({ name: l.name, qty: l.qty || "1", unit: l.unit || "pcs", rate: toPaise(l.rate).toString() })) }),
     ...(received && Number(recAmount) > 0 ? { receivedNow: { amount: toPaise(recAmount).toString(), mode: recMode, accountId: account } } : {}),
   }));
   const valid = !!customer && !!bk && !!bl && total > 0 && (!received || Number(recAmount) > 0);
@@ -91,13 +91,13 @@ function Form() {
               <div className="p-3">
                 <datalist id="ch-items">{catalog?.map((c) => <option key={c.id} value={c.name} />)}</datalist>
                 <table className="w-full text-sm">
-                  <thead className="text-left text-xs font-semibold uppercase tracking-wide text-muted"><tr><th className="px-1 pb-2">Item</th><th className="w-20 px-1 pb-2">Qty</th><th className="w-20 px-1 pb-2">Unit</th><th className="w-28 px-1 pb-2">Rate ₹</th><th className="w-28 px-1 pb-2 text-right">Amount</th><th className="w-8" /></tr></thead>
+                  <thead className="text-left text-xs font-semibold uppercase tracking-wide text-muted"><tr><th className="px-1 pb-2">Item</th><th className="w-20 px-1 pb-2">Qty</th><th className="w-32 px-1 pb-2">Unit</th><th className="w-28 px-1 pb-2">Rate ₹</th><th className="w-28 px-1 pb-2 text-right">Amount</th><th className="w-8" /></tr></thead>
                   <tbody>
                     {lines.map((l, i) => (
                       <tr key={i}>
                         <td className="px-1 py-1"><input className={cell} list="ch-items" value={l.name} placeholder="Item" onChange={(e) => describe(i, e.target.value)} /></td>
                         <td className="px-1 py-1"><input className={cell} value={l.qty} inputMode="decimal" onChange={(e) => /^\d*(\.\d{0,3})?$/.test(e.target.value) && setLine(i, { qty: e.target.value })} /></td>
-                        <td className="px-1 py-1"><input className={cell} value={l.unit} onChange={(e) => setLine(i, { unit: e.target.value })} /></td>
+                        <td className="px-1 py-1"><input className={cell} placeholder="pcs (Optional)" value={l.unit} onChange={(e) => setLine(i, { unit: e.target.value })} /></td>
                         <td className="px-1 py-1"><input className={cell} value={l.rate} inputMode="decimal" onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setLine(i, { rate: e.target.value })}
                           onKeyDown={(e) => { if (e.key === "Enter" && i === lines.length - 1) { e.preventDefault(); setLines([...lines, blank()]); } }} /></td>
                         <td className="px-1 py-1 text-right tabular-nums">₹{(Number(l.qty || 0) * Number(l.rate || 0)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>

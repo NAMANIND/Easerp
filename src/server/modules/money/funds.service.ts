@@ -9,7 +9,7 @@ import { fundPosition } from "./math";
 import type { listFundsQuery, updateFundBody } from "./schemas";
 
 const include = {
-  txn: { select: { id: true, amount: true, date: true, counterpartyName: true, reference: true, note: true, voidedAt: true, account: { select: { id: true, name: true } } } },
+  txn: { select: { id: true, amount: true, date: true, createdAt: true, counterpartyName: true, reference: true, note: true, voidedAt: true, account: { select: { id: true, name: true } } } },
   contract: { select: { id: true, name: true } },
 } satisfies Prisma.FundInclude;
 
@@ -44,7 +44,7 @@ export async function getFundStatement(ctx: TenantCtx, id: string) {
 
   const links = await ctx.db.txnLink.findMany({
     where: { parentTxnId: fund.txnId, voidedAt: null, linkType: { tracksAmount: true }, child: { voidedAt: null } },
-    include: { child: { select: { id: true, date: true, amount: true, note: true, counterpartyName: true, category: { select: { id: true, name: true } } } } },
+    include: { child: { select: { id: true, date: true, createdAt: true, amount: true, note: true, counterpartyName: true, category: { select: { id: true, name: true } } } } },
     orderBy: { child: { date: "desc" } },
   });
   const spent = links.reduce((s, l) => s + (l.amount ?? 0n), 0n);

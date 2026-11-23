@@ -1,30 +1,26 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Download, Printer, Share2 } from "lucide-react";
+import { Download, Loader2, Printer, Share2 } from "lucide-react";
+import { cn } from "@/ui/cn";
 import { toast } from "@/ui/mobile/toast";
-import { Chip } from "@/ui/primitives/chip";
-import { Sheet } from "@/ui/primitives/sheet";
 
-const COPIES = [["none", "Plain"], ["original", "Original"], ["duplicate", "Duplicate"], ["triplicate", "Triplicate"], ["all", "All 3 copies"]] as const;
-
-/** Download / Print / Share for one bill. Copy labels apply to GST invoices. */
+/** Download / Print / Share for one bill. All three act straight away. A GST invoice is always the Original copy. */
 export function BillActions({ billId, number, gst }: { billId: string; number: string; gst: boolean }) {
-  const [copy, setCopy] = useState<(typeof COPIES)[number][0]>(gst ? "original" : "none");
-  const [open, setOpen] = useState<null | "print" | "download" | "share">(null);
+  const copy = gst ? "original" : "none";
   // The PDF is fetched ahead of time. Phones only allow the share sheet straight after a tap, and the PDF can take a few
   // seconds to make, so waiting for it after the tap would make the share fail.
   const cache = useRef(new Map<string, Blob>());
-  const [, bump] = useState(0);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const prefetch = (c: string) => {
-    if (cache.current.has(c)) return;
-    fetch(`/api/v1/bills/${billId}/pdf?copy=${c}`).then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) { cache.current.set(c, b); bump((n) => n + 1); } }).catch(() => {});
+    if (cache.current.has(c)) { setState("ready"); return; }
+    setState("loading");
+    fetch(`/api/v1/bills/${billId}/pdf?copy=${c}`).then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) { cache.current.set(c, b); setState("ready"); } else setState("error"); }).catch(() => setState("error"));
   };
   useEffect(() => { prefetch(copy); }, [copy, billId]); // eslint-disable-line react-hooks/exhaustive-deps
   const url = (download = false) => `/api/v1/bills/${billId}/pdf?copy=${copy}${download ? "&download=1" : ""}`;
   const blob = async (download = false) => { const r = await fetch(url(download)); if (!r.ok) throw new Error(); return r.blob(); };
 
   async function run(kind: "print" | "download" | "share") {
-    setOpen(null);
     try {
       if (kind === "download") {
         // Fetch first so a failure shows a message instead of a blank page, then save through a link (works on phones).
@@ -38,7 +34,7 @@ export function BillActions({ billId, number, gst }: { billId: string; number: s
       if (kind === "share") {
         // Sends the PDF itself (WhatsApp, Gmail, Drive…) through the phone's own share sheet.
         const b = cache.current.get(copy);
-        if (!b) { prefetch(copy); toast("Getting the PDF ready, tap Share again in a moment"); return; }
+        if (!b) { prefetch(copy); return; }
         const file = new File([b], `${number}.pdf`, { type: "application/pdf" });
         if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: `Bill ${number}` });
         else toast("This device can't share files, use Download PDF instead", { tone: "error" });
@@ -63,22 +59,19 @@ export function BillActions({ billId, number, gst }: { billId: string; number: s
     { k: "share" as const, label: "Share", icon: Share2 },
   ];
   return (
-    <>
-      <div className="grid grid-cols-3 gap-2 px-4">
-        {items.map(({ k, label, icon: Icon }) => (
-          <button key={k} onClick={() => (gst ? setOpen(k) : run(k))} className="flex h-16 flex-col items-center justify-center gap-1 rounded-xl bg-brand-soft text-sm font-semibold text-brand transition active:scale-[0.97]">
-            <Icon size={22} />{label}
+    <div className="grid grid-cols-3 gap-2 px-4">
+      {items.map(({ k, label, icon: Icon }) => {
+        // Share needs the PDF in hand (the phone only opens its share sheet straight after a tap), so it waits for it.
+        const wait = k === "share" && state === "loading";
+        const retry = k === "share" && state === "error";
+        return (
+          <button key={k} disabled={wait} onClick={() => (retry ? prefetch(copy) : run(k))}
+            className={cn("flex h-16 flex-col items-center justify-center gap-1 rounded-xl bg-brand-soft text-sm font-semibold text-brand transition active:scale-[0.97]", wait && "opacity-60")}>
+            {wait ? <Loader2 size={22} className="animate-spin" /> : <Icon size={22} />}
+            {wait ? "Preparing…" : retry ? "Retry" : label}
           </button>
-        ))}
-      </div>
-      <Sheet open={open !== null} onClose={() => setOpen(null)} title="Which copy?">
-        <div className="space-y-5">
-          <div className="flex flex-wrap gap-2">{COPIES.map(([v, l]) => <Chip key={v} active={copy === v} onClick={() => setCopy(v)}>{l}</Chip>)}</div>
-          <button onClick={() => open && run(open)} className="h-14 w-full rounded-xl bg-brand text-lg font-semibold text-brand-ink active:scale-[0.98]">
-            {open === "print" ? "Print" : open === "share" ? "Share" : "Download PDF"}
-          </button>
-        </div>
-      </Sheet>
-    </>
+        );
+      })}
+    </div>
   );
 }

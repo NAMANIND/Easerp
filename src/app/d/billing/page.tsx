@@ -7,7 +7,7 @@ import { useState } from "react";
 import { PaymentDialog } from "@/features/billing/desktop/payment-dialog";
 import { BillStatusPill } from "@/features/billing/desktop/common";
 import { useBills, useBillingReport, useBillingSummary } from "@/features/billing/hooks";
-import { isoDate, shortDate } from "@/shared/dates";
+import { isoDate, shortDate, dateTime } from "@/shared/dates";
 import { DataTable, PageHeader, Panel, StatCard } from "@/ui/desktop/page";
 import { Amount } from "@/ui/mobile/money";
 import { Button } from "@/ui/primitives/button";
@@ -47,7 +47,7 @@ export default function BillingOverview() {
             columns={[
               { key: "no", header: "Bill", cell: (b) => <span className="font-medium">{b.number}</span> },
               { key: "c", header: "Customer", cell: (b) => b.customer.name },
-              { key: "d", header: "Date", cell: (b) => <span className="text-muted">{shortDate(b.date)}</span> },
+              { key: "d", header: "Date", cell: (b) => <span className="text-muted">{dateTime(b.date, b.createdAt)}</span> },
               { key: "s", header: "Status", cell: (b) => <BillStatusPill bill={b} /> },
               { key: "t", header: "Total", align: "right", cell: (b) => <Amount paise={b.total} className="font-semibold" /> },
             ]} />

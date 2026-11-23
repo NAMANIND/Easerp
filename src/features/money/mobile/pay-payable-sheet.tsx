@@ -37,7 +37,7 @@ export function PayPayableSheet({ payable, open, onClose }: { payable: Pick<Paya
           <p className="text-sm text-muted">Still owed <Amount paise={payable.remaining} className="font-semibold text-ink" /> · a part payment is fine</p>
           <AmountInput value={value} onChange={setAmount} autoFocus />
           {tooMuch && <p role="alert" className="text-sm text-danger">That is more than what is still owed.</p>}
-          <FundPicker amount={value} choice={funds} onChange={setFunds} />
+          <FundPicker amount={value} choice={funds} onChange={setFunds} accountId={account} />
           {fundError && <p role="alert" className="text-sm text-danger">{fundError}</p>}
           <div><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Paid with</p>
             <div className="flex flex-wrap gap-2">{accounts?.map((a) => <Chip key={a.id} active={account === a.id} onClick={() => setAccountId(a.id)}>{a.name}</Chip>)}</div></div>

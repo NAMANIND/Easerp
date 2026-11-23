@@ -228,7 +228,7 @@ export async function listBills(ctx: TenantCtx, q: z.infer<typeof listBillsQuery
     ...(q.q ? { OR: [{ number: { contains: q.q, mode: "insensitive" } }, { customer: { name: { contains: q.q, mode: "insensitive" } } }] } : {}),
     ...(q.from || q.to ? { date: { ...(q.from ? { gte: q.from } : {}), ...(q.to ? { lte: q.to } : {}) } } : {}),
   };
-  const select = { id: true, customerId: true, number: true, type: true, date: true, dueDate: true, total: true, status: true, customer: { select: { id: true, name: true } } } as const;
+  const select = { id: true, customerId: true, number: true, type: true, date: true, createdAt: true, dueDate: true, total: true, status: true, customer: { select: { id: true, name: true } } } as const;
   const orderBy = [{ date: "desc" as const }, { id: "desc" as const }];
 
   const filter = q.paymentStatus && q.paymentStatus !== "void" ? q.paymentStatus : null;
@@ -250,15 +250,23 @@ export async function previewBill(ctx: TenantCtx, input: z.infer<typeof previewB
   return ctx.db.$transaction(async (tx) => {
     const customer = await tx.customer.findFirst({ where: { id: input.customerId } });
     if (!customer) throw notFound("Customer");
+    let lines = input.items;
+    if (!lines) {
+      const ids = [...new Set(input.challanIds ?? [])];
+      const challans = await tx.challan.findMany({ where: { id: { in: ids }, customerId: customer.id }, include: { items: { orderBy: { position: "asc" } } }, orderBy: { date: "asc" } });
+      if (challans.length !== ids.length) throw notFound("Challan");
+      lines = linesFromChallans(challans, input.mergeItems ?? true);
+    }
     const priced = await price(tx, ctx, {
-      type: input.type, customer, lines: input.items, placeOfSupply: input.placeOfSupply, discountPct: input.discountPct, discountAmt: input.discountAmt,
+      type: input.type, customer, lines, placeOfSupply: input.placeOfSupply, discountPct: input.discountPct, discountAmt: input.discountAmt,
       extraCharges: input.extraCharges, autoRoundOff: input.roundOff ?? true,
     });
     const c = priced.computed;
     return {
+      customer: { name: customer.name, gstin: customer.gstin }, supplier: { name: priced.supplierSnapshot.name, gstin: priced.supplierSnapshot.gstin ?? null },
       taxMode: c.taxMode, placeOfSupply: priced.placeOfSupply, supplierStateCode: priced.supplierSnapshot.stateCode,
       rule: c.taxMode === "NONE" ? "No GST on this bill" : c.taxMode === "CGST_SGST" ? "Same state: CGST + SGST" : "Inter-state sale: IGST",
-      lines: priced.lines.map((l, i) => ({ description: l.description, hsn: l.hsn ?? null, gstRate: priced.computed.lines[i]!.gstRate, taxable: c.lines[i]!.taxable, tax: c.lines[i]!.tax, amount: c.lines[i]!.amount })),
+      lines: priced.lines.map((l, i) => ({ description: l.description, qty: l.qty, unit: l.unit, rate: l.rate, hsn: l.hsn ?? null, gstRate: priced.computed.lines[i]!.gstRate, taxable: c.lines[i]!.taxable, tax: c.lines[i]!.tax, amount: c.lines[i]!.amount })),
       subtotal: c.subtotal, discountAmt: c.discountAmt, taxableValue: c.taxableValue, cgst: c.cgst, sgst: c.sgst, igst: c.igst, roundOff: c.roundOff, total: c.total,
       hsnSummary: c.hsnSummary, amountInWords: amountInWords(c.total),
     };

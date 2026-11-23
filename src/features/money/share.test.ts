@@ -4,9 +4,9 @@ import type { FundStatement } from "./types";
 
 const base: FundStatement = {
   fund: { id: "f", name: "Instalment 1", type: "PROJECT_ADVANCE", contract: { id: "c", name: "Gupta Villa" } },
-  source: { id: "t1", amount: "19000000", date: "2026-10-27", counterpartyName: "Gupta Associates", account: { name: "HDFC" } },
+  source: { id: "t1", amount: "19000000", date: "2026-10-27", createdAt: "2026-10-27T09:00:00.000Z", counterpartyName: "Gupta Associates", account: { id: "a1", name: "HDFC" } },
   received: "19000000", spent: "8866400", remaining: "10133600", spentPct: 46.66,
-  expenses: [{ id: "e1", amount: "5000000", date: "2026-11-02", counterpartyName: "Sharma Cement", category: { name: "Materials" }, note: null }],
+  expenses: [{ id: "e1", amount: "5000000", date: "2026-11-02", createdAt: "2026-11-02T10:30:00.000Z", counterpartyName: "Sharma Cement", category: { name: "Materials" }, note: null }],
   untraced: { count: 0, amount: "0" },
 };
 

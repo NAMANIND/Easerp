@@ -71,6 +71,20 @@ export const createTxnBody = z.discriminatedUnion("direction", [
   z.object({ direction: z.literal("IN"), ...commonTxn, fundType, fundName: optionalText(80) }).strict(),
   z.object({ direction: z.literal("OUT"), ...commonTxn, funds: fundSplit.default("auto") }).strict(),
 ]);
+/** One payment from several accounts: each leg is paid from one account and traced to funds held in that account. */
+export const createSplitTxnBody = z.object({
+  date,
+  siteId: id.nullish(),
+  contractId: id.nullish(),
+  counterpartyName: optionalText(120),
+  counterpartyType: counterpartyType.nullish(),
+  counterpartyId: id.nullish(),
+  reference: optionalText(100),
+  note: optionalText(500),
+  attachmentId: id.nullish(),
+  categoryId: id.nullish(),
+  legs: z.array(z.object({ accountId: id, amount: positivePaise, funds: fundSplit.default("auto") })).min(1).max(8),
+}).strict();
 export const voidBody = z.object({ reason: z.string().min(3).max(300) });
 
 export const createTransferBody = z.object({

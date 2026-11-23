@@ -15,7 +15,7 @@ import { CustomerPicker, Money } from "./common";
 
 const MODES = [["CASH", "Cash"], ["UPI", "UPI"], ["BANK", "Bank"], ["CHEQUE", "Cheque"]] as const;
 
-/** Record a customer payment. Clears the oldest dues first, or one chosen bill; it also becomes a fund in Expenses. */
+/** Record a customer payment. Clears the oldest dues first, or one chosen bill; it also becomes a fund in Finances. */
 export function PaymentDialog({ customer: preset, billId, open, onClose }: { customer?: { id: string; name: string }; billId?: string; open: boolean; onClose: () => void }) {
   const [customer, setCustomer] = useState(preset ?? null);
   const { data: accounts } = useAccounts();

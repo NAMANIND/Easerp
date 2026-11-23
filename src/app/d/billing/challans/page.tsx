@@ -1,4 +1,5 @@
 "use client";
+import { Can } from "@/ui/can";
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -8,7 +9,7 @@ import { useChallanPages } from "@/features/billing/desktop/lists";
 import { useBillingMutation } from "@/features/billing/hooks";
 import type { Challan } from "@/features/billing/types";
 import { api, ApiError } from "@/shared/api-client";
-import { shortDate } from "@/shared/dates";
+import { shortDate, dateTime } from "@/shared/dates";
 import { ReasonModal } from "@/ui/admin/reason-modal";
 import { DataTable, Modal, PageHeader, Panel } from "@/ui/desktop/page";
 import { LoadMore } from "@/ui/desktop/paging";
@@ -32,7 +33,7 @@ export default function ChallansPage() {
   return (
     <>
       <PageHeader title="Challans" description="The paper bills you give with goods, recorded as written."
-        actions={<Link href="/billing/challans/new"><Button size="sm"><Plus size={16} />Add challan</Button></Link>} />
+        actions={<Can p="billing:challan"><Link href="/billing/challans/new"><Button size="sm"><Plus size={16} />Add challan</Button></Link></Can>} />
       <Panel>
         <div className="flex flex-wrap items-end gap-4 border-b border-border p-4">
           <FilterTabs value={status} onChange={setStatus} options={STATUS} />
@@ -43,7 +44,7 @@ export default function ChallansPage() {
           columns={[
             { key: "n", header: "Book / bill no.", cell: (c) => <span className="font-medium">{c.bookNo}/{c.billNo}</span> },
             { key: "c", header: "Customer", cell: (c) => c.customer.name },
-            { key: "d", header: "Date", cell: (c) => <span className="text-muted">{shortDate(c.date)}</span> },
+            { key: "d", header: "Date", cell: (c) => <span className="text-muted">{dateTime(c.date, c.createdAt)}</span> },
             { key: "s", header: "Status", cell: (c) => <ChallanStatusPill status={c.status} /> },
             { key: "t", header: "Total", align: "right", cell: (c) => <Amount paise={c.total} className="font-semibold" /> },
           ]} />
@@ -63,7 +64,7 @@ export default function ChallansPage() {
             {d.voidReason && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-danger">Voided: {d.voidReason}</p>}
             <div className="flex justify-end gap-2">
               {d.status === "OPEN" && <Link href={`/billing/bills/new?customerId=${d.customer.id}`}><Button size="sm" variant="outline">Make bill</Button></Link>}
-              {d.status !== "VOID" && d.status !== "BILLED" && <Button size="sm" variant="danger" onClick={() => setVoiding(d.id)}>Void</Button>}
+              {d.status !== "VOID" && d.status !== "BILLED" && <Can p="billing:void"><Button size="sm" variant="danger" onClick={() => setVoiding(d.id)}>Void</Button></Can>}
             </div>
           </div>
         )}

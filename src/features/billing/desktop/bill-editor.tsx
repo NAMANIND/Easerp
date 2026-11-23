@@ -117,7 +117,7 @@ export function BillEditor({ bill, presetCustomer, presetMode }: Props) {
   const shipProblem = gst ? shipToProblem(shipToPayload(ship)) : null;
   const canSave = !!customer && valid && !!p && !save.isPending && !needsGstin && !shipProblem && (!editing || !!number.trim());
   const doSave = () => save.mutate(undefined as never, {
-    onSuccess: (b) => { toast(editing ? "Bill saved" : "Bill created"); router.replace(`/billing/bills/${(b as { id: string }).id}${editing ? "" : "?created=1"}`); },
+    onSuccess: (b) => { if (editing) toast("Bill saved"); router.replace(`/billing/bills/${(b as { id: string }).id}`); },
     onError: (e) => toast(e instanceof ApiError ? (e.fields ? Object.values(e.fields)[0]! : e.message) : "Could not save", { tone: "error" }),
   });
 
@@ -126,7 +126,7 @@ export function BillEditor({ bill, presetCustomer, presetMode }: Props) {
     supplier: { name: settings?.legalName || me?.org.name || "Your business", address: settings?.address, gstin: settings?.gstin },
     buyer: customer ? { name: cDetail?.name ?? customer.name, address: cDetail?.address, gstin: cDetail?.gstin } : null,
     shipTo: gst ? shipToPayload(ship) : null,
-    lines: lines.filter((l) => l.description || l.rate).map((l) => ({ description: l.description, hsn: l.hsn, qty: l.qty || "0", unit: l.unit, rate: Number(l.rate || 0), discountPct: Number(l.discountPct || 0), gstRate: l.gstRate === "" ? null : Number(l.gstRate) })),
+    lines: lines.filter((l) => l.description || l.rate).map((l) => ({ description: l.description, hsn: l.hsn, qty: l.qty || "0", unit: l.unit.trim() || "pcs", rate: Number(l.rate || 0), discountPct: Number(l.discountPct || 0), gstRate: l.gstRate === "" ? null : Number(l.gstRate) })),
     extras: extras.filter((x) => x.label && Number(x.amount) > 0).map((x) => ({ label: x.label, amount: Number(x.amount) })),
     totals: p ? { taxMode: p.taxMode, discountAmt: p.discountAmt, taxableValue: p.taxableValue, cgst: p.cgst, sgst: p.sgst, igst: p.igst, roundOff: p.roundOff, total: p.total, amountInWords: p.amountInWords } : null,
     notes, terms, placeOfSupply: place ? STATE_CODES[place] : undefined, poNo, vehicleNo: vehicle, ewayBillNo: eway,
@@ -174,14 +174,14 @@ export function BillEditor({ bill, presetCustomer, presetMode }: Props) {
           <datalist id="catalog-names">{catalog?.map((c) => <option key={c.id} value={c.name} />)}</datalist>
           <div className="overflow-x-auto p-3">
             <table className="w-full min-w-[640px] text-sm">
-              <thead className="text-left text-xs font-semibold uppercase tracking-wide text-muted"><tr><th className="px-1 pb-2">Description</th>{gst && <th className="w-20 px-1 pb-2">HSN</th>}<th className="w-16 px-1 pb-2">Qty</th><th className="w-16 px-1 pb-2">Unit</th><th className="w-24 px-1 pb-2">Rate ₹</th><th className="w-16 px-1 pb-2">Disc %</th>{gst && <th className="w-20 px-1 pb-2">GST %</th>}<th className="w-8" /></tr></thead>
+              <thead className="text-left text-xs font-semibold uppercase tracking-wide text-muted"><tr><th className="px-1 pb-2">Description</th>{gst && <th className="w-20 px-1 pb-2">HSN</th>}<th className="w-16 px-1 pb-2">Qty</th><th className="w-32 px-1 pb-2">Unit</th><th className="w-24 px-1 pb-2">Rate ₹</th><th className="w-16 px-1 pb-2">Disc %</th>{gst && <th className="w-20 px-1 pb-2">GST %</th>}<th className="w-8" /></tr></thead>
               <tbody>
                 {lines.map((l, i) => (
                   <tr key={i}>
                     <td className="px-1 py-1"><input className={cell} list="catalog-names" value={l.description} placeholder="Item or service" onChange={(e) => describe(i, e.target.value)} /></td>
                     {gst && <td className="px-1 py-1"><input className={cell} value={l.hsn} inputMode="numeric" onChange={(e) => setLine(i, { hsn: e.target.value })} /></td>}
                     <td className="px-1 py-1"><input className={cell} value={l.qty} inputMode="decimal" onChange={num((v) => setLine(i, { qty: v }), 3)} /></td>
-                    <td className="px-1 py-1"><input className={cell} value={l.unit} onChange={(e) => setLine(i, { unit: e.target.value })} /></td>
+                    <td className="px-1 py-1"><input className={cell} placeholder="pcs (Optional)" value={l.unit} onChange={(e) => setLine(i, { unit: e.target.value })} /></td>
                     <td className="px-1 py-1"><input className={cell} value={l.rate} inputMode="decimal" onChange={num((v) => setLine(i, { rate: v }))}
                       onKeyDown={(e) => { if (e.key === "Enter" && i === lines.length - 1) { e.preventDefault(); setLines([...lines, blankLine()]); } }} /></td>
                     <td className="px-1 py-1"><input className={cell} value={l.discountPct} inputMode="decimal" onChange={(e) => /^\d{0,3}(\.\d{0,2})?$/.test(e.target.value) && Number(e.target.value || 0) <= 100 && setLine(i, { discountPct: e.target.value })} /></td>
