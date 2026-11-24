@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ChevronRight, FileText, Settings, Users } from "lucide-react";
+import { ChevronRight, FileText, Search, Settings, Users } from "lucide-react";
 import { FinancesIcon } from "@/ui/finances-icon";
 import { api } from "@/shared/api-client";
 import { useMe } from "@/shared/use-me";
@@ -20,7 +20,7 @@ export default function MobileHome() {
   const { data: me, isLoading, can } = useMe();
   return (
     <>
-      <AppBar large title={isLoading ? "Hello" : `Hello, ${me?.user.name.split(" ")[0]}`} action={<Link href="/settings" aria-label="Settings" className="grid size-11 place-items-center rounded-full text-ink active:bg-surface"><Settings size={24} /></Link>} />
+      <AppBar large title={isLoading ? "Hello" : `Hello, ${me?.user.name.split(" ")[0]}`} action={<div className="flex"><Link href="/search" aria-label="Search" className="grid size-11 place-items-center rounded-full text-ink active:bg-surface"><Search size={24} /></Link><Link href="/settings" aria-label="Settings" className="grid size-11 place-items-center rounded-full text-ink active:bg-surface"><Settings size={24} /></Link></div>} />
       <main className="space-y-3 px-4 pt-1">
         <div className="px-1 pb-1"><FirmChip /></div>
         {me?.impersonating && (

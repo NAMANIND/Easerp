@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CornerDownLeft, Plus } from "lucide-react";
+import { useGlobalSearch } from "@/features/search/hooks";
 import { openEntry } from "@/features/money/entry-store";
 import { useMe } from "@/shared/use-me";
 import { cn } from "../cn";
@@ -23,7 +24,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
     return rows;
   }, [hasModule, router]);
-  const list = all.filter((r) => r.label.toLowerCase().includes(q.toLowerCase())).slice(0, 9);
+  const pages = all.filter((r) => r.label.toLowerCase().includes(q.toLowerCase())).slice(0, 6);
+  const found = useGlobalSearch(q);
+  // Desktop has no payable page of its own; it opens the list.
+  const data = (found.groups ?? []).flatMap((g) => g.hits.map((h) => ({ label: h.title, hint: h.subtitle, group: g.label, run: () => router.push(h.kind === "payable" ? "/money/payables" : h.href) })));
+  const list = [...pages.map((p) => ({ ...p, group: "" })), ...data];
 
   useEffect(() => { input.current?.focus(); }, []);
   const go = (n: number) => { list[n]?.run(); onClose(); };
@@ -32,7 +37,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-[60] flex items-start justify-center p-4 pt-[15vh]">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div role="dialog" aria-label="Command palette" className="relative w-full max-w-lg overflow-hidden rounded-2xl bg-bg shadow-2xl">
-        <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setI(0); }} placeholder="Search pages or actions"
+        <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setI(0); }} placeholder="Search pages, customers, bills, workers, funds…"
           onKeyDown={(e) => {
             if (e.key === "Escape") onClose();
             if (e.key === "ArrowDown") { e.preventDefault(); setI((v) => Math.min(v + 1, list.length - 1)); }
@@ -42,14 +47,16 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           className="h-12 w-full border-b border-border bg-transparent px-4 text-sm outline-none" />
         <ul className="max-h-80 overflow-y-auto p-2">
           {list.map((r, n) => (
-            <li key={r.label}>
+            <li key={`${r.group}${r.label}${n}`}>
+              {r.group && list[n - 1]?.group !== r.group && <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted">{r.group}</p>}
               <button onClick={() => go(n)} onMouseEnter={() => setI(n)} className={cn("flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm", n === i && "bg-brand-soft")}>
-                <span className="flex items-center gap-2 font-medium">{r.label === ENTRY_NAME && <Plus size={15} />}{r.label}</span>
-                <span className="flex items-center gap-2 text-xs text-muted">{r.hint}{n === i && <CornerDownLeft size={13} />}</span>
+                <span className="flex min-w-0 items-center gap-2 truncate font-medium">{r.label === ENTRY_NAME && <Plus size={15} />}{r.label}</span>
+                <span className="flex min-w-0 shrink items-center gap-2 truncate pl-3 text-xs text-muted">{r.hint}{n === i && <CornerDownLeft size={13} />}</span>
               </button>
             </li>
           ))}
-          {list.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">Nothing matches.</li>}
+          {found.loading && data.length === 0 && <li className="px-3 py-3 text-center text-sm text-muted">Searching…</li>}
+          {list.length === 0 && !found.loading && <li className="px-3 py-6 text-center text-sm text-muted">Nothing matches.</li>}
         </ul>
       </div>
     </div>

@@ -16,7 +16,7 @@ const FILTERS = [["", "All"], ["IN", "In"], ["OUT", "Out"], ["untraced", "Not tr
 
 function Txns() {
   const params = useSearchParams();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(params.get("q") ?? "");
   const [f, setF] = useState<string>(params.get("chip") === "untraced" ? "untraced" : "");
   const [extra, setExtra] = useState<TxnFilters>({});
   const [filtering, setFiltering] = useState(false);

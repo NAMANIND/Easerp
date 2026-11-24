@@ -21,7 +21,7 @@ const CHIPS = [["", "All fund tracing"], ["untraced", "Not traced"], ["partly", 
 
 function Txns() {
   const params = useSearchParams();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(params.get("q") ?? "");
   const [direction, setDirection] = useState(params.get("direction") ?? "");
   const [chip, setChip] = useState(params.get("chip") ?? "");
   const [period, setPeriod] = useState<Range | null>(null);
