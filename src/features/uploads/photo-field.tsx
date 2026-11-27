@@ -18,8 +18,19 @@ interface Props {
   disabled?: boolean;
 }
 
+/**
+ * Bill and challan photos are switched off until files go to cloud storage: today uploads are written to the server's
+ * own disk, which a real deployment wipes. Set to true when that is in place. Logo and signature stay on.
+ */
+export const BILL_PHOTOS_ENABLED = false;
+export const photosHidden = (purpose: UploadPurpose) => !BILL_PHOTOS_ENABLED && (purpose === "expense" || purpose === "challan");
+
 /** Add, replace or remove one attached photo. Uploads at once and hands back the attachment id. */
-export function PhotoField({ value, onChange, purpose, label, hint, variant = "phone", disabled }: Props) {
+export function PhotoField(props: Props) {
+  return photosHidden(props.purpose) ? null : <PhotoFieldInner {...props} />;
+}
+
+function PhotoFieldInner({ value, onChange, purpose, label, hint, variant = "phone", disabled }: Props) {
   const { upload, busy } = useUpload(purpose);
   const picker = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);

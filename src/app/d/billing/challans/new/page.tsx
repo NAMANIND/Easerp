@@ -10,7 +10,7 @@ import { useAccounts } from "@/features/money/hooks";
 import { api, ApiError } from "@/shared/api-client";
 import { isoDate } from "@/shared/dates";
 import { toPaise } from "@/shared/money";
-import { PhotoField } from "@/features/uploads/photo-field";
+import { PhotoField, photosHidden } from "@/features/uploads/photo-field";
 import { DField, DInput, DSelect, Toggle } from "@/ui/desktop/controls";
 import { PageHeader, Panel } from "@/ui/desktop/page";
 import { toast } from "@/ui/mobile/toast";
@@ -113,9 +113,9 @@ function Form() {
         </div>
 
         <aside className="space-y-5 lg:sticky lg:top-20 lg:self-start">
-          <Panel title="Photo of the paper bill">
+          {!photosHidden("challan") && <Panel title="Photo of the paper bill">
             <div className="p-5"><PhotoField variant="desktop" purpose="challan" label="Attach a photo or PDF" hint="Optional. Opens full size from the challan later." value={photo} onChange={setPhoto} /></div>
-          </Panel>
+          </Panel>}
           <Panel title="Options">
             <div className="space-y-4 p-5">
               <div className="flex items-center justify-between"><div><p className="text-sm font-medium">Paper only</p><p className="text-xs text-muted">No formal bill will be made</p></div><Toggle checked={paperOnly} onChange={setPaperOnly} label="Paper only" /></div>
