@@ -35,11 +35,12 @@ function NewOrgForm() {
   const presetInfo = useClient(clientId);
   const selected: ClientRow | undefined = clients.data?.find((c) => c.id === clientId) ?? (presetInfo.data?.id === clientId ? presetInfo.data : undefined);
   const adding = mode === "existing";
-  const [f, setF] = useState({ name: "", slug: "", planId: "", legalName: "", gstin: "", address: "", phone: "", ownerName: "", ownerContact: "" });
+  const [f, setF] = useState({ name: "", slug: "", planId: "", legalName: "", gstin: "", address: "", phone: "", ownerName: "", ownerContact: "", ownerPassword: "" });
+  const [ownerMode, setOwnerMode] = useState<"link" | "login">("link");
   const [slugEdited, setSlugEdited] = useState(false);
   const [modules, setModules] = useState<string[]>(ALL);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [created, setCreated] = useState<{ id: string; name: string; invite: OwnerInvite; addedTo?: string } | null>(null);
+  const [created, setCreated] = useState<{ id: string; name: string; invite: OwnerInvite | null; login?: { existing: boolean }; addedTo?: string } | null>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((v) => ({ ...v, [k]: e.target.value }));
   const g = f.gstin.trim() ? checkGstin(f.gstin.trim().toUpperCase()) : null;
   const isEmail = f.ownerContact.includes("@");
@@ -48,18 +49,18 @@ function NewOrgForm() {
   const m = useOrgMutation(() => {
     const clean = (v: string) => (v.trim() ? v.trim() : undefined);
     const profile = Object.fromEntries(Object.entries({ legalName: clean(f.legalName), gstin: clean(f.gstin)?.toUpperCase(), address: clean(f.address), phone: clean(f.phone) }).filter(([, v]) => v !== undefined));
-    return api.post<{ id: string; name: string; ownerInvite: OwnerInvite }>("/api/admin/orgs", {
+    return api.post<{ id: string; name: string; ownerInvite: OwnerInvite | null; ownerLogin: { existing: boolean } | null }>("/api/admin/orgs", {
       name: f.name.trim(), slug: slug || undefined,
       // When adding a firm to a client, the plan and modules start from its primary firm (the server fills them in).
       ...(adding ? { clientId } : { planId: f.planId || undefined, modules }),
       ...(Object.keys(profile).length ? { profile } : {}),
-      owner: { name: f.ownerName.trim(), ...(isEmail ? { email: f.ownerContact.trim() } : { phone: f.ownerContact.trim() }) },
+      owner: { name: f.ownerName.trim(), ...(isEmail ? { email: f.ownerContact.trim() } : { phone: f.ownerContact.trim() }), ...(ownerMode === "login" ? { password: f.ownerPassword } : {}) },
     });
   });
 
   const pickPlan = (id: string) => { setF((v) => ({ ...v, planId: id })); const p = plans?.find((x) => x.id === id); if (p?.modules.length) setModules(p.modules); };
   const clientOk = !adding || (!!clientId && !!selected && !clientFull(selected));
-  const valid = clientOk && f.name.trim().length >= 2 && f.ownerName.trim() && f.ownerContact.trim().length >= 5 && !(g && !g.valid) && (adding || modules.length > 0);
+  const valid = clientOk && f.name.trim().length >= 2 && f.ownerName.trim() && f.ownerContact.trim().length >= 5 && (ownerMode === "link" || f.ownerPassword.length >= 8) && !(g && !g.valid) && (adding || modules.length > 0);
 
   if (created) return (
     <>
@@ -67,10 +68,12 @@ function NewOrgForm() {
       <Panel className="max-w-2xl">
         <div className="space-y-5 p-6">
           <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-full bg-brand-soft text-brand"><Check size={20} strokeWidth={3} /></span><div><p className="font-semibold">{created.name} is ready</p><p className="text-sm text-muted">{created.addedTo ? `Added as another firm of ${created.addedTo}. ` : ""}Roles, categories, a cash account and bill numbering were set up for it.</p></div></div>
-          <InviteLink url={created.invite.url} expiresInDays={created.invite.expiresInDays} who={f.ownerName} />
+          {created.invite
+            ? <InviteLink url={created.invite.url} expiresInDays={created.invite.expiresInDays} who={f.ownerName} />
+            : <div className="rounded-lg border border-border bg-surface/60 p-4 text-sm"><p className="font-semibold">{f.ownerName}&apos;s login is ready</p><p className="mt-1 text-muted">{created.login?.existing ? `${f.ownerContact} already had a login, so they were added to this business with their existing password.` : `They can sign in at the normal sign-in page with ${f.ownerContact} and the password you set. Tell them the password yourself; it is not shown again.`}</p></div>}
           <div className="flex gap-3">
             <Link href={`/admin/orgs/${created.id}`}><Button size="sm">Open organization</Button></Link>
-            <Button variant="outline" size="sm" onClick={() => { setCreated(null); setF({ name: "", slug: "", planId: "", legalName: "", gstin: "", address: "", phone: "", ownerName: "", ownerContact: "" }); setSlugEdited(false); setModules(ALL); }}>Create another</Button>
+            <Button variant="outline" size="sm" onClick={() => { setCreated(null); setF({ name: "", slug: "", planId: "", legalName: "", gstin: "", address: "", phone: "", ownerName: "", ownerContact: "", ownerPassword: "" }); setOwnerMode("link"); setSlugEdited(false); setModules(ALL); }}>Create another</Button>
           </div>
         </div>
       </Panel>
@@ -79,12 +82,12 @@ function NewOrgForm() {
 
   return (
     <>
-      <PageHeader title={adding ? "Add a firm" : "New organization"} description={adding ? "Another firm for an existing client. Its books are completely separate." : "Set up a client business and invite its owner."} />
+      <PageHeader title={adding ? "Add a firm" : "New organization"} description={adding ? "Another firm for an existing client. Its books are completely separate." : "Set up a client business and give its owner access."} />
       <form onSubmit={(e) => {
         e.preventDefault();
         setErrors({});
         m.mutate(undefined as never, {
-          onSuccess: (r) => { const o = r as { id: string; name: string; ownerInvite: OwnerInvite }; setCreated({ id: o.id, name: o.name, invite: o.ownerInvite, addedTo: adding ? selected?.name : undefined }); },
+          onSuccess: (r) => { const o = r as { id: string; name: string; ownerInvite: OwnerInvite | null; ownerLogin: { existing: boolean } | null }; setCreated({ id: o.id, name: o.name, invite: o.ownerInvite, login: o.ownerLogin ?? undefined, addedTo: adding ? selected?.name : undefined }); },
           onError: (err) => { if (err instanceof ApiError) { setErrors(err.fields ?? {}); toast(err.message, { tone: "error" }); } else toast("Could not create", { tone: "error" }); },
         });
       }} className="grid gap-6 lg:grid-cols-2">
@@ -140,7 +143,15 @@ function NewOrgForm() {
           </div></Panel>
           <Panel title="First Owner"><div className="space-y-4 p-5">
             <DField label="Owner name" error={errors["owner.name"]}><DInput value={f.ownerName} onChange={set("ownerName")} required /></DField>
-            <DField label="Email or phone" error={errors.owner} hint="They get a one-time invite link to set their password."><DInput value={f.ownerContact} onChange={set("ownerContact")} required /></DField>
+            <div role="radiogroup" aria-label="How the owner gets in" className="grid gap-2 sm:grid-cols-2">
+              {([["link", "Send an invite link", "You copy a one-time link. They choose their own password."], ["login", "Create the login here", "You set the password now and tell them."]] as const).map(([v, t, h]) => (
+                <button key={v} type="button" role="radio" aria-checked={ownerMode === v} onClick={() => setOwnerMode(v)} className={cn("rounded-lg border p-3 text-left transition", ownerMode === v ? "border-brand bg-brand-soft/50" : "border-border hover:bg-surface")}>
+                  <span className="block text-sm font-semibold">{t}</span><span className="block text-xs text-muted">{h}</span>
+                </button>
+              ))}
+            </div>
+            <DField label="Email or phone" error={errors.owner}><DInput value={f.ownerContact} onChange={set("ownerContact")} required /></DField>
+            {ownerMode === "login" && <DField label="Password" hint="At least 8 characters. The owner can change it later in Settings." error={errors["owner.password"]}><DInput type="password" value={f.ownerPassword} onChange={set("ownerPassword")} autoComplete="new-password" required /></DField>}
           </div></Panel>
           <div className="flex justify-end gap-3"><Link href="/admin/orgs"><Button type="button" variant="outline" size="sm">Cancel</Button></Link><Button size="sm" disabled={!valid || m.isPending}>{m.isPending ? "Creating…" : "Create organization"}</Button></div>
         </div>

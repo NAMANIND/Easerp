@@ -4,6 +4,7 @@ import type { z } from "zod";
 import { db } from "../../db/client";
 import { audit } from "../../audit";
 import type { AdminCtx } from "../../auth/context";
+import { hashPassword } from "../../auth/password";
 import { createSession } from "../../auth/session";
 import { conflict, invalidState, notFound } from "../../http/errors";
 import { pageArgs, paginate } from "../../http/pagination";
@@ -59,6 +60,7 @@ export async function createOrg(ctx: AdminCtx, input: z.infer<typeof createOrgBo
 
   const profile = input.profile ? normalizeSettingsPatch(input.profile) : undefined; // validates GSTIN, fills state and PAN
   const rawToken = randomBytes(24).toString("base64url");
+  let ownerExisting = false;
 
   const org = await db.$transaction(async (tx) => {
     // Either a new client (this becomes its primary firm) or one more firm for an existing client (up to the cap).
@@ -77,23 +79,34 @@ export async function createOrg(ctx: AdminCtx, input: z.infer<typeof createOrgBo
     }
 
     const { org: created, ownerRoleId } = await createFirmRow(tx, { clientId, name: input.name, slug, isPrimary, planId, modules, profile: profile as Prisma.OrgSettingsUncheckedCreateInput | undefined });
-    await tx.invite.create({
-      data: {
-        orgId: created.id,
-        email: input.owner.email?.toLowerCase() ?? null,
-        phone: input.owner.phone ?? null,
-        roleId: ownerRoleId,
-        token: hashToken(rawToken),
-        expiresAt: new Date(Date.now() + INVITE_DAYS * 86_400_000),
-        invitedById: ctx.user.id,
-      },
-    });
-    await audit({ orgId: created.id, actorUserId: ctx.user.id, actorIsAdmin: true, action: isPrimary ? "org.create" : "firm.create", entityType: "organization", entityId: created.id, after: { name: created.name, slug, modules, clientId, owner: input.owner } }, tx);
+    if (input.owner.password) {
+      // Create the owner's login now. If that person already has one (an owner of another firm), just add them here.
+      const email = input.owner.email?.toLowerCase() ?? null;
+      const phone = input.owner.phone ?? null;
+      const found = await tx.user.findFirst({ where: { OR: [...(email ? [{ email }] : []), ...(phone ? [{ phone }] : [])] } });
+      ownerExisting = !!found;
+      const user = found ?? (await tx.user.create({ data: { name: input.owner.name, email, phone, passwordHash: await hashPassword(input.owner.password) } }));
+      await tx.membership.create({ data: { orgId: created.id, userId: user.id, roleId: ownerRoleId, status: "ACTIVE" } });
+    } else {
+      await tx.invite.create({
+        data: {
+          orgId: created.id,
+          email: input.owner.email?.toLowerCase() ?? null,
+          phone: input.owner.phone ?? null,
+          roleId: ownerRoleId,
+          token: hashToken(rawToken),
+          expiresAt: new Date(Date.now() + INVITE_DAYS * 86_400_000),
+          invitedById: ctx.user.id,
+        },
+      });
+    }
+    await audit({ orgId: created.id, actorUserId: ctx.user.id, actorIsAdmin: true, action: isPrimary ? "org.create" : "firm.create", entityType: "organization", entityId: created.id, after: { name: created.name, slug, modules, clientId, owner: { name: input.owner.name, email: input.owner.email, phone: input.owner.phone, loginCreated: !!input.owner.password } } }, tx);
     return created;
   });
 
-  // The raw invite token is shown ONCE. Email/SMS delivery plugs in here later.
-  return { ...org, ownerInvite: { token: rawToken, url: `/accept-invite?token=${rawToken}`, expiresInDays: INVITE_DAYS } };
+  // Login created here: nothing to share but the sign-in. Otherwise the raw invite token is shown ONCE.
+  if (input.owner.password) return { ...org, ownerInvite: null, ownerLogin: { existing: ownerExisting } };
+  return { ...org, ownerLogin: null, ownerInvite: { token: rawToken, url: `/accept-invite?token=${rawToken}`, expiresInDays: INVITE_DAYS } };
 }
 
 export async function updateOrg(ctx: AdminCtx, id: string, input: z.infer<typeof updateOrgBody>) {

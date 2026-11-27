@@ -50,12 +50,22 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
   const [contact, setContact] = useState("");
   const [roleId, setRoleId] = useState("");
   const [link, setLink] = useState<string | null>(null);
+  const [mode, setMode] = useState<"link" | "login">("link");
+  const [name, setName] = useState("");
+  const [pw, setPw] = useState("");
+  const [made, setMade] = useState<{ existing: boolean } | null>(null);
   const isEmail = contact.includes("@");
-  const m = useTeamMutation(() => api.post<{ url: string }>("/api/v1/invites", { ...(isEmail ? { email: contact.trim() } : { phone: contact.trim() }), roleId }));
+  const m = useTeamMutation(() => api.post<{ created: boolean; existing: boolean; url: string | null }>("/api/v1/invites", { ...(isEmail ? { email: contact.trim() } : { phone: contact.trim() }), roleId, ...(mode === "login" ? { name: name.trim(), password: pw } : {}) }));
   const full = link ? `${window.location.origin}${link}` : "";
+  const loginIncomplete = mode === "login" && (!name.trim() || pw.length < 8);
   return (
-    <Sheet open onClose={onClose} title={link ? "Invite ready" : "Invite someone"}>
-      {link ? (
+    <Sheet open onClose={onClose} title={made ? "Login created" : link ? "Invite ready" : "Add someone"}>
+      {made ? (
+        <div className="space-y-4">
+          <p className="text-sm text-muted">{made.existing ? `${contact} already had a login, so they are added to your team with their existing password.` : `${contact} can sign in now with the password you set. Tell them the password yourself; it is not shown again.`}</p>
+          <Button full size="lg" onClick={onClose}>Done</Button>
+        </div>
+      ) : link ? (
         <div className="space-y-4">
           <p className="text-sm text-muted">Send this link to {contact}. It works once and expires in 7 days. It is shown only now.</p>
           <p className="break-all rounded-xl bg-surface p-3 text-sm">{full}</p>
@@ -64,10 +74,14 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
         </div>
       ) : (
         <div className="space-y-5">
+          <div className="flex gap-2"><Chip active={mode === "link"} onClick={() => setMode("link")}>Send a link</Chip><Chip active={mode === "login"} onClick={() => setMode("login")}>Create login now</Chip></div>
+          <p className="-mt-2 text-xs text-muted">{mode === "link" ? "You get a one-time link to send. They choose their own password." : "You set their name and password here. They can sign in straight away."}</p>
+          {mode === "login" && <Field label="Their name"><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></Field>}
           <Field label="Email or phone"><Input value={contact} onChange={(e) => setContact(e.target.value)} autoFocus inputMode="email" /></Field>
+          {mode === "login" && <Field label="Password (at least 8 characters)"><Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></Field>}
           <div><p className="mb-2 text-sm font-medium text-muted">Role</p><div className="flex flex-wrap gap-2">{roles?.filter((r) => r.name !== "Owner").map((r) => <Chip key={r.id} active={roleId === r.id} onClick={() => setRoleId(r.id)}>{r.name}</Chip>)}</div></div>
-          <Button full size="lg" disabled={contact.trim().length < 5 || !roleId || m.isPending}
-            onClick={() => m.mutate(undefined as never, { onSuccess: (r) => setLink((r as { url: string }).url), onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>Create invite</Button>
+          <Button full size="lg" disabled={contact.trim().length < 5 || !roleId || loginIncomplete || m.isPending}
+            onClick={() => m.mutate(undefined as never, { onSuccess: (r) => { const x = r as { created: boolean; existing: boolean; url: string }; if (x.created) setMade({ existing: x.existing }); else setLink(x.url); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>{mode === "login" ? "Create login" : "Create invite"}</Button>
         </div>
       )}
     </Sheet>

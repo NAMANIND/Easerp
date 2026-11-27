@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { password } from "../auth/schemas";
 import { pageQuery } from "../../http/pagination";
 import { PERMISSIONS } from "../../permissions";
 
@@ -19,5 +20,10 @@ export const updateMemberBody = z.object({
 });
 
 export const createInviteBody = z
-  .object({ email: z.string().email().optional(), phone: z.string().min(8).max(20).optional(), roleId: z.string() })
-  .refine((b) => b.email || b.phone, "Give an email or a phone");
+  .object({
+    email: z.string().email().optional(), phone: z.string().min(8).max(20).optional(), roleId: z.string(),
+    /** With a password (and name) the login is created right now and no link is made. Without, an invite link is made. */
+    name: z.string().min(1).max(100).optional(), password: password.optional(),
+  })
+  .refine((b) => b.email || b.phone, "Give an email or a phone")
+  .refine((b) => !b.password || !!b.name?.trim(), { message: "Enter their name", path: ["name"] });

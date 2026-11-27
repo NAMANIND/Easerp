@@ -51,7 +51,7 @@ export async function newOrg(admin: AdminCtx, opts: { modules?: ModuleKey[]; gst
     ...(gstin ? { profile: { gstin, legalName: name, address: "1 Test Road" } } : { profile: { legalName: name } }),
     owner: { name: "Owner", email: ownerEmail },
   } as never);
-  await acceptInvite({ token: created.ownerInvite.token, name: "Owner", password: PASSWORD }, { ip: `ip-${uid()}` });
+  await acceptInvite({ token: created.ownerInvite!.token, name: "Owner", password: PASSWORD }, { ip: `ip-${uid()}` });
   return { id: created.id, name, ownerEmail, owner: await loadTenantCtx(), admin };
 }
 

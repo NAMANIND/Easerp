@@ -16,3 +16,7 @@ export function useMfaDisable() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (v: { password: string; code: string }) => api.post("/api/admin/me/mfa/disable", v), onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-me"] }); qc.invalidateQueries({ queryKey: ["admin-staff"] }); } });
 }
+
+export function useChangeOwnPassword() {
+  return useMutation({ mutationFn: (v: { currentPassword: string; newPassword: string }) => api.post<{ signedOutElsewhere: number }>("/api/admin/me/password", v) });
+}

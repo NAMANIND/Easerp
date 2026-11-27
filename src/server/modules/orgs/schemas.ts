@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { pageQuery } from "../../http/pagination";
+import { password } from "../auth/schemas";
 import { orgSettingsPatch } from "../core/settings.schemas";
 
 const moduleKey = z.enum(["PAYROLL", "BILLING", "MONEY", "REPORTS"]);
@@ -22,7 +23,11 @@ export const createOrgBody = z
     modules: z.array(moduleKey).optional(),
     profile: orgSettingsPatch.optional(),
     owner: z
-      .object({ name: z.string().min(1).max(100), email: z.string().email().optional(), phone: z.string().min(8).max(20).optional() })
+      .object({
+        name: z.string().min(1).max(100), email: z.string().email().optional(), phone: z.string().min(8).max(20).optional(),
+        /** Give a password to create the owner's login right now (no invite link). Leave out to send an invite link instead. */
+        password: password.optional(),
+      })
       .refine((o) => o.email || o.phone, "Owner needs an email or a phone"),
   })
   .strict();

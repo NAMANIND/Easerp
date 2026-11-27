@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { z } from "zod";
 import { audit } from "../../audit";
 import type { TenantCtx } from "../../auth/context";
+import { hashPassword } from "../../auth/password";
 import { db } from "../../db/client";
 import { conflict, invalidState, notFound } from "../../http/errors";
 import { pageArgs, paginate } from "../../http/pagination";
@@ -133,12 +134,23 @@ export async function createInvite(ctx: TenantCtx, input: z.infer<typeof createI
     const used = (await ctx.db.membership.count({ where: { status: { not: "DISABLED" } } })) + (await ctx.db.invite.count({ where: { acceptedAt: null, expiresAt: { gt: new Date() } } }));
     if (used >= max) throw invalidState(`Your plan allows ${max} users`);
   }
+  if (input.password) {
+    // Create their login now (no link). A person who already has a login elsewhere is just added here, password unchanged.
+    const email = input.email?.toLowerCase() ?? null;
+    const phone = input.phone ?? null;
+    const found = await db.user.findFirst({ where: { OR: [...(email ? [{ email }] : []), ...(phone ? [{ phone }] : [])] } });
+    if (found && (await ctx.db.membership.findFirst({ where: { userId: found.id } }))) throw conflict("That person is already on your team");
+    const user = found ?? (await db.user.create({ data: { name: input.name!.trim(), email, phone, passwordHash: await hashPassword(input.password) } }));
+    await ctx.db.membership.create({ data: { userId: user.id, roleId: input.roleId, status: "ACTIVE" } as never });
+    await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "member.create", entityType: "user", entityId: user.id, after: { email, phone, roleId: input.roleId, loginCreated: !found } });
+    return { created: true as const, existing: !!found, url: null, token: null, expiresInDays: 0 };
+  }
   const raw = randomBytes(24).toString("base64url");
   await ctx.db.invite.create({
     data: { email: input.email?.toLowerCase() ?? null, phone: input.phone ?? null, roleId: input.roleId, token: hashToken(raw), expiresAt: new Date(Date.now() + 7 * 86_400_000), invitedById: ctx.user.id } as never,
   });
   await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "invite.create", entityType: "invite", after: { email: input.email, phone: input.phone, roleId: input.roleId } });
-  return { token: raw, url: `/accept-invite?token=${raw}`, expiresInDays: 7 };
+  return { created: false as const, existing: false, token: raw, url: `/accept-invite?token=${raw}`, expiresInDays: 7 };
 }
 
 // ── numbering ───────────────────────────────────────────────────────────────

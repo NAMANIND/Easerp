@@ -55,12 +55,22 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
   const [contact, setContact] = useState("");
   const [roleId, setRoleId] = useState("");
   const [link, setLink] = useState<string | null>(null);
+  const [mode, setMode] = useState<"link" | "login">("link");
+  const [name, setName] = useState("");
+  const [pw, setPw] = useState("");
+  const [made, setMade] = useState<{ existing: boolean } | null>(null);
   const isEmail = contact.includes("@");
-  const m = useTeamMutation(() => api.post<{ url: string }>("/api/v1/invites", { ...(isEmail ? { email: contact.trim() } : { phone: contact.trim() }), roleId }));
+  const m = useTeamMutation(() => api.post<{ created: boolean; existing: boolean; url: string | null }>("/api/v1/invites", { ...(isEmail ? { email: contact.trim() } : { phone: contact.trim() }), roleId, ...(mode === "login" ? { name: name.trim(), password: pw } : {}) }));
   const full = link ? `${window.location.origin}${link}` : "";
+  const loginIncomplete = mode === "login" && (!name.trim() || pw.length < 8);
   return (
-    <Modal open onClose={onClose} title={link ? "Invite ready" : "Invite someone"} width="max-w-md">
-      {link ? (
+    <Modal open onClose={onClose} title={made ? "Login created" : link ? "Invite ready" : "Add someone"} width="max-w-md">
+      {made ? (
+        <div className="space-y-4">
+          <p className="text-sm text-muted">{made.existing ? `${contact} already had a login, so they are added to your team with their existing password.` : `${contact} can sign in now with the password you set. Tell them the password yourself; it is not shown again.`}</p>
+          <div className="flex justify-end"><Button size="sm" variant="outline" onClick={onClose}>Done</Button></div>
+        </div>
+      ) : link ? (
         <div className="space-y-4">
           <p className="text-sm text-muted">Send this link to {contact}. It works once and expires in 7 days. <b className="text-ink">It is shown only now.</b></p>
           <div className="flex items-center gap-2"><input readOnly value={full} className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm" onFocus={(e) => e.currentTarget.select()} />
@@ -69,10 +79,19 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
         </div>
       ) : (
         <div className="space-y-4">
+          <div role="radiogroup" aria-label="How to add them" className="grid grid-cols-2 gap-2">
+            {([["link", "Send a link", "They choose their own password."], ["login", "Create login now", "You set the password here."]] as const).map(([v, t, h]) => (
+              <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)} className={`rounded-lg border p-3 text-left transition ${mode === v ? "border-brand bg-brand-soft/50" : "border-border hover:bg-surface"}`}>
+                <span className="block text-sm font-semibold">{t}</span><span className="block text-xs text-muted">{h}</span>
+              </button>
+            ))}
+          </div>
+          {mode === "login" && <DField label="Their name"><DInput value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></DField>}
           <DField label="Email or phone"><DInput value={contact} onChange={(e) => setContact(e.target.value)} autoFocus /></DField>
+          {mode === "login" && <DField label="Password" hint="At least 8 characters. Tell them yourself."><DInput type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></DField>}
           <DField label="Role"><DSelect value={roleId} onChange={(e) => setRoleId(e.target.value)}><option value="">Choose a role…</option>{roles?.filter((r) => r.name !== "Owner").map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</DSelect></DField>
           <div className="flex justify-end gap-2"><Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button size="sm" disabled={contact.trim().length < 5 || !roleId || m.isPending} onClick={() => m.mutate(undefined as never, { onSuccess: (r) => setLink((r as { url: string }).url), onError: (e) => toast(errText(e, "Failed"), { tone: "error" }) })}>Create invite</Button></div>
+            <Button size="sm" disabled={contact.trim().length < 5 || !roleId || loginIncomplete || m.isPending} onClick={() => m.mutate(undefined as never, { onSuccess: (r) => { const x = r as { created: boolean; existing: boolean; url: string }; if (x.created) setMade({ existing: x.existing }); else setLink(x.url); }, onError: (e) => toast(errText(e, "Failed"), { tone: "error" }) })}>{mode === "login" ? "Create login" : "Create invite"}</Button></div>
         </div>
       )}
     </Modal>

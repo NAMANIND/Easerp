@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Check, Copy, Download, ShieldCheck, ShieldOff } from "lucide-react";
 import { useAdminMe } from "@/features/admin/hooks";
-import { useMfaDisable, useMfaEnable, useMfaSetup, type MfaSetup } from "@/features/admin/security-hooks";
+import { useChangeOwnPassword, useMfaDisable, useMfaEnable, useMfaSetup, type MfaSetup } from "@/features/admin/security-hooks";
 import { ApiError } from "@/shared/api-client";
 import { DField, DInput } from "@/ui/desktop/controls";
 import { Modal, PageHeader, Panel } from "@/ui/desktop/page";
@@ -24,6 +24,7 @@ export default function SecurityPage() {
   const [backup, setBackup] = useState<string[] | null>(null);
   const [saved, setSaved] = useState(false);
   const [turningOff, setTurningOff] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
 
   const start = () => setup.mutate(undefined, { onSuccess: (s) => { setPending(s); setCode(""); setCodeError(""); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Could not start setup", { tone: "error" }) });
   const confirm = () => { setCodeError(""); enable.mutate(code, { onSuccess: (r) => { setBackup(r.backupCodes); setSaved(false); setPending(null); toast("Two-step sign-in is on"); }, onError: (e) => setCodeError(e instanceof ApiError ? (e.fields?.code ?? e.message) : "Could not confirm") }); };
@@ -93,6 +94,14 @@ export default function SecurityPage() {
         </div>
       </Panel>
 
+      <Panel title="Password" className="mt-6 max-w-2xl">
+        <div className="space-y-4 p-6 text-sm">
+          <p className="text-muted">Change the password you sign in with. Your other signed-in devices are signed out.</p>
+          <Button variant="outline" size="sm" onClick={() => setChangingPassword(true)}>Change password</Button>
+        </div>
+      </Panel>
+
+      {changingPassword && <PasswordModal onClose={() => setChangingPassword(false)} />}
       {turningOff && <DisableModal onClose={() => setTurningOff(false)} />}
     </>
   );
@@ -110,6 +119,31 @@ function DisableModal({ onClose }: { onClose: () => void }) {
         <DField label="Password" error={errors.password}><DInput type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" autoFocus required /></DField>
         <DField label="Code from your app, or a backup code" error={errors.code}><DInput value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" required className="font-mono" /></DField>
         <div className="flex justify-end gap-2 pt-2"><Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button><Button variant="danger" size="sm" disabled={disable.isPending || !password || code.trim().length < 6}>Turn off</Button></div>
+      </form>
+    </Modal>
+  );
+}
+
+function PasswordModal({ onClose }: { onClose: () => void }) {
+  const change = useChangeOwnPassword();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [again, setAgain] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const mismatch = again.length > 0 && next !== again;
+  return (
+    <Modal open onClose={onClose} title="Change password" width="max-w-md">
+      <form className="space-y-4" onSubmit={(e) => {
+        e.preventDefault(); setErrors({});
+        change.mutate({ currentPassword: current, newPassword: next }, {
+          onSuccess: (r) => { toast(r.signedOutElsewhere ? `Password changed. ${r.signedOutElsewhere} other sign-in${r.signedOutElsewhere === 1 ? "" : "s"} signed out` : "Password changed"); onClose(); },
+          onError: (err) => setErrors(err instanceof ApiError ? (err.fields ?? { currentPassword: err.message }) : { currentPassword: "Could not change the password" }),
+        });
+      }}>
+        <DField label="Current password" error={errors.currentPassword}><DInput type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" autoFocus required /></DField>
+        <DField label="New password" hint="At least 8 characters. Use something long and unique." error={errors.newPassword}><DInput type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" required /></DField>
+        <DField label="New password again" error={mismatch ? "Does not match" : undefined}><DInput type="password" value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" required /></DField>
+        <div className="flex justify-end gap-2 pt-2"><Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button><Button size="sm" disabled={change.isPending || !current || next.length < 8 || next !== again}>{change.isPending ? "Saving…" : "Change password"}</Button></div>
       </form>
     </Modal>
   );
