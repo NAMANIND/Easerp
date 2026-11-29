@@ -4,7 +4,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db/client";
 import { uploadAttachment } from "@/server/modules/attachments/service";
-import { errorOf, newAdmin, newOrg } from "./kit";
+import { POST as createTxn } from "@/app/api/v1/txns/route";
+import { addMember, call, cashAccountId, errorOf, newAdmin, newOrg } from "./kit";
 
 process.env.STORAGE_DRIVER = "local";
 process.env.UPLOAD_DIR = mkdtempSync(path.join(tmpdir(), "easerp-up-"));
@@ -39,5 +40,16 @@ describe("uploads", () => {
     const org = await newOrg(await newAdmin());
     const big = Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]);
     expect((await errorOf(() => uploadAttachment(org.owner, file(big, "big.png"), "other")))?.message).toBe("That file is too big. The limit is 5 MB");
+  });
+
+  it("money in can carry a photo, and only someone who may receive money can upload it", async () => {
+    const org = await newOrg(await newAdmin());
+    const photo = await uploadAttachment(org.owner, file(PNG, "cheque.png"), "receipt");
+    const r = await call(createTxn, { method: "POST", url: "/api/v1/txns", body: { direction: "IN", amount: "500000", date: "2026-11-20", accountId: await cashAccountId(org.owner), fundType: "OTHER", attachmentId: photo.id } });
+    expect(r.status).toBe(201);
+    const txn = await db.moneyTxn.findFirstOrThrow({ where: { orgId: org.id, direction: "IN" } });
+    expect(txn.attachmentId).toBe(photo.id);
+    const viewer = await addMember(org.id, "Viewer");
+    expect((await errorOf(() => uploadAttachment(viewer.ctx, file(PNG, "x.png"), "receipt")))?.code).toBe("FORBIDDEN");
   });
 });

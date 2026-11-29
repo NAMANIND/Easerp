@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 import { ApiError } from "@/shared/api-client";
 import { toast } from "@/ui/mobile/toast";
 
-export type UploadPurpose = "logo" | "signature" | "challan" | "expense" | "other";
+export type UploadPurpose = "logo" | "signature" | "challan" | "expense" | "receipt" | "other";
 export interface UploadedFile { id: string; filename: string; mime: string; sizeBytes: number }
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;

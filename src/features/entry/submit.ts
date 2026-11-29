@@ -12,7 +12,7 @@ export type EntryInput =
   | ({ kind: "EXPENSE"; amount: string; categoryId?: string; paidTo?: string; accountId: string; siteId?: string; payLater?: boolean; funds: Funds; /** Paid from one or more accounts, each traced to funds held in that account. Replaces accountId/funds. */ legs?: { accountId: string; amount: string; funds: Funds }[]; /** Photo of the bill (an attachment id). */ attachmentId?: string } & Common)
   | ({ kind: "WORKER_ADVANCE"; workerId: string; amount: string; accountId: string; funds: Funds } & Common)
   | ({ kind: "WORKER_WAGES"; workerId: string; amount: string; accountId: string; funds: Funds } & Common)
-  | ({ kind: "MONEY_IN"; amount: string; fundType: string; from?: string; accountId: string; reference?: string } & FundTag & Common)
+  | ({ kind: "MONEY_IN"; amount: string; fundType: string; from?: string; accountId: string; reference?: string; /** Photo or document for this money (an attachment id). */ attachmentId?: string } & FundTag & Common)
   | ({ kind: "CUSTOMER_PAYMENT"; customerId: string; amount: string; mode: "CASH" | "UPI" | "BANK" | "CHEQUE"; accountId: string; reference?: string } & Pick<FundTag, "contractId" | "newContract"> & Common);
 
 async function contractFor(t: Pick<FundTag, "contractId" | "newContract">) {
@@ -42,7 +42,7 @@ export async function submitEntry(e: EntryInput): Promise<{ undoTxnId?: string }
       return {};
     case "MONEY_IN": {
       const contractId = await contractFor(e);
-      return { undoTxnId: (await api.post<{ id: string }>("/api/v1/txns", { direction: "IN", amount, date, accountId: e.accountId, fundType: e.fundType, fundName: e.fundName || undefined, contractId, counterpartyName: e.from, reference: e.reference, note: e.note })).id };
+      return { undoTxnId: (await api.post<{ id: string }>("/api/v1/txns", { direction: "IN", amount, date, accountId: e.accountId, fundType: e.fundType, fundName: e.fundName || undefined, contractId, counterpartyName: e.from, reference: e.reference, note: e.note, attachmentId: e.attachmentId })).id };
     }
     case "CUSTOMER_PAYMENT": {
       const contractId = await contractFor(e);

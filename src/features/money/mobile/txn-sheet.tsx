@@ -65,8 +65,8 @@ export function TxnSheet({ txn, onClose }: { txn: Txn | null; onClose: () => voi
           )}
           {(txn as unknown as { attachmentId?: string | null }).attachmentId && (
             <div className="space-y-1.5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Bill photo</p>
-              <AttachmentThumb id={(txn as unknown as { attachmentId: string }).attachmentId} alt="Bill photo" className="h-32 w-full max-w-[220px]" />
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Attached photo</p>
+              <AttachmentThumb id={(txn as unknown as { attachmentId: string }).attachmentId} alt="Attached photo" className="h-32 w-full max-w-[220px]" />
             </div>
           )}
           

@@ -26,7 +26,7 @@ interface Props {
  * photosHidden below to bring the button back.
  */
 export const BILL_PHOTOS_ENABLED = process.env.NEXT_PUBLIC_PHOTOS !== "off";
-export const photosHidden = (purpose: UploadPurpose) => purpose === "logo" || (!BILL_PHOTOS_ENABLED && (purpose === "expense" || purpose === "challan"));
+export const photosHidden = (purpose: UploadPurpose) => purpose === "logo" || (!BILL_PHOTOS_ENABLED && (purpose === "expense" || purpose === "receipt" || purpose === "challan"));
 
 /** Add, replace or remove one attached photo. Uploads at once and hands back the attachment id. */
 export function PhotoField(props: Props) {

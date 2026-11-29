@@ -5,7 +5,7 @@ import type { Permission } from "../../permissions";
 import { detectFileType, sanitizeFilename } from "./detect";
 import { getStorage } from "./storage";
 
-export const ATTACHMENT_PURPOSES = ["logo", "signature", "challan", "expense", "other"] as const;
+export const ATTACHMENT_PURPOSES = ["logo", "signature", "challan", "expense", "receipt", "other"] as const;
 export type AttachmentPurpose = (typeof ATTACHMENT_PURPOSES)[number];
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -16,6 +16,7 @@ const PERMISSION: Record<AttachmentPurpose, Permission | null> = {
   signature: "settings:edit",
   challan: "billing:challan",
   expense: "money:add",
+  receipt: "money:receive", // a photo or document for money coming in
   other: null,
 };
 

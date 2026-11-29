@@ -69,6 +69,7 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
   const [contractId, setContractId] = useState("");
   const [newContract, setNewContract] = useState("");
   const [billPhoto, setBillPhoto] = useState<string | null>(null);
+  const [inPhoto, setInPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const { data: workers } = useWorkers({ q: outMode === "WORKER" ? q : "", filter: "all" });
@@ -90,7 +91,7 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
     if (tab === "out" && outMode === "EXPENSE") return { kind: "EXPENSE", amount, categoryId: categoryId || undefined, paidTo: party || undefined, accountId: account, siteId: siteId || undefined, payLater, funds: fundsParam(funds), legs: splitsAccounts ? legsParam(plan.legs) : undefined, attachmentId: billPhoto ?? undefined, ...common };
     if (tab === "out") return workerId ? { kind: act === "ADVANCE" ? "WORKER_ADVANCE" : "WORKER_WAGES", workerId, amount, accountId: account, funds: fundsParam(funds), ...common } : null;
     if (isCustomer) return customerId ? { kind: "CUSTOMER_PAYMENT", customerId, amount, mode: accounts?.find((a) => a.id === account)?.kind === "BANK" ? "BANK" : "CASH", accountId: account, reference: reference || undefined, ...tag, ...common } : null;
-    return { kind: "MONEY_IN", amount, fundType, from: party || undefined, accountId: account, reference: reference || undefined, fundName: fundName || undefined, ...tag, ...common };
+    return { kind: "MONEY_IN", amount, fundType, from: party || undefined, accountId: account, reference: reference || undefined, fundName: fundName || undefined, attachmentId: inPhoto ?? undefined, ...tag, ...common };
   }
   const entry = build();
   const valid = !!entry && Number(amount) > 0 && !fundError && !accountError;
@@ -103,7 +104,7 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
       await qc.invalidateQueries();
       const msg = tab === "in" ? "Saved as a new fund" : "Saved";
       toast(msg, undoTxnId && ab.undo ? { action: { label: "Undo", run: async () => { await api.post(`/api/v1/txns/${undoTxnId}/void`, { reason: "Undone right after saving" }); await qc.invalidateQueries(); toast("Entry removed"); } } } : {});
-      if (another) { setAmount(""); setParty(""); setNote(""); setReference(""); setFundName(""); setFunds(AUTO); setAcctTyped({}); setBillPhoto(null); setBusy(false); } else onDone();
+      if (another) { setAmount(""); setParty(""); setNote(""); setReference(""); setFundName(""); setFunds(AUTO); setAcctTyped({}); setBillPhoto(null); setInPhoto(null); setBusy(false); } else onDone();
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "Could not save", { tone: "error" });
       setBusy(false);
@@ -194,6 +195,7 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
           <DateChips value={date} onChange={setDate} />
           <Input placeholder="Reference: cheque no. or UTR (optional)" value={reference} onChange={(e) => setReference(e.target.value)} />
           <Input placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+          {!isCustomer && <PhotoField purpose="receipt" label="Photo or document (optional)" hint="Keep a picture of the cheque, receipt or letter with this money." value={inPhoto} onChange={setInPhoto} />}
         </>
       )}
 
