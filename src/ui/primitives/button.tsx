@@ -11,6 +11,7 @@ const button = cva(
         outline: "border border-border bg-bg text-ink",
         ghost: "text-muted",
         danger: "bg-danger text-white",
+        dangerOutline: "border border-danger bg-bg text-danger",
       },
       size: { md: "h-12 px-5 text-base", sm: "h-9 px-3 text-sm", lg: "h-14 px-6 text-lg" },
       full: { true: "w-full" },

@@ -45,7 +45,7 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
           <div className="space-y-1 px-5 text-center">
             <p className="text-muted">{b.customer.name}</p>
             <Amount paise={b.total} className="block text-4xl font-bold" />
-            <div className="pt-1">{b.status === "VOID" ? <Badge tone="danger">Voided</Badge> : <Badge tone={tone}>{b.payment ? (b.payment.status === "unpaid" && b.payment.daysOverdue > 0 ? "overdue" : b.payment.status) : "—"}</Badge>}</div>
+            <div className="pt-1">{b.status === "VOID" ? <Badge tone="danger">Deleted</Badge> : <Badge tone={tone}>{b.payment ? (b.payment.status === "unpaid" && b.payment.daysOverdue > 0 ? "overdue" : b.payment.status) : "—"}</Badge>}</div>
             <p className="text-sm text-muted">{shortDate(b.date)} · due {shortDate(b.dueDate)}</p>
           </div>
           {b.status === "ACTIVE" && b.payment && BigInt(b.payment.outstanding) > 0n && (
@@ -80,17 +80,17 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
             <Row chevron={false} title={<span className="font-semibold">Outstanding</span>} trailing={<Amount paise={b.payment?.outstanding ?? "0"} className="font-bold" />} />
           </Section>
           <p className="px-5 text-center text-xs text-muted">{b.amountInWords}</p>
-          <Can p="billing:void">{b.status === "ACTIVE" && <div className="px-4"><Button full variant="outline" onClick={() => setVoiding(true)}>Void bill</Button></div>}</Can>
+          <Can p="billing:void">{b.status === "ACTIVE" && <div className="px-4"><Button full variant="dangerOutline" onClick={() => setVoiding(true)}>Delete bill</Button></div>}</Can>
         </main>
       )}
       {b && b.payment && <PaymentSheet key={String(paying)} customerId={b.customer.id} name={b.customer.name} due={b.payment.outstanding} billId={b.id} open={paying} onClose={() => setPaying(false)} />}
-      <Sheet open={voiding} onClose={() => setVoiding(false)} title="Void this bill">
+      <Sheet open={voiding} onClose={() => setVoiding(false)} title="Delete this bill">
         <div className="space-y-4">
           <p className="text-sm text-muted">Its challans go back to open so you can bill them again.</p>
           <Field label="Reason"><Input value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
           <Button full variant="danger" size="lg" disabled={reason.trim().length < 3 || m.isPending}
-            onClick={() => m.mutate(undefined as never, { onSuccess: () => { toast("Bill voided"); setVoiding(false); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>
-            Void bill
+            onClick={() => m.mutate(undefined as never, { onSuccess: () => { toast("Bill deleted"); setVoiding(false); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>
+            Delete bill
           </Button>
         </div>
       </Sheet>

@@ -37,7 +37,7 @@ export default function BillingHome() {
           ))}
         </div>
         <Section>
-          <Row href="/billing/bills" leading={<Receipt className="text-brand" />} title="All bills" subtitle="Search and filter by paid, overdue, void" />
+          <Row href="/billing/bills" leading={<Receipt className="text-brand" />} title="All bills" subtitle="Search and filter by paid, overdue, deleted" />
           <Row href="/billing/report" leading={<BarChart3 className="text-brand" />} title="Billing report" subtitle="Sales, GST, ageing, top customers" />
         </Section>
         {isLoading ? <ListSkeleton rows={3} /> : !bills?.length ? <EmptyState title="No bills yet" hint="Add challans, then turn them into a bill, or make a new bill directly." /> : (

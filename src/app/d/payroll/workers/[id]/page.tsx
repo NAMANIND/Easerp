@@ -58,13 +58,13 @@ export default function WorkerProfile({ params }: { params: Promise<{ id: string
   const entryColumns = (withActions: boolean) => [
     { key: "date", header: "Date", cell: (e: LedgerEntry & { id: string }) => <span className="text-muted">{dateTime(e.date, e.createdAt)}</span> },
     { key: "type", header: "Entry", cell: (e: LedgerEntry & { id: string }) => <span className={e.voidedAt ? "text-muted line-through" : "font-medium"}>{entryLabel(e.type)}{e.bonusKind ? ` · ${e.bonusKind.toLowerCase()}` : ""}</span> },
-    { key: "note", header: "Note", cell: (e: LedgerEntry & { id: string }) => <span className="text-muted">{e.note ?? ""}{e.voidedAt ? ` voided: ${e.voidReason ?? ""}` : ""}</span> },
+    { key: "note", header: "Note", cell: (e: LedgerEntry & { id: string }) => <span className="text-muted">{e.note ?? ""}{e.voidedAt ? ` deleted: ${e.voidReason ?? ""}` : ""}</span> },
     { key: "amt", header: "Amount", align: "right" as const, cell: (e: LedgerEntry & { id: string }) => <span className={e.voidedAt ? "opacity-40" : ""}><Amount paise={e.amount} tone={BigInt(e.amount) > 0n ? "in" : "out"} className="font-semibold" /></span> },
     { key: "bal", header: "Balance", align: "right" as const, cell: (e: LedgerEntry & { id: string }) => <Amount paise={e.balanceAfter} className="text-muted" /> },
     ...(withActions ? [{ key: "act", header: "", align: "right" as const, cell: (e: LedgerEntry & { id: string }) => (
       <span className="no-print inline-flex items-center gap-1">
         {e.type === "PAYOUT" && e.payoutId && <Link href={`/payroll/slips/${e.payoutId}`} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-brand hover:bg-brand-soft"><Receipt size={13} />Slip</Link>}
-        <Can p="payroll:void">{e.type !== "EARNING" && !e.voidedAt && <button onClick={() => setVoidId(e.id)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted hover:bg-surface hover:text-danger"><Undo2 size={13} />Void</button>}</Can>
+        <Can p="payroll:void">{e.type !== "EARNING" && !e.voidedAt && <button onClick={() => setVoidId(e.id)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-danger hover:bg-surface"><Undo2 size={13} />Delete</button>}</Can>
       </span>) }] : []),
   ];
 

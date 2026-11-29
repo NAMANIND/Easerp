@@ -37,7 +37,7 @@ export default function SlipPage({ params }: { params: Promise<{ id: string }> }
         <div className="slip mx-auto max-w-2xl rounded-2xl border border-border bg-bg p-8 shadow-sm">
           <div className="flex items-start justify-between gap-6 border-b border-border pb-5">
             <div><p className="text-xl font-bold">{s.business.name}</p>{s.business.address && <p className="text-sm text-muted">{s.business.address}</p>}{s.business.phone && <p className="text-sm text-muted">{s.business.phone}</p>}</div>
-            <div className="text-right"><p className="text-xs uppercase tracking-wide text-muted">Pay slip</p><p className="text-lg font-semibold">{s.slipNo}</p><p className="text-sm text-muted">{dateTime(s.date, s.createdAt)}</p>{s.voided && <div className="mt-1"><StatusPill status="DISABLED" /> <span className="text-xs text-danger">Voided</span></div>}</div>
+            <div className="text-right"><p className="text-xs uppercase tracking-wide text-muted">Pay slip</p><p className="text-lg font-semibold">{s.slipNo}</p><p className="text-sm text-muted">{dateTime(s.date, s.createdAt)}</p>{s.voided && <div className="mt-1"><StatusPill status="DISABLED" /> <span className="text-xs text-danger">Deleted</span></div>}</div>
           </div>
           <div className="py-5"><p className="text-xs uppercase tracking-wide text-muted">Paid to</p><p className="text-lg font-semibold">{s.worker.name}</p>{s.worker.phone && <p className="text-sm text-muted">{s.worker.phone}</p>}</div>
 

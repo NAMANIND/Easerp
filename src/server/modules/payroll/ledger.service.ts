@@ -210,7 +210,7 @@ export async function getPayoutSlip(ctx: TenantCtx, payoutId: string) {
 export async function voidEntry(ctx: TenantCtx, entryId: string, reason: string) {
   const entry = await ctx.db.workerLedgerEntry.findFirst({ where: { id: entryId } });
   if (!entry) throw notFound("Ledger entry");
-  if (entry.voidedAt) throw invalidState("This entry is already voided");
+  if (entry.voidedAt) throw invalidState("This entry is already deleted");
   if (entry.type === "EARNING") throw invalidState("Earnings follow attendance: edit the attendance instead");
 
   return ctx.db.$transaction(async (tx) => {

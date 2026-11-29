@@ -38,7 +38,7 @@ function Payables() {
             { key: "party", header: "Bought from", cell: (p) => <div><p className="font-medium">{p.partyName}</p><p className="text-xs text-muted">{p.category?.name ?? "Purchase"}</p></div> },
             { key: "date", header: "Bought on", cell: (p) => <span className="text-muted">{shortDate(p.billDate)} · {p.ageDays}d</span> },
             { key: "due", header: "Due", cell: (p) => p.dueDate ? <span className={p.overdue ? "font-medium text-danger" : "text-muted"}>{shortDate(p.dueDate)}</span> : <span className="text-muted">—</span> },
-            { key: "status", header: "Status", cell: (p) => p.status === "PAID" ? <Tag tone="success">Paid</Tag> : p.status === "VOID" ? <Tag tone="danger">Voided</Tag> : p.overdue ? <Tag tone="danger">Overdue</Tag> : p.status === "PARTIAL" ? <Tag tone="warning">Part paid</Tag> : <Tag>Open</Tag> },
+            { key: "status", header: "Status", cell: (p) => p.status === "PAID" ? <Tag tone="success">Paid</Tag> : p.status === "VOID" ? <Tag tone="danger">Deleted</Tag> : p.overdue ? <Tag tone="danger">Overdue</Tag> : p.status === "PARTIAL" ? <Tag tone="warning">Part paid</Tag> : <Tag>Open</Tag> },
             { key: "amount", header: "Bill", align: "right", cell: (p) => <Amount paise={p.amount} className="text-muted" /> },
             { key: "rem", header: "Still to pay", align: "right", cell: (p) => <Amount paise={p.remaining} className="font-semibold" /> },
             { key: "act", header: "", align: "right", cell: (p) => (p.status === "OPEN" || p.status === "PARTIAL") && can("money:add") ? <Button size="sm" variant="soft" onClick={(e) => { e.stopPropagation(); setPaying(p); }}>Pay</Button> : null },

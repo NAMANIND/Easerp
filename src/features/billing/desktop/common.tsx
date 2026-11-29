@@ -24,9 +24,9 @@ export const Pill = ({ tone: t, children }: { tone: keyof typeof tone; children:
   <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold", tone[t])}>{children}</span>
 );
 
-/** Void, Paid, Overdue, Part paid or Unpaid. */
+/** Deleted, Paid, Overdue, Part paid or Unpaid. */
 export function BillStatusPill({ bill }: { bill: Pick<BillRow, "status" | "payment"> }) {
-  if (bill.status === "VOID") return <Pill tone="red">Void</Pill>;
+  if (bill.status === "VOID") return <Pill tone="red">Deleted</Pill>;
   const p = bill.payment;
   if (!p) return null;
   if (p.status === "paid") return <Pill tone="green">Paid</Pill>;
@@ -35,7 +35,7 @@ export function BillStatusPill({ bill }: { bill: Pick<BillRow, "status" | "payme
 }
 
 export function ChallanStatusPill({ status }: { status: Challan["status"] }) {
-  const map = { OPEN: ["amber", "Open"], BILLED: ["green", "Billed"], PAPER_ONLY: ["gray", "Paper only"], VOID: ["red", "Void"] } as const;
+  const map = { OPEN: ["amber", "Open"], BILLED: ["green", "Billed"], PAPER_ONLY: ["gray", "Paper only"], VOID: ["red", "Deleted"] } as const;
   const [t, label] = map[status];
   return <Pill tone={t}>{label}</Pill>;
 }

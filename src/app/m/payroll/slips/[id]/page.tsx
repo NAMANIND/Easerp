@@ -40,7 +40,7 @@ export default function SlipPage({ params }: { params: Promise<{ id: string }> }
             </div>
             <p className="pt-2 text-sm text-muted">Paid to</p>
             <p className="text-lg font-semibold">{s.worker.name}</p>
-            {s.voided && <Badge tone="danger">Voided</Badge>}
+            {s.voided && <Badge tone="danger">Deleted</Badge>}
           </div>
 
           <div className="divide-y divide-border overflow-hidden rounded-card border border-border">

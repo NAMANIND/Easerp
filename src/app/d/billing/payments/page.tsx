@@ -48,13 +48,13 @@ export default function PaymentsPage() {
             { key: "r", header: "Reference", cell: (p) => <span className="text-muted">{p.reference ?? "—"}</span> },
             { key: "f", header: "Fund", cell: (p) => p.fundId && !p.voidedAt ? <Link href={`/money/funds/${p.fundId}`} className="font-medium text-brand">Open fund</Link> : <span className="text-muted">—</span> },
             { key: "a", header: "Amount", align: "right", cell: (p) => <Amount paise={p.amount} tone={p.voidedAt ? "none" : "in"} className={p.voidedAt ? "text-muted line-through" : "font-semibold"} /> },
-            { key: "v", header: "", align: "right", cell: (p) => p.voidedAt ? <Pill tone="red">Void</Pill> : <Can p="billing:void"><button onClick={() => setVoiding(p.id)} className="text-xs font-medium text-muted hover:text-danger">Void</button></Can> },
+            { key: "v", header: "", align: "right", cell: (p) => p.voidedAt ? <Pill tone="red">Deleted</Pill> : <Can p="billing:void"><button onClick={() => setVoiding(p.id)} className="text-xs font-medium text-danger hover:underline">Delete</button></Can> },
           ]} />
         <LoadMore count={list.items?.length ?? 0} hasMore={list.hasMore} loading={list.fetchingMore} onMore={list.loadMore} />
       </Panel>
       {adding && <PaymentDialog open onClose={() => setAdding(false)} customer={customer ?? undefined} />}
-      <ReasonModal open={!!voiding} onClose={() => setVoiding(null)} title="Void this payment" description="It stays visible, struck through, and its fund is removed." confirmLabel="Void payment" danger busy={voidM.isPending}
-        onConfirm={(reason) => voidM.mutate({ id: voiding!, reason }, { onSuccess: () => { toast("Payment voided"); setVoiding(null); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })} />
+      <ReasonModal open={!!voiding} onClose={() => setVoiding(null)} title="Delete this payment" description="It stays visible, struck through, and its fund is removed." confirmLabel="Delete payment" danger busy={voidM.isPending}
+        onConfirm={(reason) => voidM.mutate({ id: voiding!, reason }, { onSuccess: () => { toast("Payment deleted"); setVoiding(null); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })} />
     </>
   );
 }

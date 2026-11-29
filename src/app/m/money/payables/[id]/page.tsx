@@ -33,7 +33,7 @@ export default function PayablePage({ params }: { params: Promise<{ id: string }
             <Amount paise={p.remaining} className="block text-4xl font-bold" />
             <p className="text-sm text-muted">Bill <Amount paise={p.amount} /> · Paid <Amount paise={p.paid} /></p>
             <div className="flex justify-center gap-2 pt-1">
-              {p.status === "VOID" && <Badge tone="danger">Voided</Badge>}
+              {p.status === "VOID" && <Badge tone="danger">Deleted</Badge>}
               {p.overdue && <Badge tone="danger">Overdue</Badge>}
               {p.status === "PARTIAL" && <Badge tone="warning">Part paid</Badge>}
               {p.status === "PAID" && <Badge tone="success">Paid</Badge>}
@@ -51,17 +51,17 @@ export default function PayablePage({ params }: { params: Promise<{ id: string }
           <Section title="Payments">
             {p.payments.length === 0 ? <Row chevron={false} title="Nothing paid yet" /> : p.payments.map((x) => (
               <Row key={x.id} onClick={!x.voidedAt && can("money:void") ? () => setVoiding({ kind: "payment", txnId: x.id }) : undefined} chevron={false}
-                title={<span className={x.voidedAt ? "text-muted line-through" : ""}>{dateTime(x.date, x.createdAt)}</span>} subtitle={x.account.name + (x.voidedAt ? " · voided" : "")}
+                title={<span className={x.voidedAt ? "text-muted line-through" : ""}>{dateTime(x.date, x.createdAt)}</span>} subtitle={x.account.name + (x.voidedAt ? " · deleted" : "")}
                 trailing={<span className={x.voidedAt ? "opacity-40" : ""}><Amount paise={x.amount} tone="out" className="font-semibold" /></span>} />
             ))}
           </Section>
           {live.length > 0 && can("money:void") && <p className="px-5 text-xs text-muted">Tap a payment to void it.</p>}
-          {p.status !== "VOID" && live.length === 0 && can("money:void") && <div className="px-4"><Button full variant="outline" onClick={() => setVoiding({ kind: "payable" })}>Void this purchase</Button></div>}
+          {p.status !== "VOID" && live.length === 0 && can("money:void") && <div className="px-4"><Button full variant="dangerOutline" onClick={() => setVoiding({ kind: "payable" })}>Delete this purchase</Button></div>}
         </main>
       )}
       <PayPayableSheet payable={p ?? null} open={paying} onClose={() => setPaying(false)} />
-      <VoidReasonSheet open={!!voiding} title={voiding?.kind === "payable" ? "Void this purchase" : "Void this payment"} busy={voidM.isPending} onClose={() => setVoiding(null)}
-        onConfirm={(reason) => voiding && voidM.mutate({ reason, target: voiding }, { onSuccess: () => { toast("Voided"); setVoiding(null); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })} />
+      <VoidReasonSheet open={!!voiding} title={voiding?.kind === "payable" ? "Delete this purchase" : "Delete this payment"} busy={voidM.isPending} onClose={() => setVoiding(null)}
+        onConfirm={(reason) => voiding && voidM.mutate({ reason, target: voiding }, { onSuccess: () => { toast("Deleted"); setVoiding(null); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })} />
     </>
   );
 }

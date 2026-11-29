@@ -162,7 +162,7 @@ function EntryRow({ e, onClick }: { e: LedgerEntry; onClick: () => void }) {
   return (
     <Row onClick={onClick} chevron={false}
       title={<span className={e.voidedAt ? "line-through text-muted" : ""}>{entryLabel(e.type)}{e.bonusKind ? ` · ${e.bonusKind.toLowerCase()}` : ""}</span>}
-      subtitle={`${dateTime(e.date, e.createdAt)}${e.note ? ` · ${e.note}` : ""}${e.voidedAt ? " · voided" : ""}`}
+      subtitle={`${dateTime(e.date, e.createdAt)}${e.note ? ` · ${e.note}` : ""}${e.voidedAt ? " · deleted" : ""}`}
       trailing={<div className={e.voidedAt ? "opacity-40" : ""}><Amount paise={e.amount} tone={positive ? "in" : "out"} className="font-semibold" /><p className="text-xs text-muted">bal <Amount paise={e.balanceAfter} /></p></div>} />
   );
 }
@@ -178,14 +178,14 @@ function EntrySheet({ entry, onClose, onVoid }: { entry: LedgerEntry | null; onC
             <Row chevron={false} title="Date" trailing={dateTime(entry.date, entry.createdAt)} />
             {entry.note && <Row chevron={false} title="Note" trailing={entry.note} />}
             <Row chevron={false} title="Balance after" trailing={<Amount paise={entry.balanceAfter} />} />
-            {entry.voidedAt && <Row chevron={false} title="Voided" subtitle={entry.voidReason ?? undefined} />}
+            {entry.voidedAt && <Row chevron={false} title="Deleted" subtitle={entry.voidReason ?? undefined} />}
           </div>
           {entry.type === "PAYOUT" && entry.payoutId && (
             <Link href={`/payroll/slips/${entry.payoutId}`} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand-soft font-semibold text-brand"><Receipt size={18} />View pay slip</Link>
           )}
           {entry.type === "EARNING" && <p className="text-sm text-muted">Earnings follow attendance. Fix the day in the Days tab to change this.</p>}
           {entry.type !== "EARNING" && !entry.voidedAt && (
-            <Can p="payroll:void"><Button full variant="outline" onClick={() => onVoid(entry.id)}><Undo2 size={18} />Void this entry</Button></Can>
+            <Can p="payroll:void"><Button full variant="dangerOutline" onClick={() => onVoid(entry.id)}><Undo2 size={18} />Delete this entry</Button></Can>
           )}
         </div>
       )}

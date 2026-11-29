@@ -12,7 +12,7 @@ import { Button } from "@/ui/primitives/button";
 
 const AREAS: Record<string, string> = { payroll: "Payroll", billing: "Billing", money: "Finances & money", reports: "Reports", settings: "Settings", users: "Team" };
 const ACTION: Record<string, string> = {
-  view: "See", attendance: "Mark attendance", advance: "Give advances", pay: "Pay wages", rates: "Change rates & workers", void: "Void entries",
+  view: "See", attendance: "Mark attendance", advance: "Give advances", pay: "Pay wages", rates: "Change rates & workers", void: "Delete entries",
   challan: "Add challans", bill: "Make bills", payment: "Record payments", add: "Add expenses", receive: "Receive money", transfer: "Move cash/bank", link: "Link to funds", org: "Whole-business reports", edit: "Change settings", manage: "Manage team & roles",
 };
 

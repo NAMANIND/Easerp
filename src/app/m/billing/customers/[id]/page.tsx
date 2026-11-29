@@ -100,7 +100,7 @@ function BillsTab({ customerId }: { customerId: string }) {
   const { data: challans } = useChallans(customerId);
   if (isLoading) return <ListSkeleton rows={3} />;
   const tone = { OPEN: "warning", BILLED: "success", PAPER_ONLY: "muted", VOID: "danger" } as const;
-  const label = { OPEN: "Open", BILLED: "Billed", PAPER_ONLY: "Paper only", VOID: "Void" } as const;
+  const label = { OPEN: "Open", BILLED: "Billed", PAPER_ONLY: "Paper only", VOID: "Deleted" } as const;
   return (
     <>
       <Section title="Bills">
@@ -132,21 +132,21 @@ function PaymentsTab({ customerId }: { customerId: string }) {
             <div className="min-w-0 flex-1">
               <p className={`font-medium ${p.voidedAt ? "line-through text-muted" : ""}`}>{dateTime(p.date, p.createdAt)} · {p.mode.toLowerCase()}{p.reference ? ` ${p.reference}` : ""}</p>
               <p className="text-xs text-muted">
-                {p.voidedAt ? `Voided: ${p.voidReason ?? ""}` : p.fundId ? <Link href={`/money/funds/${p.fundId}`} className="font-semibold text-brand">Open its fund</Link> : "Payment"}
+                {p.voidedAt ? `Deleted: ${p.voidReason ?? ""}` : p.fundId ? <Link href={`/money/funds/${p.fundId}`} className="font-semibold text-brand">Open its fund</Link> : "Payment"}
               </p>
             </div>
             <Amount paise={p.amount} tone="in" className={`font-semibold ${p.voidedAt ? "opacity-40" : ""}`} />
-            <Can p="billing:void">{!p.voidedAt && <button onClick={() => setVoiding(p)} className="rounded-lg px-2 py-1 text-xs font-semibold text-muted active:bg-surface">Void</button>}</Can>
+            <Can p="billing:void">{!p.voidedAt && <button onClick={() => setVoiding(p)} className="rounded-lg px-2 py-1 text-xs font-semibold text-danger active:bg-surface">Delete</button>}</Can>
           </div>
         ))}
       </Section>
-      <Sheet open={!!voiding} onClose={() => { setVoiding(null); setReason(""); }} title="Void this payment">
+      <Sheet open={!!voiding} onClose={() => { setVoiding(null); setReason(""); }} title="Delete this payment">
         <div className="space-y-4">
           <p className="text-sm text-muted">The fund it created is removed too. The record stays, crossed out.</p>
           <Field label="Reason"><Input value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
           <Button full variant="danger" size="lg" disabled={reason.trim().length < 3 || m.isPending}
-            onClick={() => m.mutate(undefined as never, { onSuccess: () => { toast("Payment voided"); setVoiding(null); setReason(""); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>
-            Void payment
+            onClick={() => m.mutate(undefined as never, { onSuccess: () => { toast("Payment deleted"); setVoiding(null); setReason(""); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>
+            Delete payment
           </Button>
         </div>
       </Sheet>

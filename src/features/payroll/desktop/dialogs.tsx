@@ -186,11 +186,11 @@ export function VoidDialog({ entryId, open, onClose }: { entryId: string | null;
   const [reason, setReason] = useState("");
   const m = usePayrollMutation(() => api.post(`/api/v1/payroll/ledger/${entryId}/void`, { reason }));
   return (
-    <Modal open={open} onClose={onClose} title="Void this entry" width="max-w-md">
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (reason.trim().length >= 3) m.mutate(undefined as never, { onSuccess: () => { toast("Voided"); setReason(""); onClose(); }, onError: (er) => toast(errMsg(er), { tone: "error" }) }); }}>
+    <Modal open={open} onClose={onClose} title="Delete this entry" width="max-w-md">
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (reason.trim().length >= 3) m.mutate(undefined as never, { onSuccess: () => { toast("Deleted"); setReason(""); onClose(); }, onError: (er) => toast(errMsg(er), { tone: "error" }) }); }}>
         <p className="text-sm text-muted">It stays visible, struck through, and no longer counts toward the balance.</p>
         <DField label="Reason"><DInput value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></DField>
-        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button><Button variant="danger" size="sm" disabled={reason.trim().length < 3 || m.isPending}>Void entry</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button><Button variant="danger" size="sm" disabled={reason.trim().length < 3 || m.isPending}>Delete entry</Button></div>
       </form>
     </Modal>
   );

@@ -18,7 +18,7 @@ import { AttachmentThumb } from "@/features/uploads/attachment-thumb";
 import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
 
-const STATUS = [["", "All"], ["OPEN", "Open"], ["BILLED", "Billed"], ["PAPER_ONLY", "Paper only"], ["VOID", "Void"]] as const;
+const STATUS = [["", "All"], ["OPEN", "Open"], ["BILLED", "Billed"], ["PAPER_ONLY", "Paper only"], ["VOID", "Deleted"]] as const;
 interface ChallanFull extends Challan { items: { id: string; name: string; qty: string; unit: string; rate: string; amount: string }[]; note: string | null; voidReason: string | null; attachmentId: string | null }
 
 export default function ChallansPage() {
@@ -61,16 +61,16 @@ export default function ChallansPage() {
             {d.attachmentId && (
               <div className="space-y-1.5"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Photo of the paper bill</p><AttachmentThumb id={d.attachmentId} alt="Paper challan" className="h-32 w-full max-w-[220px]" /></div>
             )}
-            {d.voidReason && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-danger">Voided: {d.voidReason}</p>}
+            {d.voidReason && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-danger">Deleted: {d.voidReason}</p>}
             <div className="flex justify-end gap-2">
               {d.status === "OPEN" && <Link href={`/billing/bills/new?customerId=${d.customer.id}`}><Button size="sm" variant="outline">Make bill</Button></Link>}
-              {d.status !== "VOID" && d.status !== "BILLED" && <Can p="billing:void"><Button size="sm" variant="danger" onClick={() => setVoiding(d.id)}>Void</Button></Can>}
+              {d.status !== "VOID" && d.status !== "BILLED" && <Can p="billing:void"><Button size="sm" variant="danger" onClick={() => setVoiding(d.id)}>Delete</Button></Can>}
             </div>
           </div>
         )}
       </Modal>
-      <ReasonModal open={!!voiding} onClose={() => setVoiding(null)} title="Void this challan" confirmLabel="Void challan" danger busy={voidM.isPending}
-        onConfirm={(reason) => voidM.mutate({ id: voiding!, reason }, { onSuccess: () => { toast("Challan voided"); setVoiding(null); setOpen(null); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })} />
+      <ReasonModal open={!!voiding} onClose={() => setVoiding(null)} title="Delete this challan" confirmLabel="Delete challan" danger busy={voidM.isPending}
+        onConfirm={(reason) => voidM.mutate({ id: voiding!, reason }, { onSuccess: () => { toast("Challan deleted"); setVoiding(null); setOpen(null); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })} />
     </>
   );
 }

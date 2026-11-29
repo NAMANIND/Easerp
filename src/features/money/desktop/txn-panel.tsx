@@ -52,7 +52,7 @@ function View({ txn, detail, go }: { txn: Txn; detail: TxnDetail | undefined; go
         [txn.direction === "IN" ? "From" : "Paid to", txn.counterpartyName], ["Category", txn.category?.name],
         ["Account", txn.toAccount ? `${txn.account.name} → ${txn.toAccount.name}` : txn.account.name], ["Note", txn.note],
         ["Source", txn.source === "MANUAL" ? null : txn.source.charAt(0) + txn.source.slice(1).toLowerCase()],
-        ["Voided", txn.voidedAt ? txn.voidReason ?? "Yes" : null],
+        ["Deleted", txn.voidedAt ? txn.voidReason ?? "Yes" : null],
       ]} />
       {!!detail?.group?.length && (
             <div className="space-y-2">
@@ -60,7 +60,7 @@ function View({ txn, detail, go }: { txn: Txn; detail: TxnDetail | undefined; go
               <div className="divide-y divide-border rounded-lg border border-border">
                 {detail.group.map((g) => <div key={g.id} className={cn("flex items-center justify-between px-4 py-3", g.voidedAt && "line-through opacity-60")}><span className="font-medium">{g.account.name}</span><Amount paise={g.amount} className="font-semibold" /></div>)}
               </div>
-              <p className="text-xs text-muted">Voiding this entry voids the whole payment.</p>
+              <p className="text-xs text-muted">Deleting this entry deletes the whole payment.</p>
             </div>
           )}
       {(txn as unknown as { attachmentId?: string | null }).attachmentId && (
@@ -90,9 +90,9 @@ function View({ txn, detail, go }: { txn: Txn; detail: TxnDetail | undefined; go
       <div className="flex flex-wrap gap-2">
         {canLink && <Button size="sm" variant="soft" onClick={() => go("link")}>Link to a fund</Button>}
         {canEdit && <Button size="sm" variant="outline" onClick={() => go("edit")}>Edit details</Button>}
-        {canVoid && <Button size="sm" variant="outline" onClick={() => go("void")}>Void</Button>}
+        {canVoid && <Button size="sm" variant="dangerOutline" onClick={() => go("void")}>Delete</Button>}
       </div>
-      {!canVoid && !txn.voidedAt && txn.source !== "MANUAL" && <p className="text-sm text-muted">Created from {txn.source.toLowerCase()}. Void it from there.</p>}
+      {!canVoid && !txn.voidedAt && txn.source !== "MANUAL" && <p className="text-sm text-muted">Created from {txn.source.toLowerCase()}. Delete it from there.</p>}
     </>
   );
 }
@@ -153,7 +153,7 @@ function Edit({ txn, detail, back }: { txn: Txn; detail: TxnDetail | undefined; 
   }
   return (
     <>
-      {!isTransfer && <DField label="Amount (₹)" hint={amountLocked ? (detail ? "Locked: this entry is linked to a fund or a purchase. Void it and enter it again to change the amount." : "Loading…") : undefined}>
+      {!isTransfer && <DField label="Amount (₹)" hint={amountLocked ? (detail ? "Locked: this entry is linked to a fund or a purchase. Delete it and enter it again to change the amount." : "Loading…") : undefined}>
         <DInput value={amount} inputMode="decimal" disabled={amountLocked} onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setAmount(e.target.value)} /></DField>}
       {!isTransfer && <DField label={txn.direction === "IN" ? "From" : "Paid to"}><DInput value={party} onChange={(e) => setParty(e.target.value)} /></DField>}
       {!isTransfer && <div><span className="mb-1.5 block text-sm font-medium">Category</span><CategoryPicker dense value={categoryId} onChange={setCategoryId} /></div>}
@@ -171,7 +171,7 @@ function Void({ txn, done, back }: { txn: Txn; done: () => void; back: () => voi
     <>
       <p className="text-sm text-muted">The entry stays visible, struck through, and no longer counts toward any balance. Its fund links are cancelled.</p>
       <DField label="Reason"><DInput value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></DField>
-      <div className="flex gap-2"><Button size="sm" variant="danger" disabled={reason.trim().length < 3 || m.isPending} onClick={() => m.mutate(undefined as never, { onSuccess: () => { toast("Voided"); done(); }, onError: err })}>Void entry</Button><Button size="sm" variant="ghost" onClick={back}>Cancel</Button></div>
+      <div className="flex gap-2"><Button size="sm" variant="danger" disabled={reason.trim().length < 3 || m.isPending} onClick={() => m.mutate(undefined as never, { onSuccess: () => { toast("Deleted"); done(); }, onError: err })}>Delete entry</Button><Button size="sm" variant="ghost" onClick={back}>Cancel</Button></div>
     </>
   );
 }

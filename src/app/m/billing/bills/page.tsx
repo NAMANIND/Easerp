@@ -9,7 +9,7 @@ import { Avatar, EmptyState, ListSkeleton, Row, Section } from "@/ui/mobile/list
 import { Amount } from "@/ui/mobile/money";
 import { Chip } from "@/ui/primitives/chip";
 
-const FILTERS = [["", "All"], ["unpaid", "Unpaid"], ["partial", "Part paid"], ["overdue", "Overdue"], ["paid", "Paid"], ["void", "Void"]] as const;
+const FILTERS = [["", "All"], ["unpaid", "Unpaid"], ["partial", "Part paid"], ["overdue", "Overdue"], ["paid", "Paid"], ["void", "Deleted"]] as const;
 
 /** All bills: search by number or customer, filter by payment state. */
 export default function AllBillsPage() {

@@ -65,7 +65,7 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
                 <div className="flex items-center justify-between"><span className="text-muted">Paid</span><Amount paise={b.payment.paid} tone="in" /></div>
                 <div className="flex items-center justify-between border-t border-border pt-3"><span className="font-medium">Outstanding</span><Amount paise={b.payment.outstanding} className="font-bold" /></div>
               </>}
-              {b.status === "VOID" && <p className="rounded-lg bg-red-50 px-3 py-2 text-danger">Voided{b.voidReason ? `: ${b.voidReason}` : ""}</p>}
+              {b.status === "VOID" && <p className="rounded-lg bg-red-50 px-3 py-2 text-danger">Deleted{b.voidReason ? `: ${b.voidReason}` : ""}</p>}
               <p className="text-xs text-muted">Customer: <Link className="font-medium text-brand" href={`/billing/customers/${b.customer.id}`}>{b.customer.name}</Link>{b.challans.length > 0 && ` · from ${b.challans.length} challan${b.challans.length === 1 ? "" : "s"}`}</p>
             </div>
           </Panel>
@@ -78,12 +78,12 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
               </div>
             </Panel>
           )}
-          <Can p="billing:void">{b.status === "ACTIVE" && <Button variant="outline" className="w-full text-danger" onClick={() => setVoiding(true)}>Void this bill</Button>}</Can>
+          <Can p="billing:void">{b.status === "ACTIVE" && <Button variant="dangerOutline" className="w-full" onClick={() => setVoiding(true)}>Delete this bill</Button>}</Can>
         </aside>
       </div>
       {paying && <PaymentDialog open onClose={() => setPaying(false)} customer={b.customer} billId={b.id} />}
-      <ReasonModal open={voiding} onClose={() => setVoiding(false)} title="Void this bill" description="Its challans go back to open so you can bill them again." confirmLabel="Void bill" danger busy={voidM.isPending}
-        onConfirm={(reason) => voidM.mutate(reason, { onSuccess: () => { toast("Bill voided"); setVoiding(false); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })} />
+      <ReasonModal open={voiding} onClose={() => setVoiding(false)} title="Delete this bill" description="Its challans go back to open so you can bill them again." confirmLabel="Delete bill" danger busy={voidM.isPending}
+        onConfirm={(reason) => voidM.mutate(reason, { onSuccess: () => { toast("Bill deleted"); setVoiding(false); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })} />
     </>
   );
 }

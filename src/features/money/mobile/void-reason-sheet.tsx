@@ -12,7 +12,7 @@ export function VoidReasonSheet({ open, title, hint, busy, onClose, onConfirm }:
       <div className="space-y-5">
         <p className="text-sm text-muted">{hint ?? "It stays visible, struck through, and no longer counts."}</p>
         <Field label="Reason"><Input value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
-        <Button full variant="danger" size="lg" disabled={reason.trim().length < 3 || busy} onClick={() => { onConfirm(reason.trim()); setReason(""); }}>Void</Button>
+        <Button full variant="danger" size="lg" disabled={reason.trim().length < 3 || busy} onClick={() => { onConfirm(reason.trim()); setReason(""); }}>Delete</Button>
       </div>
     </Sheet>
   );

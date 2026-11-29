@@ -52,7 +52,7 @@ export function TxnSheet({ txn, onClose }: { txn: Txn | null; onClose: () => voi
             {txn.category && <Row chevron={false} title="Category" trailing={txn.category.name} />}
             <Row chevron={false} title="Account" trailing={txn.account.name} />
             {txn.note && <Row chevron={false} title="Note" trailing={txn.note} />}
-            {txn.voidedAt && <Row chevron={false} title="Voided" subtitle={txn.voidReason ?? undefined} />}
+            {txn.voidedAt && <Row chevron={false} title="Deleted" subtitle={txn.voidReason ?? undefined} />}
           </div>
           {!!detail?.group?.length && (
             <div className="space-y-2">
@@ -60,7 +60,7 @@ export function TxnSheet({ txn, onClose }: { txn: Txn | null; onClose: () => voi
               <div className="divide-y divide-border rounded-xl border border-border">
                 {detail.group.map((g) => <div key={g.id} className={cn("flex items-center justify-between px-4 py-3", g.voidedAt && "line-through opacity-60")}><span className="font-medium">{g.account.name}</span><Amount paise={g.amount} className="font-semibold" /></div>)}
               </div>
-              <p className="text-xs text-muted">Voiding this entry voids the whole payment.</p>
+              <p className="text-xs text-muted">Deleting this entry deletes the whole payment.</p>
             </div>
           )}
           {(txn as unknown as { attachmentId?: string | null }).attachmentId && (
@@ -93,8 +93,8 @@ export function TxnSheet({ txn, onClose }: { txn: Txn | null; onClose: () => voi
           )}
 
           {canEdit && <Button full variant="soft" onClick={() => setMode("edit")}>Edit details</Button>}
-          {canVoid && <Button full variant="outline" onClick={() => setMode("void")}>Void this entry</Button>}
-          {!canVoid && !txn.voidedAt && txn.source !== "MANUAL" && can("money:void") && <p className="text-sm text-muted">Created from {txn.source.toLowerCase()}. Void it from there.</p>}
+          {canVoid && <Button full variant="dangerOutline" onClick={() => setMode("void")}>Delete this entry</Button>}
+          {!canVoid && !txn.voidedAt && txn.source !== "MANUAL" && can("money:void") && <p className="text-sm text-muted">Created from {txn.source.toLowerCase()}. Delete it from there.</p>}
         </div>
       )}
 
@@ -121,7 +121,7 @@ export function TxnSheet({ txn, onClose }: { txn: Txn | null; onClose: () => voi
       {txn && mode === "void" && (
         <div className="space-y-3">
           <Field label="Reason"><Input value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
-          <Button full variant="danger" disabled={reason.trim().length < 3 || voidM.isPending} onClick={() => voidM.mutate(undefined as never, { onSuccess: () => { toast("Voided"); close(); }, onError: err })}>Void entry</Button>
+          <Button full variant="danger" disabled={reason.trim().length < 3 || voidM.isPending} onClick={() => voidM.mutate(undefined as never, { onSuccess: () => { toast("Deleted"); close(); }, onError: err })}>Delete entry</Button>
         </div>
       )}
     </Sheet>
@@ -161,7 +161,7 @@ function EditTxn({ txn, detail, onDone }: { txn: Txn; detail: TxnDetail | undefi
           <Input value={amount} inputMode="decimal" disabled={amountLocked} onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setAmount(e.target.value)} />
         </Field>
       )}
-      {!isTransfer && amountLocked && <p className="-mt-3 text-xs text-muted">{detail ? "The amount is locked because this entry is linked to a fund or a purchase. Void it and enter it again to change the amount." : "Loading…"}</p>}
+      {!isTransfer && amountLocked && <p className="-mt-3 text-xs text-muted">{detail ? "The amount is locked because this entry is linked to a fund or a purchase. Delete it and enter it again to change the amount." : "Loading…"}</p>}
       {!isTransfer && <Field label={txn.direction === "IN" ? "From" : "Paid to"}><Input value={party} onChange={(e) => setParty(e.target.value)} /></Field>}
       {!isTransfer && <div><p className="mb-2 text-sm font-medium text-muted">Category</p><CategoryPicker value={categoryId ?? ""} onChange={(id) => setCategoryId(id || null)} /></div>}
       {!isTransfer && <div><p className="mb-2 text-sm font-medium text-muted">Site</p><SitePicker value={siteId ?? ""} onChange={(id) => setSiteId(id || null)} /></div>}

@@ -44,12 +44,12 @@ export async function globalSearch(ctx: TenantCtx, raw: string): Promise<SearchG
     add("bill", "Bills", async () => (await db.bill.findMany({
       where: { OR: [{ number: has(q) }, { poNo: has(q) }, { customer: { name: has(q) } }, ...(amount !== null ? [{ total: amount }] : [])] },
       include: { customer: { select: { name: true } } }, orderBy: { date: "desc" }, take: PER_GROUP,
-    })).map((b) => ({ id: b.id, kind: "bill", title: `Bill ${b.number}`, subtitle: [b.customer.name, day(b.date), formatINR(b.total), b.status === "ACTIVE" ? null : "Voided"].filter(Boolean).join(" · "), href: `/billing/bills/${b.id}` })));
+    })).map((b) => ({ id: b.id, kind: "bill", title: `Bill ${b.number}`, subtitle: [b.customer.name, day(b.date), formatINR(b.total), b.status === "ACTIVE" ? null : "Deleted"].filter(Boolean).join(" · "), href: `/billing/bills/${b.id}` })));
 
     add("challan", "Challans", async () => (await db.challan.findMany({
       where: { OR: [{ bookNo: has(q) }, { billNo: has(q) }, { customer: { name: has(q) } }, ...(amount !== null ? [{ total: amount }] : [])] },
       include: { customer: { select: { id: true, name: true } } }, orderBy: { date: "desc" }, take: PER_GROUP,
-    })).map((c) => ({ id: c.id, kind: "challan", title: `Challan ${c.bookNo}/${c.billNo}`, subtitle: [c.customer.name, day(c.date), formatINR(c.total), c.status === "VOID" ? "Voided" : null].filter(Boolean).join(" · "), href: `/billing/customers/${c.customer.id}` })));
+    })).map((c) => ({ id: c.id, kind: "challan", title: `Challan ${c.bookNo}/${c.billNo}`, subtitle: [c.customer.name, day(c.date), formatINR(c.total), c.status === "VOID" ? "Deleted" : null].filter(Boolean).join(" · "), href: `/billing/customers/${c.customer.id}` })));
   }
 
   if (payroll) {

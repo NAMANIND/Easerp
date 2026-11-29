@@ -67,7 +67,7 @@ export async function payPayable(ctx: TenantCtx, id: string, input: z.infer<type
     await tx.$queryRaw`SELECT id FROM payables WHERE id = ${id} AND "orgId" = ${ctx.orgId} FOR UPDATE`;
     const p = await tx.payable.findFirst({ where: { id } });
     if (!p) throw notFound("Payable");
-    if (p.status === "VOID") throw invalidState("This payable was voided");
+    if (p.status === "VOID") throw invalidState("This payable was deleted");
     const remaining = p.amount - (await payablePaid(tx, id));
     if (remaining <= 0n) throw invalidState("This payable is already paid");
     if (input.amount > remaining) throw new AppError("OVERPAY", "That is more than what is still owed", { amount: "Too high" });
@@ -99,7 +99,7 @@ export async function voidPayable(ctx: TenantCtx, id: string, reason: string) {
     const p = await tx.payable.findFirst({ where: { id } });
     if (!p) throw notFound("Payable");
     if (p.status === "VOID") return p;
-    if ((await payablePaid(tx, id)) > 0n) throw invalidState("Void its payments first");
+    if ((await payablePaid(tx, id)) > 0n) throw invalidState("Delete its payments first");
     const updated = await tx.payable.update({ where: { id }, data: { status: "VOID", voidedAt: new Date() } });
     await audit({ orgId: ctx.orgId, ...actor(ctx), action: "payable.void", entityType: "payable", entityId: id, reason }, rawTx(tx));
     return updated;

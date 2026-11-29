@@ -219,7 +219,7 @@ export default function EditBillPage({ params }: { params: Promise<{ id: string 
   return (
     <>
       <AppBar back title={bill ? `Edit ${bill.number}` : "Edit bill"} />
-      {isLoading || !bill ? <ListSkeleton rows={4} /> : bill.status === "VOID" ? <p className="px-5 pt-6 text-muted">A voided bill cannot be edited.</p> : <EditForm key={bill.id + bill.total} bill={bill} />}
+      {isLoading || !bill ? <ListSkeleton rows={4} /> : bill.status === "VOID" ? <p className="px-5 pt-6 text-muted">A deleted bill cannot be edited.</p> : <EditForm key={bill.id + bill.total} bill={bill} />}
     </>
   );
 }

@@ -12,7 +12,7 @@ import { LoadMore } from "@/ui/desktop/paging";
 import { Amount } from "@/ui/mobile/money";
 import { Button } from "@/ui/primitives/button";
 
-const FILTERS = [["", "All"], ["unpaid", "Unpaid"], ["partial", "Part paid"], ["overdue", "Overdue"], ["paid", "Paid"], ["void", "Void"]] as const;
+const FILTERS = [["", "All"], ["unpaid", "Unpaid"], ["partial", "Part paid"], ["overdue", "Overdue"], ["paid", "Paid"], ["void", "Deleted"]] as const;
 
 export default function BillsPage() {
   const router = useRouter();
@@ -24,7 +24,7 @@ export default function BillsPage() {
     <>
       <PageHeader title="Bills" description={data ? `${data.length}${hasMore ? "+" : ""} shown · ₹${(Number(outstanding) / 100).toLocaleString("en-IN")} outstanding` : undefined}
         actions={<>
-          <Button size="sm" variant="outline" disabled={!data?.length} onClick={() => downloadCsv("bills.csv", ["Bill", "Customer", "Date", "Due", "Status", "Total", "Outstanding"], (data ?? []).map((b) => [b.number, b.customer.name, b.date.slice(0, 10), b.dueDate.slice(0, 10), b.status === "VOID" ? "Void" : b.payment?.status ?? "", rupees(b.total), b.payment && b.status === "ACTIVE" ? rupees(b.payment.outstanding) : "0.00"]))}>Export CSV</Button>
+          <Button size="sm" variant="outline" disabled={!data?.length} onClick={() => downloadCsv("bills.csv", ["Bill", "Customer", "Date", "Due", "Status", "Total", "Outstanding"], (data ?? []).map((b) => [b.number, b.customer.name, b.date.slice(0, 10), b.dueDate.slice(0, 10), b.status === "VOID" ? "Deleted" : b.payment?.status ?? "", rupees(b.total), b.payment && b.status === "ACTIVE" ? rupees(b.payment.outstanding) : "0.00"]))}>Export CSV</Button>
           <Can p="billing:bill"><Link href="/billing/bills/new"><Button size="sm"><Plus size={16} />Make bill</Button></Link></Can>
         </>} />
       <Panel>

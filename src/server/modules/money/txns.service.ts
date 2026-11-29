@@ -188,7 +188,7 @@ export async function voidTxnById(ctx: TenantCtx, id: string, reason: string) {
     if (!t) throw notFound("Transaction");
     if (t.voidedAt) return t;
     if (t.source === "PAYROLL" || t.source === "BILLING") {
-      throw invalidState(`This entry was created by ${t.source === "PAYROLL" ? "Payroll" : "Billing"}. Void it there so the ledger stays correct.`);
+      throw invalidState(`This entry was created by ${t.source === "PAYROLL" ? "Payroll" : "Billing"}. Delete it there so the ledger stays correct.`);
     }
     // A payment taken from several accounts is one payment: voiding any part voids all of it.
     const siblings = t.groupId ? await tx.moneyTxn.findMany({ where: { groupId: t.groupId, voidedAt: null, id: { not: id } } }) : [];
@@ -208,7 +208,7 @@ export async function updateTxn(ctx: TenantCtx, id: string, input: z.infer<typeo
   return ctx.db.$transaction(async (tx) => {
     const t = await tx.moneyTxn.findFirst({ where: { id } });
     if (!t) throw notFound("Transaction");
-    if (t.voidedAt) throw invalidState("A voided entry cannot be edited");
+    if (t.voidedAt) throw invalidState("A deleted entry cannot be edited");
     ctx.require(t.direction === "IN" ? "money:receive" : t.direction === "OUT" ? "money:add" : "money:transfer");
 
     const keys = Object.keys(input);
@@ -220,7 +220,7 @@ export async function updateTxn(ctx: TenantCtx, id: string, input: z.infer<typeo
     if (input.amount !== undefined && input.amount !== t.amount) {
       const linkCount = await tx.txnLink.count({ where: { voidedAt: null, OR: [{ parentTxnId: id }, { childTxnId: id }] } });
       if (!canEditAmount({ source: t.source, linkCount, payableId: t.payableId })) {
-        throw invalidState("The amount can only change while nothing is linked to this entry. Void it and enter it again instead.");
+        throw invalidState("The amount can only change while nothing is linked to this entry. Delete it and enter it again instead.");
       }
     }
     await assertRefs(tx, { categoryId: input.categoryId, siteId: input.siteId });

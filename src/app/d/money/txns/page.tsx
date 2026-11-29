@@ -63,7 +63,7 @@ function Txns() {
               <div className="w-44"><CategoryPicker dense canCreate={false} placeholder="All categories" value={categoryId} onChange={setCategoryId} /></div>
               <DSelect className="w-40" value={accountId} onChange={(e) => setAccountId(e.target.value)} aria-label="Account"><option value="">All accounts</option>{accounts?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</DSelect>
               <div className="w-40"><SitePicker dense canCreate={false} placeholder="All sites" value={siteId} onChange={setSiteId} /></div>
-              <DSelect className="w-36" value={voided} onChange={(e) => setVoided(e.target.value as typeof voided)} aria-label="Voided entries"><option value="include">With voided</option><option value="exclude">Hide voided</option><option value="only">Only voided</option></DSelect>
+              <DSelect className="w-36" value={voided} onChange={(e) => setVoided(e.target.value as typeof voided)} aria-label="Deleted entries"><option value="include">With deleted</option><option value="exclude">Hide deleted</option><option value="only">Only deleted</option></DSelect>
             </div>
           </div>
         </div>

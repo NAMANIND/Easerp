@@ -1,9 +1,9 @@
 import type { BillRow } from "../types";
 import { Badge } from "@/ui/mobile/list";
 
-/** The status badge for one bill: Void, Paid, Overdue, Part paid or Unpaid. */
+/** The status badge for one bill: Deleted, Paid, Overdue, Part paid or Unpaid. */
 export function BillBadge({ bill }: { bill: Pick<BillRow, "status" | "payment"> }) {
-  if (bill.status === "VOID") return <Badge tone="danger">Void</Badge>;
+  if (bill.status === "VOID") return <Badge tone="danger">Deleted</Badge>;
   const p = bill.payment;
   if (!p) return null;
   if (p.status === "paid") return <Badge tone="success">Paid</Badge>;

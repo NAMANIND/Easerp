@@ -282,7 +282,7 @@ export async function updateBill(ctx: TenantCtx, id: string, input: z.infer<type
     return await ctx.db.$transaction(async (tx) => {
       const bill = await tx.bill.findFirst({ where: { id }, include: { items: { orderBy: { position: "asc" } }, customer: true } });
       if (!bill) throw notFound("Bill");
-      if (bill.status !== "ACTIVE") throw invalidState("A voided bill cannot be edited");
+      if (bill.status !== "ACTIVE") throw invalidState("A deleted bill cannot be edited");
       if (input.number && input.number !== bill.number && (await tx.bill.findFirst({ where: { number: input.number } }))) throw conflict("That bill number already exists");
 
       const { items, number, roundOff, ...rest } = input;

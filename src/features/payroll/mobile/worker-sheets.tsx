@@ -202,13 +202,13 @@ export function VoidSheet({ entryId, open, onClose }: { entryId: string | null; 
   const [reason, setReason] = useState("");
   const m = usePayrollMutation(() => api.post(`/api/v1/payroll/ledger/${entryId}/void`, { reason }));
   return (
-    <Sheet open={open} onClose={onClose} title="Void this entry">
+    <Sheet open={open} onClose={onClose} title="Delete this entry">
       <div className="space-y-5">
         <p className="text-sm text-muted">It stays visible, struck through, and no longer counts toward the balance.</p>
         <Field label="Reason"><Input value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
         <Button full variant="danger" size="lg" disabled={reason.trim().length < 3 || m.isPending}
-          onClick={() => m.mutate(undefined as never, { onSuccess: () => { toast("Voided"); setReason(""); onClose(); }, onError: (e) => toast(errMsg(e), { tone: "error" }) })}>
-          Void entry
+          onClick={() => m.mutate(undefined as never, { onSuccess: () => { toast("Deleted"); setReason(""); onClose(); }, onError: (e) => toast(errMsg(e), { tone: "error" }) })}>
+          Delete entry
         </Button>
       </div>
     </Sheet>

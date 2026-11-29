@@ -10,7 +10,7 @@ export default function EditBillPage({ params }: { params: Promise<{ id: string 
   return (
     <>
       <PageHeader title={bill ? `Edit ${bill.number}` : "Edit bill"} description="Nothing changes until you press Save changes." />
-      {isLoading || !bill ? <p className="py-20 text-center text-sm text-muted">Loading…</p> : bill.status === "VOID" ? <p className="py-20 text-center text-sm text-muted">A voided bill cannot be edited.</p> : <BillEditor key={bill.id + bill.total} bill={bill} />}
+      {isLoading || !bill ? <p className="py-20 text-center text-sm text-muted">Loading…</p> : bill.status === "VOID" ? <p className="py-20 text-center text-sm text-muted">A deleted bill cannot be edited.</p> : <BillEditor key={bill.id + bill.total} bill={bill} />}
     </>
   );
 }

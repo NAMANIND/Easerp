@@ -75,7 +75,7 @@ export async function voidChallan(ctx: TenantCtx, id: string, reason: string) {
     const c = await tx.challan.findFirst({ where: { id } });
     if (!c) throw notFound("Challan");
     if (c.status === "VOID") return c;
-    if (c.status === "BILLED") throw invalidState("This challan is on a bill. Void the bill first.");
+    if (c.status === "BILLED") throw invalidState("This challan is on a bill. Delete the bill first.");
     await tx.paymentAllocation.deleteMany({ where: { challanId: id } });
     const updated = await tx.challan.update({ where: { id }, data: { status: "VOID", voidedAt: new Date(), voidReason: reason } });
     await auditIn(tx, ctx, { action: "challan.void", entityType: "challan", entityId: id, reason });

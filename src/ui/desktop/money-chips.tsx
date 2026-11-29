@@ -8,7 +8,7 @@ export function Tag({ tone = "muted", children }: { tone?: "muted" | "success" |
 
 /** The trace chip for a transaction row: how far its money is tied to a fund. */
 export function TraceTag({ direction, status, voided }: { direction: string; status: string; voided?: boolean }) {
-  if (voided) return <Tag>Voided</Tag>;
+  if (voided) return <Tag>Deleted</Tag>;
   if (direction === "OUT") return status === "TRACED" ? <Tag tone="success">Traced</Tag> : status === "PARTLY" ? <Tag tone="warning">Partly traced</Tag> : <Tag tone="danger">Not traced</Tag>;
   if (direction === "IN") return status === "FULLY_SPENT" ? <Tag>Fully spent</Tag> : <Tag tone="brand">Money left</Tag>;
   return null;
