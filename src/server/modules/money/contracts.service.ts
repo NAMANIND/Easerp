@@ -45,7 +45,7 @@ export async function listContracts(ctx: TenantCtx, q: z.infer<typeof listContra
 }
 
 export async function createContract(ctx: TenantCtx, input: z.infer<typeof createContractBody>) {
-  if (await ctx.db.contract.findFirst({ where: { name: input.name } })) throw conflict("A contract with that name exists");
+  if (await ctx.db.contract.findFirst({ where: { name: input.name } })) throw conflict("A project with that name exists");
   await assertRefs(reader(ctx), { siteId: input.siteId });
   if (input.customerId && !(await ctx.db.customer.findFirst({ where: { id: input.customerId } }))) throw notFound("Customer");
   const contract = await ctx.db.contract.create({ data: { name: input.name, customerId: input.customerId ?? null, siteId: input.siteId ?? null } as never });
@@ -57,7 +57,7 @@ export async function updateContract(ctx: TenantCtx, id: string, input: z.infer<
   const before = await ctx.db.contract.findFirst({ where: { id } });
   if (!before) throw notFound("Contract");
   if (input.name && input.name !== before.name && (await ctx.db.contract.findFirst({ where: { name: input.name } }))) {
-    throw conflict("A contract with that name exists");
+    throw conflict("A project with that name exists");
   }
   await assertRefs(reader(ctx), { siteId: input.siteId });
   if (input.customerId && !(await ctx.db.customer.findFirst({ where: { id: input.customerId } }))) throw notFound("Customer");

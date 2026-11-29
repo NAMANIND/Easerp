@@ -339,6 +339,7 @@ model OrgSettings {
   billTerms         String?
   billFooter        String?
   billDeclaration   String?
+  showUpiQr         Boolean  @default(true) // print a pay-by-UPI QR on bill PDFs (needs upiId)
 
   // UX
   simpleMode Boolean @default(false) // hides Payroll + Billing on mobile Home

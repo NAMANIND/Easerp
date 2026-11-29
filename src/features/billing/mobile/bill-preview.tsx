@@ -18,9 +18,11 @@ export function BillPreview({ bill }: { bill: PreviewBill }) {
   const t = bill.templateKey;
   const a = bill.accentColor;
   const gst = bill.type === "GST_INVOICE";
+  const classic = t === "classic";
+  const row = t === "modern" ? "py-3" : t === "compact" ? "py-1" : "py-1.5";
   return (
-    <div className="mx-4 overflow-hidden rounded-xl border border-border bg-white shadow-sm">
-      <div className={cn("flex items-start justify-between gap-3 p-4", t === "classic" && "border-b-2")} style={{ borderColor: a, background: t === "modern" ? a : undefined, color: t === "modern" ? "#fff" : undefined }}>
+    <div className={cn("mx-4 overflow-hidden border bg-white shadow-sm", classic ? "rounded-sm border-slate-700" : "rounded-xl border-border")}>
+      <div className={cn("flex items-start justify-between gap-3 p-4", t === "modern" && "p-5", classic && "border-b border-slate-700")} style={{ borderColor: classic ? undefined : a, background: t === "modern" ? a : undefined, color: t === "modern" ? "#fff" : undefined }}>
         <div><p className={cn("font-bold", t === "compact" ? "text-sm" : "text-lg")}>{gst ? "TAX INVOICE" : "BILL"}</p><p className="text-xs opacity-70">{bill.number} · {day(bill.date)}</p></div>
         <div className="flex flex-col items-end gap-1">
           {bill.supplierSnapshot.logoId && (
@@ -42,11 +44,12 @@ export function BillPreview({ bill }: { bill: PreviewBill }) {
         </div>
       )}
       <div className={cn(t === "compact" ? "text-[10px]" : "text-xs")}>
-        <div className="flex px-4 py-1.5 font-bold" style={t === "classic" ? { background: "#f1f5f9" } : { background: a, color: "#fff" }}><span className="flex-1">Item</span><span className="w-24 text-right">Amount</span></div>
+        <div className="flex px-4 py-1.5 font-bold" style={classic ? { borderBlock: "1px solid #334155" } : { background: a, color: "#fff" }}><span className="flex-1">Item</span><span className="w-24 text-right">Amount</span></div>
         {bill.items.map((i) => (
-          <div key={i.id} className="flex border-b border-border/70 px-4 py-1.5"><span className="flex-1">{i.description} <span className="text-muted">× {i.qty} {i.unit}</span></span><span className="w-24 text-right tabular-nums">{inr(i.amount)}</span></div>
+          <div key={i.id} className={cn("flex px-4", row, !classic && "border-b border-border/70")}><span className="flex-1">{i.description} <span className="text-muted">× {i.qty} {i.unit}</span></span><span className="w-24 text-right tabular-nums">{inr(i.amount)}</span></div>
         ))}
-        <div className="space-y-0.5 px-4 py-3 text-right">
+        {classic && <div className="h-28" />}
+        <div className={cn("space-y-0.5 px-4 py-3 text-right", classic && "border-t border-slate-700")}>
           <p className="text-muted">Subtotal {inr(bill.subtotal)}</p>
           {bill.taxMode === "CGST_SGST" && <p className="text-muted">CGST {inr(bill.cgst)} · SGST {inr(bill.sgst)}</p>}
           {bill.taxMode === "IGST" && <p className="text-muted">IGST {inr(bill.igst)}</p>}

@@ -79,7 +79,10 @@ const attendanceStatus = z.enum(["PRESENT", "HALF", "ABSENT", "PENDING"]);
 export const siteDayQuery = z.object({ siteId: z.string(), date });
 export const monthQuery = z.object({ month: z.string().regex(/^\d{4}-\d{2}$/, "Use YYYY-MM") });
 export const overviewQuery = z.object({ date });
-export const sheetQuery = z.object({ siteId: z.string(), month: z.string().regex(/^\d{4}-\d{2}$/, "Use YYYY-MM") });
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
+/** A month (YYYY-MM) or any range of up to 62 days (from / to). */
+export const sheetQuery = z.object({ siteId: z.string(), month: z.string().regex(/^\d{4}-\d{2}$/, "Use YYYY-MM").optional(), from: isoDay.optional(), to: isoDay.optional() })
+  .refine((q) => !!q.month || (!!q.from && !!q.to), { message: "Give a month, or from and to" });
 
 export const saveAttendanceBody = z.object({
   siteId: z.string(),

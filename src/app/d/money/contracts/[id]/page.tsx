@@ -29,11 +29,11 @@ export default function ContractPage({ params }: { params: Promise<{ id: string 
   return (
     <>
       <Link href="/money/contracts" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ChevronLeft size={16} />Contracts</Link>
-      <PageHeader title={d?.contract.name ?? "Contract"} description={d ? [d.contract.customer?.name, d.contract.site?.name].filter(Boolean).join(" · ") || undefined : undefined}
+      <PageHeader title={d?.contract.name ?? "Project"} description={d ? [d.contract.customer?.name, d.contract.site?.name].filter(Boolean).join(" · ") || undefined : undefined}
         actions={d && can("money:add") && <>
-          {!closed && spendFund && can("money:add") && <Button size="sm" onClick={() => openEntry({ fundTxnId: spendFund.txnId })}>Spend from this contract</Button>}
+          {!closed && spendFund && can("money:add") && <Button size="sm" onClick={() => openEntry({ fundTxnId: spendFund.txnId })}>Spend from this project</Button>}
           {can("money:add") && <Button size="sm" variant="outline" onClick={() => setRenaming(true)}><Pencil size={14} />Rename</Button>}
-          <Button size="sm" variant="outline" disabled={status.isPending} onClick={() => status.mutate(closed ? "ACTIVE" : "CLOSED", { onSuccess: () => toast(closed ? "Reopened" : "Closed"), onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>{closed ? "Reopen" : "Close contract"}</Button>
+          <Button size="sm" variant="outline" disabled={status.isPending} onClick={() => status.mutate(closed ? "ACTIVE" : "CLOSED", { onSuccess: () => toast(closed ? "Reopened" : "Closed"), onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>{closed ? "Reopen" : "Close project"}</Button>
         </>} />
       {closed && <div className="mb-4"><Tag>Closed</Tag></div>}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -50,8 +50,8 @@ export default function ContractPage({ params }: { params: Promise<{ id: string 
             {d && d.spentByCategory.length === 0 && <p className="text-sm text-muted">Nothing spent yet.</p>}
           </div>
         </Panel>
-        <Panel title="Funds in this contract" className="lg:col-span-2">
-          <DataTable rows={d?.funds.filter((f) => !f.voided)} loading={isLoading} empty="No funds tagged to this contract yet."
+        <Panel title="Funds in this project" className="lg:col-span-2">
+          <DataTable rows={d?.funds.filter((f) => !f.voided)} loading={isLoading} empty="No funds tagged to this project yet."
             onRowClick={(f) => router.push(`/money/funds/${f.id}`)}
             columns={[
               { key: "n", header: "Fund", cell: (f) => <div><p className="font-medium">{f.name ?? fundTypeLabel(f.type)}</p><p className="text-xs text-muted">{fundTypeLabel(f.type)} · {shortDate(f.date)}</p></div> },
@@ -61,7 +61,7 @@ export default function ContractPage({ params }: { params: Promise<{ id: string 
             ]} />
         </Panel>
       </div>
-      <Panel title="Expenses taken from this contract" className="mt-6">
+      <Panel title="Expenses taken from this project" className="mt-6">
         <DataTable rows={d?.expenses.map((e) => ({ ...e, id: e.linkId }))} loading={isLoading} empty="No expenses yet."
           columns={[
             { key: "d", header: "Date", cell: (e) => <span className="text-muted">{dateTime(e.date, e.createdAt)}</span> },

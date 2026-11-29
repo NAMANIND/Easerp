@@ -10,6 +10,7 @@ import { useDashboardSeries, type RangeKey } from "@/features/dashboard/hooks";
 import { KpiCard } from "@/features/dashboard/kpi";
 import { openEntry } from "@/features/money/entry-store";
 import { useMoneySummary, useTxns } from "@/features/money/hooks";
+import { AttendanceGlance } from "@/features/payroll/attendance-glance";
 import { useDue } from "@/features/payroll/hooks";
 import { shortDate, dateTime } from "@/shared/dates";
 import { useMe } from "@/shared/use-me";
@@ -78,6 +79,8 @@ export default function DesktopDashboard() {
       </div>
 
       {/* Trends for the chosen period */}
+      <div className="mt-6"><AttendanceGlance markHref="/payroll/attendance" sheetHref="/payroll/attendance?tab=sheet" /></div>
+
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {hasMoney && <KpiCard label={`Money in · ${periodLabel}`} loading={series.isLoading} value={s?.money && compactINR(rupees(s.money.totals.in))} now={s?.money ? rupees(s.money.totals.in) : undefined} before={s?.money ? rupees(s.money.previous.in) : undefined} goodWhen="up" spark={{ data: flow, key: "in" }} color="var(--chart-1)" />}
         {hasMoney && <KpiCard label={`Money out · ${periodLabel}`} loading={series.isLoading} value={s?.money && compactINR(rupees(s.money.totals.out))} now={s?.money ? rupees(s.money.totals.out) : undefined} before={s?.money ? rupees(s.money.previous.out) : undefined} goodWhen="down" spark={{ data: flow, key: "out" }} color="var(--chart-2)" />}

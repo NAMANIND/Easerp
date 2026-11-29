@@ -39,7 +39,7 @@ export async function buildReportDoc(ctx: TenantCtx, kind: ReportKind, from: Dat
     return { ...base, title: "Money report", sections: [
       kv("Summary", [["Money in", r.in], ["Money out", r.out], ["Net", r.net]]),
       ranked("Spent by category", r.byCategory), ranked("Spent by site", r.bySite), ranked("Paid to", r.byPayee),
-      { title: "Contracts", columns: ["Contract", "Received", "Spent", "Left"], rows: r.contracts.map((c) => [c.name, c.received, c.spent, c.left]) },
+      { title: "Projects", columns: ["Project", "Received", "Spent", "Left"], rows: r.contracts.map((c) => [c.name, c.received, c.spent, c.left]) },
       { title: "Money received and where it went", columns: ["Fund", "Received", "Spent", "Left"], rows: r.funds.map((f) => [f.name ?? "Fund", f.amount, f.spent, f.amount - f.spent]) },
       kv("Not traced to a fund", [[`${r.untraced.count} expenses`, r.untraced.amount]]),
       { title: "Credit purchases to pay", columns: ["Bought from", "Still to pay"], rows: r.payables.items.map((p) => [p.partyName, p.remaining]) },

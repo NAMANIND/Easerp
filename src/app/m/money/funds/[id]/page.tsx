@@ -33,7 +33,7 @@ export default function FundPage({ params }: { params: Promise<{ id: string }> }
             <Amount paise={s.remaining} className="block text-4xl font-bold" />
             <div className="h-2 overflow-hidden rounded-full bg-surface"><div className="h-full bg-brand" style={{ width: `${Math.min(100, s.spentPct)}%` }} /></div>
             <p className="text-sm text-muted">Received <Amount paise={s.received} /> · Spent <Amount paise={s.spent} /></p>
-            {s.fund.contract ? <Badge tone="brand">{s.fund.contract.name}</Badge> : can("money:add") ? <button onClick={() => setEditing(true)} className="text-sm font-semibold text-brand">Tag a contract</button> : null}
+            {s.fund.contract ? <Badge tone="brand">{s.fund.contract.name}</Badge> : can("money:add") ? <button onClick={() => setEditing(true)} className="text-sm font-semibold text-brand">Tag a project</button> : null}
           </div>
           <div className="grid grid-cols-3 gap-2 px-4" data-no-print>
             <button disabled={!canSpend || !can("money:add")} onClick={() => openEntry({ fundTxnId: s.source.id })} className="flex h-16 flex-col items-center justify-center gap-1 rounded-xl bg-brand text-sm font-semibold text-brand-ink transition active:scale-[0.97] disabled:opacity-40"><Wallet size={22} />Spend</button>

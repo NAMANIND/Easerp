@@ -63,7 +63,7 @@ export async function globalSearch(ctx: TenantCtx, raw: string): Promise<SearchG
   }
 
   if (money) {
-    add("contract", "Contracts", async () => (await db.contract.findMany({
+    add("contract", "Projects", async () => (await db.contract.findMany({
       where: { OR: [{ name: has(q) }, { customer: { name: has(q) } }] }, include: { customer: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: PER_GROUP,
     })).map((c) => ({ id: c.id, kind: "contract", title: c.name, subtitle: [c.customer?.name, c.status === "CLOSED" ? "Closed" : null].filter(Boolean).join(" · ") || "Contract", href: `/money/contracts/${c.id}` })));
 

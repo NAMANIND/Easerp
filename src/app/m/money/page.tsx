@@ -51,7 +51,7 @@ export default function MoneyHome() {
         <Section>
           <Row href="/money/txns" leading={<Receipt className="text-brand" />} title="Transactions" subtitle="Search, filter, edit" />
           <Row href="/money/funds" leading={<PiggyBank className="text-brand" />} title="Funds" subtitle={s ? `${s.funds.active} active` : undefined} trailing={s && <Amount paise={s.funds.remaining} className="font-semibold" />} />
-          <Row href="/money/contracts" leading={<Briefcase className="text-brand" />} title="Contracts" subtitle="Funds and spending of one job" />
+          <Row href="/money/contracts" leading={<Briefcase className="text-brand" />} title="Projects" subtitle="Money received and spent for one job" />
           <Row href="/money/payables" leading={<Receipt className="text-brand" />} title="To pay (credit purchases)" subtitle={s && s.payables.overdue ? `${s.payables.overdue} overdue` : undefined} trailing={s && <Amount paise={s.payables.outstanding} className="font-semibold" />} />
         </Section>
         <Section>

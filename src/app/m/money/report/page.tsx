@@ -63,7 +63,7 @@ export default function ReportPage() {
             {r.byPayee.length > 0 && <Section title="Paid to"><Bars rows={r.byPayee} total={r.out} /></Section>}
 
             {r.contracts.length > 0 && (
-              <Section title="Contracts">
+              <Section title="Projects">
                 {r.contracts.map((c) => <Row key={c.id} href={`/money/contracts/${c.id}`} title={c.name} subtitle={<>Received <Amount paise={c.received} /> · Spent <Amount paise={c.spent} /></>} trailing={<div><Amount paise={c.left} className="font-semibold" /><p className="text-xs text-muted">left</p></div>} />)}
               </Section>
             )}

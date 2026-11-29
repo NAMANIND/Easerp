@@ -184,7 +184,7 @@ export default function MarkAttendance() {
                     })}
                   </div>
                   {(markOf(w) === "PRESENT" || markOf(w) === "HALF") && !guests.some((g) => g.workerId === w.workerId) && (
-                    <DayPay w={w} edit={payEdits[w.workerId]} canEdit={can("payroll:rates")} siteName={siteName} onEdit={(v) => setPayEdits((m) => { const n = { ...m }; if (v === undefined) delete n[w.workerId]; else n[w.workerId] = v; return n; })} />
+                    <DayPay half={markOf(w) === "HALF"} w={w} edit={payEdits[w.workerId]} canEdit={can("payroll:rates")} siteName={siteName} onEdit={(v) => setPayEdits((m) => { const n = { ...m }; if (v === undefined) delete n[w.workerId]; else n[w.workerId] = v; return n; })} />
                   )}
                   {noteOpen === w.workerId && (
                     <Input placeholder="Short note (optional)" value={noteOf(w)} onChange={(e) => setNoteEdits((n) => ({ ...n, [w.workerId]: e.target.value }))} autoFocus />

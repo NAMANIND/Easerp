@@ -210,10 +210,10 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
           <div className="space-y-4 rounded-2xl border border-brand/30 bg-brand-soft/50 p-4">
             <div className="flex items-start gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand text-brand-ink"><PiggyBank size={20} /></span>
-              <div><p className="font-semibold">This becomes a fund</p><p className="text-sm text-muted">You spend from it later and can see where every rupee went. Name it and tag a contract if it belongs to one job.</p></div>
+              <div><p className="font-semibold">This becomes a fund</p><p className="text-sm text-muted">You spend from it later and can see where every rupee went. Name it and tag a project if it belongs to one job.</p></div>
             </div>
             {!isCustomer && <Input placeholder={nextInstalment ? `Fund name (default: ${nextInstalment})` : "Fund name (optional)"} value={fundName} onChange={(e) => setFundName(e.target.value)} />}
-            <div><Label>Contract / project (optional)</Label>
+            <div><Label>Project (optional)</Label>
               <ContractPicker value={contractId} onChange={(id) => { setContractId(id); setNewContract(""); }} />
               {contractName && <p className="mt-2 text-xs text-muted">Tagged to <b>{contractName}</b></p>}
             </div>

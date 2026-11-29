@@ -20,7 +20,7 @@ function Form({ s, save, disabled, busy }: { s: Settings; save: (p: Record<strin
   const qc = useQueryClient();
   const { data: series } = useNumbering();
   const bill = series?.find((x) => x.key === "BILL");
-  const [f, setF] = useState({ template: s.defaultTemplate, accent: s.accentColor, credit: String(s.defaultCreditDays), tax: s.defaultTaxRate ? String(Number(s.defaultTaxRate)) : "", terms: s.billTerms ?? "", footer: s.billFooter ?? "", declaration: s.billDeclaration ?? "" });
+  const [f, setF] = useState({ template: s.defaultTemplate, accent: s.accentColor, credit: String(s.defaultCreditDays), tax: s.defaultTaxRate ? String(Number(s.defaultTaxRate)) : "", terms: s.billTerms ?? "", footer: s.billFooter ?? "", declaration: s.billDeclaration ?? "", upi: s.upiId ?? "", qr: s.showUpiQr !== false });
   const [prefix, setPrefix] = useState<string | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const nPrefix = prefix ?? bill?.prefix ?? "";
@@ -29,7 +29,7 @@ function Form({ s, save, disabled, busy }: { s: Settings; save: (p: Record<strin
   const clean = (v: string) => (v.trim() ? v.trim() : null);
 
   async function onSave() {
-    const ok = await save({ defaultTemplate: f.template, accentColor: f.accent, defaultCreditDays: Number(f.credit) || 0, defaultTaxRate: f.tax === "" ? null : Number(f.tax), billTerms: clean(f.terms), billFooter: clean(f.footer), billDeclaration: clean(f.declaration) });
+    const ok = await save({ defaultTemplate: f.template, accentColor: f.accent, defaultCreditDays: Number(f.credit) || 0, defaultTaxRate: f.tax === "" ? null : Number(f.tax), billTerms: clean(f.terms), billFooter: clean(f.footer), billDeclaration: clean(f.declaration), upiId: clean(f.upi), showUpiQr: f.qr });
     if (!ok) return;
     if (bill && (prefix !== null || next !== null)) {
       await api.patch("/api/v1/settings/numbering", { key: "BILL", prefix: nPrefix, next: Number(nNext) || bill.next });
@@ -57,6 +57,10 @@ function Form({ s, save, disabled, busy }: { s: Settings; save: (p: Record<strin
 
         <div><Label>Default GST % for items without one</Label>
           <div className="flex flex-wrap gap-2"><Chip active={f.tax === ""} disabled={disabled} onClick={() => setF({ ...f, tax: "" })}>None</Chip>{GST.map((r) => <Chip key={r} active={f.tax === r} disabled={disabled} onClick={() => setF({ ...f, tax: r })}>{r}%</Chip>)}</div></div>
+
+        <div><Field label="UPI ID (customers pay from the bill)"><Input value={f.upi} onChange={(e) => setF({ ...f, upi: e.target.value })} placeholder="name@bank" autoCapitalize="none" disabled={disabled} /></Field>
+          <div className="mt-3"><Label>Print a QR on bills</Label><div className="flex gap-2"><Chip active={f.qr} disabled={disabled} onClick={() => setF({ ...f, qr: true })}>Yes</Chip><Chip active={!f.qr} disabled={disabled} onClick={() => setF({ ...f, qr: false })}>No</Chip></div></div>
+          <p className="mt-2 text-xs text-muted">Scanning opens a UPI app with your ID and the amount still due. Not printed on paid bills or when no UPI ID is set.</p></div>
 
         <Field label="Terms (printed on bills)"><textarea rows={3} value={f.terms} onChange={(e) => setF({ ...f, terms: e.target.value })} disabled={disabled} className={area} /></Field>
         <Field label="Declaration"><textarea rows={2} value={f.declaration} onChange={(e) => setF({ ...f, declaration: e.target.value })} disabled={disabled} className={area} /></Field>

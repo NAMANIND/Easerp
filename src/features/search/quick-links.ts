@@ -13,7 +13,7 @@ export const QUICK_LINKS: QuickLink[] = [
   { label: "Finances", hint: "Money overview", href: "/money", words: "money cash bank", module: "MONEY" },
   { label: "Transactions", hint: "Every money entry", href: "/money/txns", words: "entries history ledger", module: "MONEY" },
   { label: "Funds", hint: "Where money came from", href: "/money/funds", words: "fund advance trace source", module: "MONEY" },
-  { label: "Contracts", hint: "Jobs and projects", href: "/money/contracts", words: "project job work", module: "MONEY" },
+  { label: "Projects", hint: "Jobs and projects", href: "/money/contracts", words: "project job work contract", module: "MONEY" },
   { label: "To pay", hint: "Bought on credit", href: "/money/payables", words: "payable credit purchase supplier dues", module: "MONEY" },
   { label: "Move cash", hint: "Cash to bank and back", href: "/money/move", words: "transfer bank deposit withdraw", module: "MONEY" },
   { label: "Money report", hint: "In, out and balances", href: "/money/report", words: "report statement", module: "MONEY" },

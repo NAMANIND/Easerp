@@ -9,7 +9,7 @@ export const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/money", label: "Finances", icon: FinancesIcon, module: "MONEY", children: [
     { href: "/money", label: "Overview" }, { href: "/money/txns", label: "Transactions" }, { href: "/money/funds", label: "Funds" },
-    { href: "/money/contracts", label: "Contracts" }, { href: "/money/payables", label: "To pay" }, { href: "/money/move", label: "Move cash" }, { href: "/money/report", label: "Report" },
+    { href: "/money/contracts", label: "Projects" }, { href: "/money/payables", label: "To pay" }, { href: "/money/move", label: "Move cash" }, { href: "/money/report", label: "Report" },
   ] },
   { href: "/payroll", label: "Payroll", icon: Users, module: "PAYROLL", children: [
     { href: "/payroll", label: "Overview" }, { href: "/payroll/workers", label: "Workers" },

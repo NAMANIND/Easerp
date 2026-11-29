@@ -18,11 +18,11 @@ export default function ContractsPage() {
   const rows = (data ?? []).filter((c) => tab === "ALL" || (c.status ?? "ACTIVE") === tab);
   return (
     <>
-      <AppBar back title="Contracts" action={can("money:add") && <button aria-label="New contract" onClick={() => setAdding(true)} className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Plus size={26} /></button>} />
+      <AppBar back title="Projects" action={can("money:add") && <button aria-label="New project" onClick={() => setAdding(true)} className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Plus size={26} /></button>} />
       <main className="space-y-4 pb-8">
         <Segmented value={tab} onChange={setTab} options={[{ value: "ALL", label: "All" }, { value: "ACTIVE", label: "Active" }, { value: "CLOSED", label: "Closed" }]} />
         {isLoading ? <ListSkeleton /> : rows.length === 0 ? (
-          <EmptyState title={tab === "CLOSED" ? "No closed contracts" : "No contracts yet"} hint="A contract groups the payments and spending of one job." />
+          <EmptyState title={tab === "CLOSED" ? "No closed projects" : "No projects yet"} hint="A project holds the money received and spent for one job." />
         ) : (
           <Section>
             {rows.map((c) => (
@@ -34,7 +34,7 @@ export default function ContractsPage() {
         )}
       </main>
       <ContractSheet open={adding} onClose={() => setAdding(false)} />
-      {rows.length > 0 && tab === "CLOSED" && <p className="px-5 text-xs text-muted"><Badge>Closed</Badge> contracts keep their history.</p>}
+      {rows.length > 0 && tab === "CLOSED" && <p className="px-5 text-xs text-muted"><Badge>Closed</Badge> projects keep their history.</p>}
     </>
   );
 }

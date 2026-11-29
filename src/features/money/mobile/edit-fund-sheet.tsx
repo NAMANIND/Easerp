@@ -18,7 +18,7 @@ export function EditFundSheet({ fundId, name, contractId, open, onClose }: { fun
       <div className="space-y-5">
         <Field label="Fund name"><Input value={nm} onChange={(e) => setNm(e.target.value)} placeholder="e.g. Instalment 2" /></Field>
         <div>
-          <p className="mb-2 text-sm font-medium text-muted">Contract / project</p>
+          <p className="mb-2 text-sm font-medium text-muted">Project</p>
           <ContractPicker value={cid ?? ""} onChange={(id) => setCid(id || null)} />
         </div>
         <Button full size="lg" disabled={m.isPending}

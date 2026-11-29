@@ -140,3 +140,20 @@ describe("attendance", () => {
     expect(await errorOf(() => mark(c, s1.id, noRate.id, "ABSENT"))).toBeNull();
   });
 });
+
+describe("attendance sheet date ranges", () => {
+  it("returns the days of any range, not only a month, and refuses too long or reversed ones", async () => {
+    const { getSheet } = await import("@/server/modules/payroll/attendance.service");
+    const { sheetQuery } = await import("@/server/modules/payroll/schemas");
+    const site = await addSite(c);
+    const w = await addWorker(c, site.id, "80000");
+    await mark(c, site.id, w.id, "HALF");
+    const t = today();
+    const sheet = await getSheet(c, parse(sheetQuery, { siteId: site.id, from: t, to: t }));
+    expect(sheet.dates).toEqual([t]);
+    expect(sheet.workers.find((x) => x.workerId === w.id)?.days[t]?.status).toBe("HALF");
+    expect(big(sheet.workers.find((x) => x.workerId === w.id)?.earned)).toBe(40_000n); // half of 800 earned, not the full rate
+    expect((await errorOf(() => getSheet(c, parse(sheetQuery, { siteId: site.id, from: "2026-01-01", to: "2026-06-01" }))))?.code).toBe("INVALID_STATE");
+    expect((await errorOf(() => getSheet(c, parse(sheetQuery, { siteId: site.id, from: t, to: "2000-01-01" }))))?.code).toBe("INVALID_STATE");
+  });
+});

@@ -17,7 +17,7 @@ export function FundEditModal({ open, onClose, fundId, name, contractId }: { ope
     <Modal open={open} onClose={onClose} title="Edit fund" width="max-w-md">
       <div className="space-y-4">
         <DField label="Fund name" hint="Leave empty for an automatic name."><DInput value={nm} onChange={(e) => setNm(e.target.value)} placeholder="e.g. Instalment 2" autoFocus /></DField>
-        <div><span className="mb-1.5 block text-sm font-medium">Contract / project</span><ContractPicker dense value={cid} onChange={setCid} /></div>
+        <div><span className="mb-1.5 block text-sm font-medium">Project</span><ContractPicker dense value={cid} onChange={setCid} /></div>
         <div className="flex justify-end gap-2">
           <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
           <Button size="sm" disabled={m.isPending}

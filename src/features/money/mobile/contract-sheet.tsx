@@ -12,13 +12,13 @@ export function ContractSheet({ contract, open, onClose, onSaved }: { contract?:
   const [name, setName] = useState(contract?.name ?? "");
   const m = useMoneyMutation(() => (contract ? api.patch<{ id: string }>(`/api/v1/contracts/${contract.id}`, { name: name.trim() }) : api.post<{ id: string }>("/api/v1/contracts", { name: name.trim() })));
   return (
-    <Sheet open={open} onClose={onClose} title={contract ? "Rename contract" : "New contract"}>
+    <Sheet open={open} onClose={onClose} title={contract ? "Rename project" : "New project"}>
       <div className="space-y-5">
-        <Field label="Contract or project name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Site A – Highway job" autoFocus /></Field>
+        <Field label="Project name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Site A – Highway job" autoFocus /></Field>
         <p className="text-sm text-muted">Use it when several payments belong to one job. You can tag funds to it any time.</p>
         <Button full size="lg" disabled={!name.trim() || m.isPending}
-          onClick={() => m.mutate(undefined as never, { onSuccess: (r) => { toast(contract ? "Renamed" : "Contract created"); onSaved?.((r as { id: string }).id); onClose(); if (!contract) setName(""); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>
-          {contract ? "Save" : "Create contract"}
+          onClick={() => m.mutate(undefined as never, { onSuccess: (r) => { toast(contract ? "Renamed" : "Project created"); onSaved?.((r as { id: string }).id); onClose(); if (!contract) setName(""); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>
+          {contract ? "Save" : "Create project"}
         </Button>
       </div>
     </Sheet>

@@ -27,13 +27,18 @@ export function BillPaper({ d }: { d: PaperData }) {
   const a = d.accentColor;
   const gst = d.type === "GST_INVOICE";
   const small = t === "compact";
-  const head = t === "modern" ? { background: a, color: "#fff" } : t === "classic" ? { borderBottom: `2px solid ${a}` } : { borderBottom: `1px solid ${a}` };
+  const classic = t === "classic";
+  const roomy = t === "modern";
+  const head = t === "modern" ? { background: a, color: "#fff" } : classic ? { borderBottom: "1px solid #334155" } : { borderBottom: `1px solid ${a}` };
+  // Classic is a boxed, full-height invoice; Modern has more air; Compact is tight.
+  const py = roomy ? "py-3" : small ? "py-1" : "py-1.5";
+  const grid = classic ? "border-r border-slate-400 last:border-r-0" : "";
   const lineAmt = (l: PaperLine) => l.rate * Number(l.qty || 0) * (1 - (l.discountPct ?? 0) / 100);
   const T = d.totals;
   return (
-    <div className={cn("overflow-hidden rounded-lg border border-border bg-white text-ink shadow-sm", small ? "text-[10px]" : "text-[11px]")}>
-      <div className="flex items-start justify-between gap-4 p-5" style={head}>
-        <div><p className={cn("font-bold", small ? "text-sm" : "text-lg")}>{gst ? "TAX INVOICE" : "BILL"}</p><p className="opacity-70">{d.number || "—"} · {day(d.date)}{d.dueDate ? ` · Due ${day(d.dueDate)}` : ""}</p></div>
+    <div className={cn("overflow-hidden border bg-white text-ink shadow-sm", classic ? "rounded-sm border-slate-700 text-[11px]" : "rounded-lg border-border", small ? "text-[10px]" : roomy ? "text-xs" : "text-[11px]")}>
+      <div className={cn("flex items-start justify-between gap-4 p-5", roomy && "p-7")} style={head}>
+        <div><p className={cn("font-bold", small ? "text-sm" : "text-lg")}>{gst ? (classic ? "Tax Invoice" : "TAX INVOICE") : "BILL"}</p><p className="opacity-70">{d.number || "—"} · {day(d.date)}{d.dueDate ? ` · Due ${day(d.dueDate)}` : ""}</p></div>
         <div className="flex flex-col items-end gap-1">
           {logoId && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -49,21 +54,22 @@ export function BillPaper({ d }: { d: PaperData }) {
           {gst && (d.placeOfSupply || d.poNo || d.vehicleNo || d.ewayBillNo) && <p className="text-muted">{[d.placeOfSupply && `Place of supply ${d.placeOfSupply}`, d.poNo && `PO ${d.poNo}`, d.vehicleNo && `Vehicle ${d.vehicleNo}`, d.ewayBillNo && `E-way ${d.ewayBillNo}`].filter(Boolean).join(" · ")}</p>}</div>
       </div>
       <table className="w-full">
-        <thead><tr className="text-left font-bold" style={t === "classic" ? { background: "#f1f5f9" } : { background: a, color: "#fff" }}>
-          <th className="px-5 py-1.5">Item</th>{gst && <th className="py-1.5 pr-2">HSN</th>}<th className="py-1.5 pr-2 text-right">Qty</th><th className="py-1.5 pr-2 text-right">Rate</th>{gst && <th className="py-1.5 pr-2 text-right">GST</th>}<th className="px-5 py-1.5 text-right">Amount</th>
+        <thead><tr className={cn("text-left font-bold", classic && "border-y border-slate-700")} style={classic ? undefined : { background: a, color: "#fff" }}>
+          <th className={cn("px-5", py, grid)}>Item</th>{gst && <th className={cn("pr-2", py, grid)}>HSN</th>}<th className={cn("pr-2 text-right", py, grid)}>Qty</th><th className={cn("pr-2 text-right", py, grid)}>Rate</th>{gst && <th className={cn("pr-2 text-right", py, grid)}>GST</th>}<th className={cn("px-5 text-right", py, grid)}>Amount</th>
         </tr></thead>
         <tbody>
           {d.lines.map((l, i) => (
-            <tr key={i} className="border-b border-border/70 align-top">
-              <td className="px-5 py-1.5">{l.description || <span className="text-muted">Item {i + 1}</span>}</td>{gst && <td className="py-1.5 pr-2 text-muted">{l.hsn}</td>}
-              <td className="py-1.5 pr-2 text-right tabular-nums">{l.qty} {l.unit}</td><td className="py-1.5 pr-2 text-right tabular-nums">{rs(l.rate)}</td>
-              {gst && <td className="py-1.5 pr-2 text-right text-muted">{l.gstRate != null ? `${l.gstRate}%` : "—"}</td>}<td className="px-5 py-1.5 text-right font-medium tabular-nums">{rs(lineAmt(l))}</td>
+            <tr key={i} className={cn("align-top", !classic && "border-b border-border/70")}>
+              <td className={cn("px-5", py, grid, classic && "font-semibold")}>{l.description || <span className="text-muted">Item {i + 1}</span>}</td>{gst && <td className={cn("pr-2 text-muted", py, grid)}>{l.hsn}</td>}
+              <td className={cn("pr-2 text-right tabular-nums", py, grid)}>{l.qty} {l.unit}</td><td className={cn("pr-2 text-right tabular-nums", py, grid)}>{rs(l.rate)}</td>
+              {gst && <td className={cn("pr-2 text-right text-muted", py, grid)}>{l.gstRate != null ? `${l.gstRate}%` : "—"}</td>}<td className={cn("px-5 text-right font-medium tabular-nums", py, grid)}>{rs(lineAmt(l))}</td>
             </tr>
           ))}
+          {classic && <tr style={{ height: 150 }}>{Array.from({ length: gst ? 6 : 4 }, (_, i) => <td key={i} className={grid} />)}</tr>}
           {d.extras.map((x, i) => <tr key={`x${i}`} className="border-b border-border/70"><td colSpan={gst ? 5 : 3} className="px-5 py-1.5 text-muted">{x.label}</td><td className="px-5 py-1.5 text-right tabular-nums">{rs(x.amount)}</td></tr>)}
         </tbody>
       </table>
-      <div className="flex justify-between gap-6 px-5 py-4">
+      <div className={cn("flex justify-between gap-6 px-5 py-4", classic && "border-t border-slate-700")}>
         <p className="max-w-[55%] text-muted">{T?.amountInWords}{d.notes && <><br />{d.notes}</>}</p>
         <div className="min-w-[45%] space-y-0.5 text-right">
           {T && <>

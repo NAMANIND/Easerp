@@ -7,7 +7,7 @@ export interface Settings {
   phone: string | null; email: string | null; bankDetails: string | null; upiId: string | null; logoId: string | null; signatureId: string | null;
   weekEndDay: number; hoursPerDay: number; overtimeMultiplier: string; defaultPayMode: "CASH" | "UPI" | "BANK" | "CHEQUE";
   defaultCreditDays: number; defaultTemplate: "classic" | "modern" | "compact"; accentColor: string; defaultTaxRate: string | null;
-  billTerms: string | null; billFooter: string | null; billDeclaration: string | null;
+  billTerms: string | null; billFooter: string | null; billDeclaration: string | null; showUpiQr: boolean;
 }
 export interface Numbering { id: string; key: "BILL" | "PAYSLIP"; prefix: string; next: number; padding: number; resetYearly: boolean }
 

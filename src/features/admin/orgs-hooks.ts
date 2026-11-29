@@ -6,7 +6,7 @@ import type { AuditRow, OrgRow } from "./types";
 export interface OrgSettingsFull {
   legalName: string | null; gstin: string | null; pan: string | null; stateCode: string | null; address: string | null; phone: string | null; email: string | null;
   bankDetails: string | null; upiId: string | null; weekEndDay: number; hoursPerDay: number; overtimeMultiplier: string; defaultPayMode: string;
-  defaultCreditDays: number; defaultTemplate: string; accentColor: string; defaultTaxRate: string | null; billTerms: string | null; billFooter: string | null; billDeclaration: string | null;
+  defaultCreditDays: number; defaultTemplate: string; accentColor: string; defaultTaxRate: string | null; billTerms: string | null; billFooter: string | null; billDeclaration: string | null; showUpiQr?: boolean;
 }
 export interface ClientFirm { id: string; name: string; slug: string; status: "ACTIVE" | "SUSPENDED" | "ARCHIVED"; isPrimary: boolean }
 export interface OrgDetail extends Omit<OrgRow, "_count" | "plan" | "client"> {

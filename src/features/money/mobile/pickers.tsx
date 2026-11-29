@@ -46,8 +46,8 @@ export function ContractPicker({ value, onChange, canCreate = true, dense, place
   const { can } = useMe();
   const { data, isLoading } = useContracts();
   const opts = data?.map((c) => ({ id: c.id, label: c.name }));
-  const create = useCreator("/api/v1/contracts", "contracts", "Contract", canCreate && can("money:add"));
-  return <Combobox value={value} label={opts?.find((o) => o.id === value)?.label ?? ""} options={opts} loading={isLoading} dense={dense} placeholder={placeholder ?? (create ? "Search or add a contract" : "Search contracts")} clearable onChange={(id) => onChange(id)} onCreate={create} />;
+  const create = useCreator("/api/v1/contracts", "contracts", "Project", canCreate && can("money:add"));
+  return <Combobox value={value} label={opts?.find((o) => o.id === value)?.label ?? ""} options={opts} loading={isLoading} dense={dense} placeholder={placeholder ?? (create ? "Search or add a project" : "Search projects")} clearable onChange={(id) => onChange(id)} onCreate={create} />;
 }
 
 const useWorkerList = (q: string) => useWorkers({ q, filter: "all" });

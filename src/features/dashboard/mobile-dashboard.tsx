@@ -1,4 +1,5 @@
 "use client";
+import { AttendanceGlance } from "@/features/payroll/attendance-glance";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
@@ -132,6 +133,8 @@ export function FullDashboard() {
       </div>
 
       <div className="space-y-2"><h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted">Where things stand</h2><Numbers all /></div>
+
+      <AttendanceGlance markHref="/payroll/mark" sheetHref="/payroll/sheet" />
 
       {attention.length > 0 && (
         <section className="space-y-2">

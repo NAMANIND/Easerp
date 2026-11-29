@@ -3,6 +3,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import type { TenantCtx } from "../../../auth/context";
 import { loadImageForPdf } from "../../attachments/service";
 import { getBill } from "../bills";
+import { qrPng, upiAmount, upiPayUrl } from "./upi";
 import { BillDocument, type CopyLabel, type PdfBill, type TemplateKey } from "./bill-document";
 
 export type CopyChoice = "none" | "original" | "duplicate" | "triplicate" | "all";
@@ -16,8 +17,14 @@ export async function renderBillPdf(ctx: TenantCtx, id: string, copy: CopyChoice
   const bill = b as unknown as Record<string, any>;
   // The logo and signature come from the bill's own frozen supplier block, so an old bill keeps its look.
   const [logo, signature] = await Promise.all([loadImageForPdf(ctx, bill.supplierSnapshot?.logoId), loadImageForPdf(ctx, bill.supplierSnapshot?.signatureId)]);
+  // Pay-by-UPI QR for what is still unpaid (the full total when nothing has been paid yet). None once the bill is paid.
+  const vpa = bill.supplierSnapshot?.upiId || settings?.upiId || "";
+  const due: bigint = bill.payment ? BigInt(bill.payment.outstanding) : BigInt(bill.total);
+  const upiUrl = settings?.showUpiQr !== false && bill.status === "ACTIVE" && vpa
+    ? upiPayUrl({ vpa, name: bill.supplierSnapshot?.name ?? "", paise: due, note: `Bill ${bill.number}` }) : null;
+  const upi = upiUrl ? { image: { data: await qrPng(upiUrl), format: "png" as const }, amount: upiAmount(due), vpa } : null;
   const data: PdfBill = {
-    logo, signature,
+    logo, signature, upi,
     number: bill.number, type: bill.type, date: new Date(bill.date).toISOString(), createdAt: bill.createdAt ? new Date(bill.createdAt).toISOString() : null, dueDate: bill.dueDate ? new Date(bill.dueDate).toISOString() : "", taxMode: bill.taxMode,
     templateKey: bill.templateKey as TemplateKey, accentColor: bill.accentColor, placeOfSupply: bill.placeOfSupply, reverseCharge: bill.reverseCharge,
     poNo: bill.poNo, vehicleNo: bill.vehicleNo, ewayBillNo: bill.ewayBillNo,

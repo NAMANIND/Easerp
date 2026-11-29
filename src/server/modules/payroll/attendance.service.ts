@@ -164,10 +164,20 @@ const auditWho = (ctx: TenantCtx) => ({ orgId: ctx.orgId, actorUserId: ctx.user.
 // ── monthly sheet (muster) ──────────────────────────────────────────────────
 export async function getSheet(ctx: TenantCtx, q: z.infer<typeof sheetQuery>) {
   await assertSiteAllowed(ctx, q.siteId);
-  const [y, m] = q.month.split("-").map(Number) as [number, number];
-  const from = new Date(Date.UTC(y, m - 1, 1));
-  const to = new Date(Date.UTC(y, m, 0));
-  if (Number.isNaN(+from)) throw invalidState("Bad month");
+  let from: Date, to: Date;
+  if (q.from && q.to) {
+    from = new Date(`${q.from}T00:00:00.000Z`);
+    to = new Date(`${q.to}T00:00:00.000Z`);
+  } else {
+    const [y, m] = q.month!.split("-").map(Number) as [number, number];
+    from = new Date(Date.UTC(y, m - 1, 1));
+    to = new Date(Date.UTC(y, m, 0));
+  }
+  if (Number.isNaN(+from) || Number.isNaN(+to)) throw invalidState("Bad date");
+  if (to < from) throw invalidState("The end date is before the start date");
+  const span = Math.round((+to - +from) / 86_400_000) + 1;
+  if (span > 62) throw invalidState("Pick a range of up to 62 days");
+  const dates = Array.from({ length: span }, (_, i) => new Date(+from + i * 86_400_000).toISOString().slice(0, 10));
   const rows = await ctx.db.attendance.findMany({
     where: { siteId: q.siteId, date: { gte: from, lte: to } },
     include: { worker: { select: { id: true, name: true } } },
@@ -191,7 +201,7 @@ export async function getSheet(ctx: TenantCtx, q: z.infer<typeof sheetQuery>) {
     if (!byWorker.has(a.workerId)) byWorker.set(a.workerId, { workerId: a.workerId, name: a.worker.name, days: {}, daysWorked: 0, earned: 0n });
   }
   const workers = [...byWorker.values()].sort((x, y) => x.name.localeCompare(y.name));
-  return { siteId: q.siteId, month: q.month, daysInMonth: to.getUTCDate(), workers };
+  return { siteId: q.siteId, month: q.month ?? null, from: dates[0]!, to: dates[dates.length - 1]!, dates, daysInMonth: dates.length, workers };
 }
 
 // ── one worker, one month (the worker's own calendar) ───────────────────────

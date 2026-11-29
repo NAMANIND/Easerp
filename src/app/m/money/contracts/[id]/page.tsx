@@ -26,7 +26,7 @@ export default function ContractPage({ params }: { params: Promise<{ id: string 
 
   return (
     <>
-      <AppBar back title={d?.contract.name ?? "Contract"} action={d && can("money:add") && <button onClick={() => setRenaming(true)} aria-label="Rename contract" className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Pencil size={20} /></button>} />
+      <AppBar back title={d?.contract.name ?? "Project"} action={d && can("money:add") && <button onClick={() => setRenaming(true)} aria-label="Rename project" className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Pencil size={20} /></button>} />
       {isLoading || !d ? <ListSkeleton rows={3} /> : (
         <main className="space-y-5 pb-8">
           <div className="space-y-3 px-5 text-center">
@@ -42,7 +42,7 @@ export default function ContractPage({ params }: { params: Promise<{ id: string 
           </div>
 
           <Section title={`Funds (${d.funds.length})`}>
-            {d.funds.length === 0 ? <Row chevron={false} title="No funds yet" subtitle="Tag a payment received to this contract" /> : d.funds.map((f) => (
+            {d.funds.length === 0 ? <Row chevron={false} title="No funds yet" subtitle="Tag a payment received to this project" /> : d.funds.map((f) => (
               <Row key={f.id} href={`/money/funds/${f.id}`} title={<span className={f.voided ? "text-muted line-through" : ""}>{f.name ?? fundTypeLabel(f.type)}</span>}
                 subtitle={<>{shortDate(f.date)} · received <Amount paise={f.amount} /></>}
                 trailing={<div><Amount paise={f.remaining} className="font-semibold" /><p className="text-xs text-muted">{f.finished ? "finished" : "left"}</p></div>} />
@@ -50,7 +50,7 @@ export default function ContractPage({ params }: { params: Promise<{ id: string 
           </Section>
 
           {d.funds.some((f) => !f.voided && !f.finished) && can("money:add") && !closed && (
-            <div className="px-4"><Button full variant="soft" onClick={() => openEntry({ fundTxnId: d.funds.find((f) => !f.voided && !f.finished)!.txnId })}>Spend from this contract</Button></div>
+            <div className="px-4"><Button full variant="soft" onClick={() => openEntry({ fundTxnId: d.funds.find((f) => !f.voided && !f.finished)!.txnId })}>Spend from this project</Button></div>
           )}
 
           {d.spentByCategory.length > 0 && (
@@ -75,8 +75,8 @@ export default function ContractPage({ params }: { params: Promise<{ id: string 
 
           {can("money:add") && (
             <div className="px-4"><Button full variant="outline" disabled={status.isPending}
-              onClick={() => status.mutate(closed ? "ACTIVE" : "CLOSED", { onSuccess: () => toast(closed ? "Contract reopened" : "Contract closed"), onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>
-              {closed ? "Reopen contract" : "Close contract"}
+              onClick={() => status.mutate(closed ? "ACTIVE" : "CLOSED", { onSuccess: () => toast(closed ? "Project reopened" : "Project closed"), onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>
+              {closed ? "Reopen project" : "Close project"}
             </Button></div>
           )}
         </main>

@@ -48,9 +48,9 @@ export default function MoneyReportPage() {
         <Ranking title="Paid to" rows={d?.byPayee} />
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Panel title="Contracts">
-          <DataTable rows={d?.contracts} loading={isLoading} empty="No contracts."
-            columns={[{ key: "n", header: "Contract", cell: (c) => <Link href={`/money/contracts/${c.id}`} className="font-medium text-brand">{c.name}</Link> }, { key: "r", header: "Received", align: "right", cell: (c) => <Amount paise={c.received} /> }, { key: "s", header: "Spent", align: "right", cell: (c) => <Amount paise={c.spent} className="text-muted" /> }, { key: "l", header: "Left", align: "right", cell: (c) => <Amount paise={c.left} className="font-semibold" /> }]} />
+        <Panel title="Projects">
+          <DataTable rows={d?.contracts} loading={isLoading} empty="No projects."
+            columns={[{ key: "n", header: "Project", cell: (c) => <Link href={`/money/contracts/${c.id}`} className="font-medium text-brand">{c.name}</Link> }, { key: "r", header: "Received", align: "right", cell: (c) => <Amount paise={c.received} /> }, { key: "s", header: "Spent", align: "right", cell: (c) => <Amount paise={c.spent} className="text-muted" /> }, { key: "l", header: "Left", align: "right", cell: (c) => <Amount paise={c.left} className="font-semibold" /> }]} />
         </Panel>
         <Panel title="Funds and where they went">
           <DataTable rows={d?.funds} loading={isLoading} empty="No funds."

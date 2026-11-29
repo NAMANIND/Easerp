@@ -35,7 +35,7 @@ export interface SiteOverview { siteId: string; siteName: string; assigned: numb
 export interface Overview { date: string; sites: SiteOverview[]; sitesDone: number; sitesTotal: number }
 
 export interface SheetData {
-  siteId: string; month: string; daysInMonth: number;
+  siteId: string; month: string | null; from: string; to: string; /** Every day shown, oldest first. */ dates: string[]; daysInMonth: number;
   workers: { workerId: string; name: string; days: Record<string, { status: AttendanceStatus; amount: string }>; daysWorked: number; earned: string }[];
 }
 

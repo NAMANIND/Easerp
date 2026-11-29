@@ -17,7 +17,7 @@ export function useLedger(id: string, range: { from?: string; to?: string } = {}
 }
 export const useWorkerMonth = (id: string, month: string) => useQuery({ queryKey: ["worker-month", id, month], queryFn: () => api.get<WorkerMonth>(`/api/v1/workers/${id}/attendance?month=${month}`) });
 export const useOverview = (date: string) => useQuery({ queryKey: ["overview", date], queryFn: () => api.get<Overview>(`/api/v1/attendance/overview?date=${date}`) });
-export const useSheet = (siteId: string | null, month: string) => useQuery({ queryKey: ["sheet", siteId, month], enabled: !!siteId, queryFn: () => api.get<SheetData>(`/api/v1/attendance/sheet?siteId=${siteId}&month=${month}`) });
+export const useSheet = (siteId: string | null, from: string, to: string) => useQuery({ queryKey: ["sheet", siteId, from, to], enabled: !!siteId && from <= to, placeholderData: keepPreviousData, queryFn: () => api.get<SheetData>(`/api/v1/attendance/sheet?siteId=${siteId}&from=${from}&to=${to}`) });
 export const useSlip = (id: string) => useQuery({ queryKey: ["slip", id], queryFn: () => api.get<Slip>(`/api/v1/payroll/payouts/${id}`) });
 export const usePayrollSummary = (from: string, to: string) => useQuery({ queryKey: ["payroll-summary", from, to], placeholderData: keepPreviousData, queryFn: () => api.get<SummaryReport>(`/api/v1/payroll/summary?from=${from}&to=${to}`) });
 export const useAttendanceDay = (siteId: string | null, date: string) =>

@@ -11,6 +11,7 @@ import { api, ApiError } from "@/shared/api-client";
 import { addDays, dayLabel, isoDate } from "@/shared/dates";
 import { toPaise } from "@/shared/money";
 import { DayPay } from "@/features/payroll/day-pay";
+import { DayHeader, SheetLegend, SheetRangePicker, STATUS_WORD, useSheetRange } from "@/features/payroll/sheet-range";
 import { useMe } from "@/shared/use-me";
 import { cn } from "@/ui/cn";
 import { Amount } from "@/ui/mobile/money";
@@ -28,11 +29,11 @@ interface Guest { workerId: string; name: string; cycle: PayCycle; rate: string;
 
 function Page() {
   const params = useSearchParams();
-  const [tab, setTab] = useState<"day" | "sheet">("day");
+  const [tab, setTab] = useState<"day" | "sheet">(params.get("tab") === "sheet" ? "sheet" : "day");
   return (
     <>
       <PageHeader title="Attendance" description="Mark who worked, site by site, or fix any day on the monthly sheet." />
-      <Tabs value={tab} onChange={setTab} tabs={[{ value: "day", label: "Day" }, { value: "sheet", label: "Month sheet" }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ value: "day", label: "Day" }, { value: "sheet", label: "Sheet (days at a glance)" }]} />
       <div className="mt-6">{tab === "day" ? <DayView presetSite={params.get("siteId")} /> : <MonthSheet />}</div>
     </>
   );
@@ -119,7 +120,7 @@ function DayView({ presetSite }: { presetSite: string | null }) {
                       <p className="text-xs text-muted capitalize">{w.cycle.toLowerCase()}{w.ratePerDay ? <> · <Amount paise={w.ratePerDay} /> /day</> : ""}{!w.assigned && guests.some((g) => g.workerId === w.workerId) ? " · for today" : ""}{w.doubleSiteWarning ? " · also marked at another site" : ""}</p></div></div></td>
                     <td className="px-3 py-2.5"><MarkSegment value={m} onChange={(v) => setEdits((e) => ({ ...e, [w.workerId]: v }))} label={`Attendance for ${w.name}`} /></td>
                     <td className="px-3 py-2.5">{m === "PRESENT" || m === "HALF" ? <Stepper value={otOf(w)} onChange={(v) => setOt((o) => ({ ...o, [w.workerId]: v }))} label="overtime" /> : <span className="text-muted">—</span>}</td>
-                    <td className="px-3 py-2.5">{(m === "PRESENT" || m === "HALF") && !guests.some((g) => g.workerId === w.workerId) ? <DayPay compact w={w} edit={payEdits[w.workerId]} canEdit={can("payroll:rates")} siteName={siteName} onEdit={(v) => setPayEdits((x) => { const n = { ...x }; if (v === undefined) delete n[w.workerId]; else n[w.workerId] = v; return n; })} /> : <span className="text-muted">—</span>}</td>
+                    <td className="px-3 py-2.5">{(m === "PRESENT" || m === "HALF") && !guests.some((g) => g.workerId === w.workerId) ? <DayPay compact half={m === "HALF"} w={w} edit={payEdits[w.workerId]} canEdit={can("payroll:rates")} siteName={siteName} onEdit={(v) => setPayEdits((x) => { const n = { ...x }; if (v === undefined) delete n[w.workerId]; else n[w.workerId] = v; return n; })} /> : <span className="text-muted">—</span>}</td>
                     <td className="px-3 py-2.5"><DInput value={noteOf(w)} onChange={(e) => setNotes((n) => ({ ...n, [w.workerId]: e.target.value }))} placeholder="Add a note" className="h-8 w-48 text-[13px]" aria-label={`Note for ${w.name}`} /></td>
                     <td className="px-5 py-2.5 text-right"><button aria-label={`Advance for ${w.name}`} title="Give advance" onClick={() => setAdvance({ workerId: w.workerId, name: w.name })} className="grid size-8 place-items-center rounded-md text-muted hover:bg-surface hover:text-brand"><HandCoins size={16} /></button></td>
                   </tr>
@@ -178,41 +179,36 @@ function GuestDialog({ siteName, existing, onAdd, onClose }: { siteName: string;
 
 // ── Month sheet ─────────────────────────────────────────────────────────────
 function MonthSheet() {
-  const today = isoDate();
+  const range = useSheetRange();
+  const today = range.today;
   const { data: sites } = useSites();
   const [pickedSite, setSite] = useState<string | null>(null);
-  const [month, setMonth] = useState(today.slice(0, 7));
   const [cell, setCell] = useState<{ workerId: string; name: string; date: string } | null>(null);
   const siteId = pickedSite ?? sites?.[0]?.id ?? null;
-  const { data, isLoading } = useSheet(siteId, month);
+  const { data, isLoading } = useSheet(siteId, range.from, range.to);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <DSelect value={siteId ?? ""} onChange={(e) => setSite(e.target.value)} className="w-52">{sites?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</DSelect>
-        <div className="flex items-center gap-2">
-          <button aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))} className="grid size-9 place-items-center rounded-lg border border-border hover:bg-surface"><ChevronLeft size={16} /></button>
-          <p className="min-w-36 text-center font-semibold">{monthLabel(month)}</p><DatePickButton type="month" value={month} max={today.slice(0, 7)} label="Pick a month" className="size-9 rounded-lg border border-border" onChange={setMonth} />
-          <button aria-label="Next month" disabled={month >= today.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))} className="grid size-9 place-items-center rounded-lg border border-border hover:bg-surface disabled:opacity-30"><ChevronRight size={16} /></button>
-        </div>
-        <p className="ml-auto text-xs text-muted">P present · H half day · A absent · click a cell to mark or fix that day</p>
+        <div className="min-w-0 flex-1"><SheetRangePicker range={range} /></div>
       </div>
+      <SheetLegend />
       <Panel>
         {isLoading || !data ? <div className="px-5 py-14 text-center text-sm text-muted">{sites?.length === 0 ? "No sites yet." : "Loading…"}</div> : data.workers.length === 0 ? <div className="px-5 py-14 text-center text-sm text-muted">No workers at this site.</div> : (
           <div className="overflow-x-auto">
             <table className="border-separate border-spacing-0 text-xs">
               <thead><tr>
                 <th className="sticky left-0 z-10 min-w-44 border-b border-border bg-surface px-5 py-2.5 text-left font-semibold text-muted">Worker</th>
-                {Array.from({ length: data.daysInMonth }, (_, i) => <th key={i} className="min-w-8 border-b border-border bg-surface px-0.5 py-2.5 font-semibold text-muted">{i + 1}</th>)}
-                <th className="min-w-14 border-b border-border bg-surface px-3 py-2.5 font-semibold text-muted">Days</th><th className="min-w-24 border-b border-border bg-surface px-4 py-2.5 text-right font-semibold text-muted">Earned</th>
+                {data.dates.map((iso, i) => <th key={iso} className="min-w-8 border-b border-border bg-surface px-0.5 py-1.5 font-semibold text-muted"><DayHeader iso={iso} first={i === 0} /></th>)}
+                <th className="min-w-14 border-b border-border bg-surface px-3 py-2.5 font-semibold text-muted">Days worked</th><th className="min-w-24 border-b border-border bg-surface px-4 py-2.5 text-right font-semibold text-muted">Earned</th>
               </tr></thead>
               <tbody>
                 {data.workers.map((w) => (
                   <tr key={w.workerId} className="hover:bg-surface/40">
                     <td className="sticky left-0 z-10 border-b border-border bg-bg px-5 py-1.5 text-sm font-medium">{w.name}</td>
-                    {Array.from({ length: data.daysInMonth }, (_, i) => {
-                      const iso = `${month}-${String(i + 1).padStart(2, "0")}`;
+                    {data.dates.map((iso) => {
                       const d = w.days[iso];
-                      return <td key={iso} className="border-b border-border p-0.5"><button aria-label={`${w.name} ${iso}`} onClick={() => setCell({ workerId: w.workerId, name: w.name, date: iso })} className={cn("grid size-7 place-items-center rounded-md font-bold transition hover:ring-2 hover:ring-brand/40", d ? TONE[d.status] : "text-border", iso > today && "opacity-40")}>{d ? LETTER[d.status] : "–"}</button></td>;
+                      return <td key={iso} className="border-b border-border p-0.5"><button aria-label={`${w.name} ${iso}${d ? ` ${STATUS_WORD[d.status]}` : " not marked"}`} onClick={() => setCell({ workerId: w.workerId, name: w.name, date: iso })} className={cn("grid size-7 place-items-center rounded-md font-bold transition hover:ring-2 hover:ring-brand/40", d ? TONE[d.status] : "text-border", iso > today && "opacity-40")}>{d ? LETTER[d.status] : "–"}</button></td>;
                     })}
                     <td className="border-b border-border px-3 text-center text-sm font-semibold tabular-nums">{w.daysWorked}</td>
                     <td className="border-b border-border px-4 text-right text-sm"><Amount paise={w.earned} className="font-medium" /></td>
@@ -223,7 +219,7 @@ function MonthSheet() {
           </div>
         )}
       </Panel>
-      {cell && siteId && <CellEditor key={`${cell.workerId}-${cell.date}`} siteId={siteId} siteName={sites?.find((s) => s.id === siteId)?.name ?? ""} cell={cell} month={month} onClose={() => setCell(null)} />}
+      {cell && siteId && <CellEditor key={`${cell.workerId}-${cell.date}`} siteId={siteId} siteName={sites?.find((s) => s.id === siteId)?.name ?? ""} cell={cell} month={cell.date.slice(0, 7)} onClose={() => setCell(null)} />}
     </div>
   );
 }

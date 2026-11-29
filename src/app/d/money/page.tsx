@@ -12,7 +12,7 @@ import { DataTable, PageHeader, Panel, StatCard } from "@/ui/desktop/page";
 const LINKS = [
   { href: "/money/txns", label: "Transactions", hint: "Search, filter, export", icon: Receipt },
   { href: "/money/funds", label: "Funds", hint: "Where each payment went", icon: PiggyBank },
-  { href: "/money/contracts", label: "Contracts", hint: "Group a job's money", icon: Briefcase },
+  { href: "/money/contracts", label: "Projects", hint: "Group a job's money", icon: Briefcase },
   { href: "/money/payables", label: "To pay", hint: "Credit purchases", icon: Receipt },
   { href: "/money/move", label: "Move cash", hint: "Cash ⇄ bank", icon: ArrowLeftRight },
   { href: "/money/report", label: "Report", hint: "Where money went", icon: BarChart3 },
