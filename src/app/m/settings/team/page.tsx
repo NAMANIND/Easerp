@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { useMembers, useRoles, useTeamMutation, type Member } from "@/features/team/hooks";
+import { ResetPasswordSheet } from "@/features/team/reset-password";
+import { useDeleteInvite, useMembers, useRoles, useTeamMutation, type Member } from "@/features/team/hooks";
 import { api, ApiError } from "@/shared/api-client";
 import { useMe } from "@/shared/use-me";
 import { AppBar } from "@/ui/mobile/app-bar";
@@ -14,6 +15,7 @@ import { Sheet } from "@/ui/primitives/sheet";
 
 /** Team: who can sign in, with which role. Invite by email or phone; the invite link is shown once. */
 export default function TeamPage() {
+  const del = useDeleteInvite();
   const { data, isLoading, error } = useMembers();
   const { data: me } = useMe();
   const [inviting, setInviting] = useState(false);
@@ -33,7 +35,7 @@ export default function TeamPage() {
             </Section>
             {!!data?.pendingInvites.length && (
               <Section title="Waiting to join">
-                {data.pendingInvites.map((i) => <Row key={i.id} chevron={false} title={i.email ?? i.phone ?? "Invite"} subtitle={`${i.role.name} · expires ${new Date(i.expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`} />)}
+                {data.pendingInvites.map((i) => <Row key={i.id} chevron={false} title={i.email ?? i.phone ?? "Invite"} subtitle={`${i.role.name} · expires ${new Date(i.expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`} trailing={<button onClick={() => del.mutate(i.id, { onSuccess: () => toast("Invite deleted"), onError: (e) => toast(e instanceof ApiError ? e.message : "Could not delete", { tone: "error" }) })} disabled={del.isPending} className="rounded-lg px-2 py-1 text-xs font-semibold text-danger active:bg-surface">Delete</button>} />)}
               </Section>
             )}
           </>
@@ -92,15 +94,20 @@ function MemberSheet({ member, onClose }: { member: Member; onClose: () => void 
   const { data: roles } = useRoles();
   const [roleId, setRoleId] = useState(member.role.id);
   const disabled = member.status === "DISABLED";
+  const [resetting, setResetting] = useState(false);
   const m = useTeamMutation((patch: { roleId?: string; status?: "ACTIVE" | "DISABLED" }) => api.patch(`/api/v1/members/${member.id}`, patch));
   const go = (patch: { roleId?: string; status?: "ACTIVE" | "DISABLED" }, msg: string) => m.mutate(patch, { onSuccess: () => { toast(msg); onClose(); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) });
   return (
+    <>
     <Sheet open onClose={onClose} title={member.user.name}>
       <div className="space-y-5">
         <div><p className="mb-2 text-sm font-medium text-muted">Role</p><div className="flex flex-wrap gap-2">{roles?.map((r) => <Chip key={r.id} active={roleId === r.id} onClick={() => setRoleId(r.id)}>{r.name}</Chip>)}</div></div>
         <Button full size="lg" disabled={roleId === member.role.id || m.isPending} onClick={() => go({ roleId }, "Role changed")}>Save role</Button>
+        <Button full variant="outline" onClick={() => setResetting(true)}>Reset password</Button>
         <Button full variant={disabled ? "soft" : "outline"} disabled={m.isPending} onClick={() => go({ status: disabled ? "ACTIVE" : "DISABLED" }, disabled ? "Access restored" : "Access turned off")}>{disabled ? "Turn access back on" : "Turn off access"}</Button>
       </div>
     </Sheet>
+    {resetting && <ResetPasswordSheet name={member.user.name} onClose={() => setResetting(false)} run={(password) => api.post(`/api/v1/members/${member.id}/password`, { password })} />}
+    </>
   );
 }

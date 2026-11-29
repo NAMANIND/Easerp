@@ -7,6 +7,8 @@ import type { TenantCtx } from "../../auth/context";
 import { limiterKey, loginLimiter } from "../../http/rate-limit";
 import { AppError, forbidden, notFound } from "../../http/errors";
 import { verifySecondFactor } from "../platform-admins/mfa.service";
+import { normEmail, normPhone } from "@/shared/identity";
+import { identityMatch } from "../core/invites";
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
@@ -42,8 +44,8 @@ export async function tenantLogin(identifier: string, password: string, meta: { 
   const key = limiterKey("login", id, meta.ip);
   loginLimiter.assertAllowed(key);
   const user = await db.user.findFirst({
-    where: { OR: [{ email: id }, { phone: identifier.trim() }] },
-    include: { memberships: { where: { status: "ACTIVE", org: { status: "ACTIVE" } }, orderBy: { createdAt: "asc" } } },
+    where: { OR: [{ email: id }, { phone: identifier.trim() }, ...(normPhone(identifier) ? [{ phone: normPhone(identifier)! }] : [])] },
+    include: { memberships: { where: { status: "ACTIVE", org: { status: "ACTIVE" } }, orderBy: { createdAt: "asc" }, include: { org: { select: { name: true } } } } },
   });
   if (!user?.passwordHash || !user.active || !(await verifyPassword(user.passwordHash, password))) {
     loginLimiter.recordFailure(key);
@@ -53,11 +55,25 @@ export async function tenantLogin(identifier: string, password: string, meta: { 
   const first = user.memberships[0];
   if (!first) throw forbidden("This account has no active organization");
   await createSession({ kind: "TENANT", userId: user.id, activeOrgId: first.orgId, ...meta });
-  return { id: user.id, name: user.name, activeOrgId: first.orgId };
+  // One login can belong to several businesses: the sign-in page asks which one to open when there is more than one.
+  return { id: user.id, name: user.name, activeOrgId: first.orgId, orgs: user.memberships.map((m) => ({ id: m.orgId, name: m.org.name })) };
+}
+
+/** What an invite link is for, shown before the person signs in: which business, and whether they already have a login. */
+export async function inviteInfo(token: string, meta: { ip?: string | null }) {
+  const key = limiterKey("invite", "any", meta.ip);
+  loginLimiter.assertAllowed(key);
+  const invite = await db.invite.findUnique({ where: { token: hashToken(token) }, include: { org: { select: { name: true, status: true } }, role: { select: { name: true } } } });
+  if (!invite || invite.acceptedAt || invite.expiresAt < new Date() || invite.org.status !== "ACTIVE") {
+    loginLimiter.recordFailure(key);
+    throw notFound("Invite");
+  }
+  const existing = await db.user.findFirst({ where: { OR: identityMatch(normEmail(invite.email), normPhone(invite.phone)).concat(invite.email ? [{ email: invite.email }] : [], invite.phone ? [{ phone: invite.phone }] : []) }, select: { passwordHash: true, name: true } });
+  return { business: invite.org.name, role: invite.role.name, contact: invite.email ?? invite.phone, existingAccount: !!existing?.passwordHash, existingName: existing?.name ?? null };
 }
 
 export async function acceptInvite(
-  input: { token: string; name: string; password: string },
+  input: { token: string; name?: string; password: string },
   meta: { ip?: string | null; userAgent?: string | null },
 ) {
   // Tokens differ on every guess, so limit by IP alone.
@@ -74,16 +90,25 @@ export async function acceptInvite(
     let user = await tx.user.findFirst({
       where: { OR: [...(invite.email ? [{ email: invite.email }] : []), ...(invite.phone ? [{ phone: invite.phone }] : [])] },
     });
-    if (!user) {
+    if (user?.passwordHash) {
+      // Already has a login (from another business): one identity, one password. They prove it is them; nothing is overwritten.
+      if (!user.active || !(await verifyPassword(user.passwordHash, input.password))) {
+        loginLimiter.recordFailure(key);
+        throw new AppError("VALIDATION", "That is not the password of your existing account", { password: "Use the password you already have" });
+      }
+    } else if (!user) {
+      if (input.password.length < 8) throw new AppError("VALIDATION", "At least 8 characters", { password: "At least 8 characters" });
+      if (!input.name?.trim()) throw new AppError("VALIDATION", "Enter your name", { name: "Required" });
       user = await tx.user.create({
         data: {
-          name: input.name,
+          name: input.name.trim(),
           email: invite.email,
           phone: invite.phone,
           passwordHash: await hashPassword(input.password),
         },
       });
-    } else if (!user.passwordHash) {
+    } else {
+      if (input.password.length < 8) throw new AppError("VALIDATION", "At least 8 characters", { password: "At least 8 characters" });
       user = await tx.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(input.password) } });
     }
     await tx.membership.upsert({

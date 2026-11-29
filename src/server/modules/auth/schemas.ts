@@ -13,8 +13,9 @@ export const tenantLoginBody = z.object({
 
 export const acceptInviteBody = z.object({
   token: z.string().min(10),
-  name: z.string().min(1).max(100),
-  password,
+  /** Needed only for a brand new account; someone who already has a login signs in with their existing password. */
+  name: z.string().max(100).optional(),
+  password: z.string().min(1).max(128),
 });
 
 export const switchOrgBody = z.object({ orgId: z.string().min(1) });

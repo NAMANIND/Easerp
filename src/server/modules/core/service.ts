@@ -4,9 +4,11 @@ import { audit } from "../../audit";
 import type { TenantCtx } from "../../auth/context";
 import { hashPassword } from "../../auth/password";
 import { db } from "../../db/client";
-import { conflict, invalidState, notFound } from "../../http/errors";
+import { conflict, forbidden, invalidState, notFound } from "../../http/errors";
 import { pageArgs, paginate } from "../../http/pagination";
+import { normEmail, normPhone } from "@/shared/identity";
 import { hashToken } from "../auth/service";
+import { assertNotAlreadyInvited, identityMatch } from "./invites";
 import { normalizeSettingsPatch } from "./settings.normalize";
 import type { OrgSettingsPatch } from "./settings.schemas";
 import type { createInviteBody, createRoleBody, createSiteBody, listSitesQuery, updateMemberBody, updateRoleBody, updateSiteBody } from "./schemas";
@@ -134,12 +136,12 @@ export async function createInvite(ctx: TenantCtx, input: z.infer<typeof createI
     const used = (await ctx.db.membership.count({ where: { status: { not: "DISABLED" } } })) + (await ctx.db.invite.count({ where: { acceptedAt: null, expiresAt: { gt: new Date() } } }));
     if (used >= max) throw invalidState(`Your plan allows ${max} users`);
   }
+  const email = normEmail(input.email);
+  const phone = normPhone(input.phone);
+  await assertNotAlreadyInvited(ctx.orgId, { email, phone });
   if (input.password) {
     // Create their login now (no link). A person who already has a login elsewhere is just added here, password unchanged.
-    const email = input.email?.toLowerCase() ?? null;
-    const phone = input.phone ?? null;
-    const found = await db.user.findFirst({ where: { OR: [...(email ? [{ email }] : []), ...(phone ? [{ phone }] : [])] } });
-    if (found && (await ctx.db.membership.findFirst({ where: { userId: found.id } }))) throw conflict("That person is already on your team");
+    const found = await db.user.findFirst({ where: { OR: identityMatch(email, phone) } });
     const user = found ?? (await db.user.create({ data: { name: input.name!.trim(), email, phone, passwordHash: await hashPassword(input.password) } }));
     await ctx.db.membership.create({ data: { userId: user.id, roleId: input.roleId, status: "ACTIVE" } as never });
     await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "member.create", entityType: "user", entityId: user.id, after: { email, phone, roleId: input.roleId, loginCreated: !found } });
@@ -147,10 +149,37 @@ export async function createInvite(ctx: TenantCtx, input: z.infer<typeof createI
   }
   const raw = randomBytes(24).toString("base64url");
   await ctx.db.invite.create({
-    data: { email: input.email?.toLowerCase() ?? null, phone: input.phone ?? null, roleId: input.roleId, token: hashToken(raw), expiresAt: new Date(Date.now() + 7 * 86_400_000), invitedById: ctx.user.id } as never,
+    data: { email, phone, roleId: input.roleId, token: hashToken(raw), expiresAt: new Date(Date.now() + 7 * 86_400_000), invitedById: ctx.user.id } as never,
   });
   await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "invite.create", entityType: "invite", after: { email: input.email, phone: input.phone, roleId: input.roleId } });
   return { created: false as const, existing: false, token: raw, url: `/accept-invite?token=${raw}`, expiresInDays: 7 };
+}
+
+/** Delete an invite that has not been used yet; its link stops working at once. */
+export async function revokeInvite(ctx: TenantCtx, id: string) {
+  const inv = await ctx.db.invite.findFirst({ where: { id, acceptedAt: null } });
+  if (!inv) throw notFound("Invite");
+  await ctx.db.invite.delete({ where: { id } });
+  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "invite.delete", entityType: "invite", entityId: id, before: { email: inv.email, phone: inv.phone } });
+  return { ok: true as const };
+}
+
+/**
+ * Set a new password for a person on your team who forgot theirs, and sign them out everywhere.
+ * One login works in every business, so this is only allowed when this is the person's ONLY business: otherwise an owner
+ * here could take over their access to someone else's business. Those people reset it through Easerp support.
+ */
+export async function resetMemberPassword(ctx: TenantCtx, membershipId: string, password: string) {
+  const m = await ctx.db.membership.findFirst({ where: { id: membershipId }, include: { user: { select: { id: true, name: true, platformAdmin: { select: { id: true } } } } } });
+  if (!m) throw notFound("Member");
+  if (m.userId === ctx.user.id) throw invalidState("Use Change password for your own login");
+  if (m.user.platformAdmin) throw forbidden("That login belongs to Easerp staff");
+  const elsewhere = await db.membership.count({ where: { userId: m.userId, orgId: { not: ctx.orgId } } });
+  if (elsewhere > 0) throw forbidden(`${m.user.name} also belongs to another business, so only they or Easerp support can change their password`);
+  await db.user.update({ where: { id: m.userId }, data: { passwordHash: await hashPassword(password) } });
+  await db.session.deleteMany({ where: { userId: m.userId } });
+  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "member.password_reset", entityType: "user", entityId: m.userId });
+  return { ok: true as const };
 }
 
 // ── numbering ───────────────────────────────────────────────────────────────

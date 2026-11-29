@@ -1,3 +1,5 @@
+import { normEmail, normPhone } from "@/shared/identity";
+import { identityMatch } from "../core/invites";
 import { randomBytes } from "node:crypto";
 import type { ModuleKey, Prisma } from "@prisma/client";
 import type { z } from "zod";
@@ -6,7 +8,7 @@ import { audit } from "../../audit";
 import type { AdminCtx } from "../../auth/context";
 import { hashPassword } from "../../auth/password";
 import { createSession } from "../../auth/session";
-import { conflict, invalidState, notFound } from "../../http/errors";
+import { conflict, forbidden, invalidState, notFound } from "../../http/errors";
 import { pageArgs, paginate } from "../../http/pagination";
 import { ALL_MODULES } from "../core/org-defaults";
 import { assertRoomForFirm, createFirmRow, primaryDefaults } from "../firms/core";
@@ -81,9 +83,9 @@ export async function createOrg(ctx: AdminCtx, input: z.infer<typeof createOrgBo
     const { org: created, ownerRoleId } = await createFirmRow(tx, { clientId, name: input.name, slug, isPrimary, planId, modules, profile: profile as Prisma.OrgSettingsUncheckedCreateInput | undefined });
     if (input.owner.password) {
       // Create the owner's login now. If that person already has one (an owner of another firm), just add them here.
-      const email = input.owner.email?.toLowerCase() ?? null;
-      const phone = input.owner.phone ?? null;
-      const found = await tx.user.findFirst({ where: { OR: [...(email ? [{ email }] : []), ...(phone ? [{ phone }] : [])] } });
+      const email = normEmail(input.owner.email);
+      const phone = normPhone(input.owner.phone);
+      const found = await tx.user.findFirst({ where: { OR: identityMatch(email, phone) } });
       ownerExisting = !!found;
       const user = found ?? (await tx.user.create({ data: { name: input.owner.name, email, phone, passwordHash: await hashPassword(input.owner.password) } }));
       await tx.membership.create({ data: { orgId: created.id, userId: user.id, roleId: ownerRoleId, status: "ACTIVE" } });
@@ -91,8 +93,8 @@ export async function createOrg(ctx: AdminCtx, input: z.infer<typeof createOrgBo
       await tx.invite.create({
         data: {
           orgId: created.id,
-          email: input.owner.email?.toLowerCase() ?? null,
-          phone: input.owner.phone ?? null,
+          email: normEmail(input.owner.email),
+          phone: normPhone(input.owner.phone),
           roleId: ownerRoleId,
           token: hashToken(rawToken),
           expiresAt: new Date(Date.now() + INVITE_DAYS * 86_400_000),
@@ -173,12 +175,15 @@ export async function resendOwnerInvite(ctx: AdminCtx, id: string, target: { ema
   const org = await getOrg(id);
   const owner = await db.role.findFirst({ where: { orgId: id, name: "Owner" } });
   if (!owner) throw invalidState("Organization has no Owner role");
+  const email = normEmail(target.email), phone = normPhone(target.phone);
+  // "Send again" replaces the invite that is still waiting for this person, so there is only ever one.
+  await db.invite.deleteMany({ where: { orgId: id, acceptedAt: null, OR: identityMatch(email, phone) } });
   const rawToken = randomBytes(24).toString("base64url");
   await db.invite.create({
     data: {
       orgId: org.id,
-      email: target.email?.toLowerCase() ?? null,
-      phone: target.phone ?? null,
+      email,
+      phone,
       roleId: owner.id,
       token: hashToken(rawToken),
       expiresAt: new Date(Date.now() + INVITE_DAYS * 86_400_000),
@@ -218,4 +223,24 @@ export async function restoreOrg(ctx: AdminCtx, id: string, reason: string) {
   const org = await getOrg(id);
   if (org.status !== "ARCHIVED") throw invalidState("Only an archived organization can be restored");
   return setOrgStatus(ctx, id, "ACTIVE", reason, "org.restore");
+}
+
+/** Super Admin: delete an unused invite. */
+export async function revokeOrgInvite(ctx: AdminCtx, orgId: string, inviteId: string) {
+  const inv = await db.invite.findFirst({ where: { id: inviteId, orgId, acceptedAt: null } });
+  if (!inv) throw notFound("Invite");
+  await db.invite.delete({ where: { id: inviteId } });
+  await audit({ orgId, actorUserId: ctx.user.id, actorIsAdmin: true, action: "invite.delete", entityType: "invite", entityId: inviteId, before: { email: inv.email, phone: inv.phone } });
+  return { ok: true as const };
+}
+
+/** Super Admin: set a new password for anyone in this business (they have no other way back in), signing them out everywhere. */
+export async function resetOrgUserPassword(ctx: AdminCtx, orgId: string, userId: string, password: string) {
+  const m = await db.membership.findUnique({ where: { orgId_userId: { orgId, userId } }, include: { user: { select: { platformAdmin: { select: { id: true } } } } } });
+  if (!m) throw notFound("Member");
+  if (m.user.platformAdmin) throw forbidden("Staff passwords are changed from the staff screen");
+  await db.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(password) } });
+  await db.session.deleteMany({ where: { userId } });
+  await audit({ orgId, actorUserId: ctx.user.id, actorIsAdmin: true, action: "member.password_reset", entityType: "user", entityId: userId });
+  return { ok: true as const };
 }

@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { Copy, UserPlus } from "lucide-react";
-import { useMembers, useRoles, useTeamMutation, type Member } from "@/features/team/hooks";
+import { ResetPasswordDialog } from "@/features/team/reset-password";
+import { useDeleteInvite, useMembers, useRoles, useTeamMutation, type Member } from "@/features/team/hooks";
 import { api, errText } from "@/features/settings/desktop/kit";
 import { ApiError } from "@/shared/api-client";
 import { shortDate } from "@/shared/dates";
@@ -16,6 +17,8 @@ export default function TeamSettings() {
   const { data: roles } = useRoles();
   const { data: me } = useMe();
   const [inviting, setInviting] = useState(false);
+  const [resetting, setResetting] = useState<Member | null>(null);
+  const del = useDeleteInvite();
   const denied = error instanceof ApiError && error.status === 403;
   const update = useTeamMutation((v: { id: string; roleId?: string; status?: "ACTIVE" | "DISABLED" }) => api.patch(`/api/v1/members/${v.id}`, { roleId: v.roleId, status: v.status }));
   const go = (v: { id: string; roleId?: string; status?: "ACTIVE" | "DISABLED" }, msg: string) => update.mutate(v, { onSuccess: () => toast(msg), onError: (e) => toast(errText(e), { tone: "error" }) });
@@ -33,7 +36,7 @@ export default function TeamSettings() {
               : <DSelect className="h-9 w-44" value={m.role.id} disabled={update.isPending} onChange={(e) => go({ id: m.id, roleId: e.target.value }, "Role changed")} aria-label={`Role for ${m.user.name}`}>{roles?.filter((r) => r.name !== "Owner").map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</DSelect> },
             { key: "s", header: "Access", cell: (m: Member) => <StatusPill status={m.status === "DISABLED" ? "DISABLED" : "ACTIVE"} /> },
             { key: "a", header: "", align: "right", cell: (m: Member) => m.user.id === me?.user.id ? null : (
-              <Button size="sm" variant="outline" disabled={update.isPending} onClick={() => go({ id: m.id, status: m.status === "DISABLED" ? "ACTIVE" : "DISABLED" }, m.status === "DISABLED" ? "Access restored" : "Access turned off")}>{m.status === "DISABLED" ? "Turn on" : "Turn off"}</Button>) },
+              <div className="flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => setResetting(m)}>Reset password</Button><Button size="sm" variant="outline" disabled={update.isPending} onClick={() => go({ id: m.id, status: m.status === "DISABLED" ? "ACTIVE" : "DISABLED" }, m.status === "DISABLED" ? "Access restored" : "Access turned off")}>{m.status === "DISABLED" ? "Turn on" : "Turn off"}</Button></div>) },
           ]} />
       </Panel>
       {!!data?.pendingInvites.length && (
@@ -42,10 +45,12 @@ export default function TeamSettings() {
             { key: "c", header: "Invited", cell: (i) => i.email ?? i.phone ?? "Invite" },
             { key: "r", header: "Role", cell: (i) => i.role.name },
             { key: "e", header: "Expires", cell: (i) => <span className="text-muted">{shortDate(i.expiresAt)}</span> },
+            { key: "d", header: "", align: "right", cell: (i) => <Button size="sm" variant="dangerOutline" disabled={del.isPending} onClick={() => del.mutate(i.id, { onSuccess: () => toast("Invite deleted"), onError: (e) => toast(errText(e), { tone: "error" }) })}>Delete</Button> },
           ]} />
         </Panel>
       )}
       {inviting && <InviteDialog onClose={() => setInviting(false)} />}
+      {resetting && <ResetPasswordDialog name={resetting.user.name} onClose={() => setResetting(null)} run={(password) => api.post(`/api/v1/members/${resetting.id}/password`, { password })} />}
     </>
   );
 }

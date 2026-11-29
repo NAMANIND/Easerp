@@ -27,3 +27,6 @@ export const createInviteBody = z
   })
   .refine((b) => b.email || b.phone, "Give an email or a phone")
   .refine((b) => !b.password || !!b.name?.trim(), { message: "Enter their name", path: ["name"] });
+
+/** A new password for a team member who forgot theirs. */
+export const resetMemberPasswordBody = z.object({ password });

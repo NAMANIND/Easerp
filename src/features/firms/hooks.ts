@@ -36,6 +36,7 @@ export const useCreateFirm = () => useFirmMutation((name: string) => api.post<Fi
 export const useRenameFirm = (id: string) => useFirmMutation((name: string) => api.patch(`/api/v1/firms/${id}`, { name }));
 export const useAddFirmMember = (firmId: string) => useFirmMutation((b: { userId: string; roleId: string }) => api.post(`/api/v1/firms/${firmId}/members`, b));
 export const useUpdateFirmMember = (firmId: string) => useFirmMutation((b: { memberId: string; roleId?: string; status?: "ACTIVE" | "DISABLED" }) => api.patch(`/api/v1/firms/${firmId}/members/${b.memberId}`, { roleId: b.roleId, status: b.status }));
+export const useDeleteFirmInvite = (firmId: string) => useFirmMutation((inviteId: string) => api.delete(`/api/v1/firms/${firmId}/invites/${inviteId}`));
 export const useInviteToFirm = (firmId: string) => useFirmMutation((b: { email?: string; phone?: string; roleId: string }) => api.post<InviteResult>(`/api/v1/firms/${firmId}/invites`, b));
 
 /** "email or phone" typed into one box becomes the right field. */

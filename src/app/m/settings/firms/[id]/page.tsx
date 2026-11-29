@@ -1,7 +1,7 @@
 "use client";
 import { use, useState } from "react";
 import { Plus, UserPlus, Users } from "lucide-react";
-import { contactBody, errMsg, isDenied, useAddFirmMember, useClientPeople, useFirmTeam, useInviteToFirm, useUpdateFirmMember } from "@/features/firms/hooks";
+import { contactBody, errMsg, isDenied, useAddFirmMember, useClientPeople, useDeleteFirmInvite, useFirmTeam, useInviteToFirm, useUpdateFirmMember } from "@/features/firms/hooks";
 import type { FirmTeam, FirmTeamMember } from "@/features/firms/types";
 import { openShare } from "@/features/share/store";
 import { useMe } from "@/shared/use-me";
@@ -19,6 +19,7 @@ type Mode = null | "menu" | "existing" | "invite";
 export default function FirmTeamPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { data, isLoading, error } = useFirmTeam(id);
+  const delInvite = useDeleteFirmInvite(id);
   const { data: me } = useMe();
   const [mode, setMode] = useState<Mode>(null);
   const [editing, setEditing] = useState<FirmTeamMember | null>(null);
@@ -38,7 +39,7 @@ export default function FirmTeamPage({ params }: { params: Promise<{ id: string 
             </Section>
             {!!data.pendingInvites.length && (
               <Section title="Waiting to join">
-                {data.pendingInvites.map((i) => <Row key={i.id} chevron={false} title={i.email ?? i.phone ?? "Invite"} subtitle={`${i.role.name} · expires ${new Date(i.expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`} />)}
+                {data.pendingInvites.map((i) => <Row key={i.id} chevron={false} title={i.email ?? i.phone ?? "Invite"} subtitle={`${i.role.name} · expires ${new Date(i.expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`} trailing={<button onClick={() => delInvite.mutate(i.id, { onSuccess: () => toast("Invite deleted"), onError: (e) => toast(errMsg(e), { tone: "error" }) })} disabled={delInvite.isPending} className="rounded-lg px-2 py-1 text-xs font-semibold text-danger active:bg-surface">Delete</button>} />)}
               </Section>
             )}
           </>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { ChevronLeft, UserPlus, Users } from "lucide-react";
 import { AddExistingDialog, InviteToFirmDialog } from "@/features/firms/desktop/dialogs";
-import { errMsg, isDenied, useFirmTeam, useUpdateFirmMember } from "@/features/firms/hooks";
+import { errMsg, isDenied, useDeleteFirmInvite, useFirmTeam, useUpdateFirmMember } from "@/features/firms/hooks";
 import type { FirmTeamMember } from "@/features/firms/types";
 import { shortDate } from "@/shared/dates";
 import { useMe } from "@/shared/use-me";
@@ -16,6 +16,7 @@ import { Button } from "@/ui/primitives/button";
 export default function FirmTeamPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { data, isLoading, error } = useFirmTeam(id);
+  const delInvite = useDeleteFirmInvite(id);
   const { data: me } = useMe();
   const update = useUpdateFirmMember(id);
   const [dialog, setDialog] = useState<null | "existing" | "invite">(null);
@@ -51,6 +52,7 @@ export default function FirmTeamPage({ params }: { params: Promise<{ id: string 
             { key: "c", header: "Invited", cell: (i) => i.email ?? i.phone ?? "Invite" },
             { key: "r", header: "Role", cell: (i) => i.role.name },
             { key: "e", header: "Expires", cell: (i) => <span className="text-muted">{shortDate(i.expiresAt)}</span> },
+            { key: "d", header: "", align: "right", cell: (i) => <Button size="sm" variant="dangerOutline" disabled={delInvite.isPending} onClick={() => delInvite.mutate(i.id, { onSuccess: () => toast("Invite deleted"), onError: (e) => toast(errMsg(e), { tone: "error" }) })}>Delete</Button> },
           ]} />
         </Panel>
       )}

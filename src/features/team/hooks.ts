@@ -9,6 +9,8 @@ export interface PendingInvite { id: string; email: string | null; phone: string
 export const useRoles = () => useQuery({ queryKey: ["roles"], queryFn: () => api.get<Role[]>("/api/v1/roles") });
 export const useMembers = () => useQuery({ queryKey: ["members"], queryFn: () => api.get<{ members: Member[]; pendingInvites: PendingInvite[] }>("/api/v1/members") });
 
+export const useDeleteInvite = () => useTeamMutation((id: string) => api.delete(`/api/v1/invites/${id}`));
+
 export function useTeamMutation<TBody, TOut = unknown>(run: (b: TBody) => Promise<TOut>) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: run, onSuccess: () => { for (const k of ["members", "roles"]) qc.invalidateQueries({ queryKey: [k] }); } });

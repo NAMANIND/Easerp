@@ -8,12 +8,15 @@ import { DField, DInput } from "@/ui/desktop/controls";
 import { InviteLink } from "@/ui/admin/invite-link";
 import { DataTable, Modal, Panel, StatusPill, relTime } from "@/ui/desktop/page";
 import { toast } from "@/ui/mobile/toast";
+import { ResetPasswordDialog } from "@/features/team/reset-password";
 
 export function UsersTab({ org }: { org: OrgDetail }) {
   const { data, isLoading } = useOrgMembers(org.id);
   const [open, setOpen] = useState(false);
   const [contact, setContact] = useState("");
   const [invite, setInvite] = useState<OwnerInvite | null>(null);
+  const [resetting, setResetting] = useState<{ id: string; name: string } | null>(null);
+  const del = useOrgMutation((inviteId: string) => api.delete(`/api/admin/orgs/${org.id}/invites/${inviteId}`));
   const isEmail = contact.includes("@");
   const m = useOrgMutation(() => api.post<OwnerInvite>(`/api/admin/orgs/${org.id}/invites`, isEmail ? { email: contact.trim() } : { phone: contact.trim() }));
   const close = () => { setOpen(false); setContact(""); setInvite(null); };
@@ -26,6 +29,7 @@ export function UsersTab({ org }: { org: OrgDetail }) {
             { key: "contact", header: "Contact", cell: (x) => <span className="text-muted">{x.user.email ?? x.user.phone}</span> },
             { key: "role", header: "Role", cell: (x) => x.role.name },
             { key: "status", header: "Status", cell: (x) => <StatusPill status={x.status} /> },
+            { key: "pw", header: "", align: "right", cell: (x) => <Button size="sm" variant="outline" onClick={() => setResetting({ id: x.user.id, name: x.user.name })}>Reset password</Button> },
           ]} />
       </Panel>
       {!!data?.pendingInvites.length && (
@@ -34,9 +38,11 @@ export function UsersTab({ org }: { org: OrgDetail }) {
             { key: "to", header: "Invited", cell: (i) => i.email ?? i.phone },
             { key: "role", header: "Role", cell: (i) => i.role.name },
             { key: "exp", header: "Expires", cell: (i) => <span className="text-muted">{relTime(i.expiresAt)}</span> },
+            { key: "d", header: "", align: "right", cell: (i) => <Button size="sm" variant="dangerOutline" disabled={del.isPending} onClick={() => del.mutate(i.id, { onSuccess: () => toast("Invite deleted"), onError: (e) => toast(e instanceof ApiError ? e.message : "Could not delete", { tone: "error" }) })}>Delete</Button> },
           ]} />
         </Panel>
       )}
+      {resetting && <ResetPasswordDialog name={resetting.name} onClose={() => setResetting(null)} run={(password) => api.post(`/api/admin/orgs/${org.id}/members/${resetting.id}/password`, { password })} />}
       <Modal open={open} onClose={close} title="Issue an Owner invite" width="max-w-md">
         {invite ? (
           <div className="space-y-4"><InviteLink url={invite.url} expiresInDays={invite.expiresInDays} who={contact} /><div className="flex justify-end"><Button size="sm" onClick={close}>Done</Button></div></div>

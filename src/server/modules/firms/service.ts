@@ -5,7 +5,9 @@ import type { TenantCtx } from "../../auth/context";
 import { db } from "../../db/client";
 import { AppError, forbidden, invalidState, notFound } from "../../http/errors";
 import { firmLimit } from "@/shared/firms";
+import { normEmail, normPhone } from "@/shared/identity";
 import { hashToken } from "../auth/service";
+import { assertNotAlreadyInvited } from "../core/invites";
 import { assertRoomForFirm, countFirms, createFirmRow, primaryDefaults } from "./core";
 import type { addFirmMemberBody, createFirmBody, inviteToFirmBody, renameFirmBody, updateFirmMemberBody } from "./schemas";
 
@@ -169,10 +171,23 @@ export async function inviteToFirm(ctx: TenantCtx, firmId: string, input: z.infe
   await firmOfClient(ctx, firmId);
   if (!(await db.role.findFirst({ where: { id: input.roleId, orgId: firmId } }))) throw notFound("Role");
   await assertUserRoom(firmId);
+  const email = normEmail(input.email), phone = normPhone(input.phone);
+  await assertNotAlreadyInvited(firmId, { email, phone });
   const raw = randomBytes(24).toString("base64url");
   await db.invite.create({
-    data: { orgId: firmId, email: input.email?.toLowerCase() ?? null, phone: input.phone ?? null, roleId: input.roleId, token: hashToken(raw), expiresAt: new Date(Date.now() + 7 * 86_400_000), invitedById: ctx.user.id },
+    data: { orgId: firmId, email, phone, roleId: input.roleId, token: hashToken(raw), expiresAt: new Date(Date.now() + 7 * 86_400_000), invitedById: ctx.user.id },
   });
   await audit({ orgId: firmId, ...actor(ctx), action: "invite.create", entityType: "invite", after: { email: input.email, phone: input.phone, roleId: input.roleId } });
   return { token: raw, url: `/accept-invite?token=${raw}`, expiresInDays: 7 };
+}
+
+/** Delete an unused invite of one of the client's firms. */
+export async function revokeFirmInvite(ctx: TenantCtx, firmId: string, inviteId: string) {
+  await requireClientAdmin(ctx);
+  await firmOfClient(ctx, firmId);
+  const inv = await db.invite.findFirst({ where: { id: inviteId, orgId: firmId, acceptedAt: null } });
+  if (!inv) throw notFound("Invite");
+  await db.invite.delete({ where: { id: inviteId } });
+  await audit({ orgId: firmId, ...actor(ctx), action: "invite.delete", entityType: "invite", entityId: inviteId, before: { email: inv.email, phone: inv.phone } });
+  return { ok: true as const };
 }
