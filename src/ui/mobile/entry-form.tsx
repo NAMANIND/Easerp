@@ -164,7 +164,7 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
           <DateChips value={date} onChange={setDate} />
           {outMode === "EXPENSE" && <div><Label>Site (optional)</Label><SitePicker value={siteId} onChange={setSiteId} /></div>}
           <Input placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
-          {outMode === "EXPENSE" && <PhotoField purpose="expense" label="Bill photo (optional)" hint="Keep a picture of the bill with this expense." value={billPhoto} onChange={setBillPhoto} />}
+          {outMode === "EXPENSE" && <PhotoField purpose="expense" label="Attachment (optional)" hint="Add a photo, PDF or Word file, like the bill." value={billPhoto} onChange={setBillPhoto} />}
         </>
       )}
 
@@ -195,7 +195,7 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
           <DateChips value={date} onChange={setDate} />
           <Input placeholder="Reference: cheque no. or UTR (optional)" value={reference} onChange={(e) => setReference(e.target.value)} />
           <Input placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
-          {!isCustomer && <PhotoField purpose="receipt" label="Photo or document (optional)" hint="Keep a picture of the cheque, receipt or letter with this money." value={inPhoto} onChange={setInPhoto} />}
+          {!isCustomer && <PhotoField purpose="receipt" label="Attachment (optional)" hint="Add a photo, PDF or Word file, like the cheque or receipt." value={inPhoto} onChange={setInPhoto} />}
         </>
       )}
 

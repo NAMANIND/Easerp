@@ -113,8 +113,8 @@ function Form() {
         </div>
 
         <aside className="space-y-5 lg:sticky lg:top-20 lg:self-start">
-          {!photosHidden("challan") && <Panel title="Photo of the paper bill">
-            <div className="p-5"><PhotoField variant="desktop" purpose="challan" label="Attach a photo or PDF" hint="Optional. Opens full size from the challan later." value={photo} onChange={setPhoto} /></div>
+          {!photosHidden("challan") && <Panel title="Attachment">
+            <div className="p-5"><PhotoField variant="desktop" purpose="challan" label="Attach a photo, PDF or Word file" hint="Optional. Opens full size from the challan later." value={photo} onChange={setPhoto} /></div>
           </Panel>}
           <Panel title="Options">
             <div className="space-y-4 p-5">

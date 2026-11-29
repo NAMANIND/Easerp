@@ -35,7 +35,7 @@ function Lightbox({ id, alt, onClose }: { id: string; alt: string; onClose: () =
  * A stored file shown as a small picture. Tapping it opens the full image. A PDF or Word file (which the browser cannot show as
  * a picture) falls back to a "Open file" tile that opens the file in a new tab.
  */
-export function AttachmentThumb({ id, alt = "Attached photo", className }: { id: string; alt?: string; className?: string }) {
+export function AttachmentThumb({ id, alt = "Attachment", className }: { id: string; alt?: string; className?: string }) {
   const [open, setOpen] = useState(false);
   const [notImage, setNotImage] = useState(false);
 

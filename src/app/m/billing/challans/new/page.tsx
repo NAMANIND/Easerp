@@ -127,7 +127,7 @@ function Flow() {
           </div>
         )}
 
-        <PhotoField purpose="challan" label="Photo of the paper bill (optional)" hint="Take a picture of the paper challan, or choose one from your gallery." value={photo} onChange={setPhoto} />
+        <PhotoField purpose="challan" label="Attachment (optional)" hint="Add a photo, PDF or Word file, like the paper challan." value={photo} onChange={setPhoto} />
         <div className="divide-y divide-border rounded-card border border-border">
           <label className="flex items-center justify-between px-4 py-3"><span><span className="block font-medium">Paper only</span><span className="block text-xs text-muted">No formal bill will be made for this challan</span></span><input type="checkbox" checked={paperOnly} onChange={(e) => setPaperOnly(e.target.checked)} className="size-5 accent-[var(--color-brand)]" /></label>
           <label className="flex items-center justify-between px-4 py-3"><span><span className="block font-medium">Money received now</span><span className="block text-xs text-muted">Record a payment along with this challan</span></span><input type="checkbox" checked={received} onChange={(e) => setReceived(e.target.checked)} className="size-5 accent-[var(--color-brand)]" /></label>

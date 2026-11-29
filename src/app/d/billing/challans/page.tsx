@@ -59,7 +59,7 @@ export default function ChallansPage() {
               <tbody className="divide-y divide-border">{d.items.map((i) => <tr key={i.id}><td className="py-2">{i.name}</td><td className="py-2 text-right">{Number(i.qty)} {i.unit}</td><td className="py-2 text-right"><Amount paise={i.rate} /></td><td className="py-2 text-right font-medium"><Amount paise={i.amount} /></td></tr>)}</tbody></table>
             <p className="text-right text-lg font-bold"><Amount paise={d.total} /></p>
             {d.attachmentId && (
-              <div className="space-y-1.5"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Photo of the paper bill</p><AttachmentThumb id={d.attachmentId} alt="Paper challan" className="h-32 w-full max-w-[220px]" /></div>
+              <div className="space-y-1.5"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Attachment</p><AttachmentThumb id={d.attachmentId} alt="Attachment" className="h-32 w-full max-w-[220px]" /></div>
             )}
             {d.voidReason && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-danger">Deleted: {d.voidReason}</p>}
             <div className="flex justify-end gap-2">

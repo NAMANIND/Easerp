@@ -13,7 +13,7 @@ interface Props {
   purpose: UploadPurpose;
   label: string;
   hint?: string;
-  /** "phone": Camera + Gallery buttons. "desktop": one button and drag and drop. */
+  /** "phone": Camera + Files buttons. "desktop": one button and drag and drop. */
   variant?: "phone" | "desktop";
   disabled?: boolean;
 }
@@ -63,7 +63,7 @@ function PhotoFieldInner({ value, onChange, purpose, label, hint, variant = "pho
       ) : variant === "phone" ? (
         <div className="grid grid-cols-2 gap-2">
           <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => camera.current?.click()}>{busy ? <Loader2 size={18} className="animate-spin" /> : <Camera size={18} />}Camera</Button>
-          <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => picker.current?.click()}><ImagePlus size={18} />Gallery</Button>
+          <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => picker.current?.click()}><ImagePlus size={18} />Files</Button>
         </div>
       ) : (
         <div
