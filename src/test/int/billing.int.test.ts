@@ -4,6 +4,7 @@ import { db } from "@/server/db/client";
 import { gstinChecksumChar } from "@/shared/gst";
 import { createBill, getBill, previewBill, voidBill } from "@/server/modules/billing/bills";
 import { createCustomer } from "@/server/modules/billing/customers";
+import { renderBillPdf, renderDraftBillPdf } from "@/server/modules/billing/pdf/render";
 import { createBillBody, createCustomerBody, previewBillBody } from "@/server/modules/billing/schemas";
 import { errorOf, newAdmin, newOrg, parse } from "./kit";
 import { addBill, addChallan, addCustomer } from "./world";
@@ -150,6 +151,19 @@ describe("bill preview (nothing saved)", () => {
     expect(await db.bill.count({ where: { customerId: cust.id } })).toBe(0);
     const bill = await addBill(c, cust.id, { type: "SIMPLE", challanIds: [ch1.id, ch2.id] });
     expect(big(bill.total)).toBe(big(p.total));
+  });
+  it("draws a draft as a real PDF, saving nothing, for every template", async () => {
+    const c = await fresh();
+    const cust = await addCustomer(c);
+    for (const templateKey of ["classic", "modern", "compact"] as const) {
+      const { buffer } = await renderDraftBillPdf(c, parse(previewBillBody, { customerId: cust.id, type: "SIMPLE", templateKey, items: [{ description: "Sand", qty: "2", rate: "50000" }] }));
+      expect(buffer.subarray(0, 4).toString()).toBe("%PDF");
+      expect(buffer.length).toBeGreaterThan(2000);
+    }
+    expect(await db.bill.count({ where: { customerId: cust.id } })).toBe(0);
+    // the saved bill renders through the same path
+    const bill = await addBill(c, cust.id, { type: "SIMPLE", items: [{ description: "Sand", qty: "2", rate: "50000" }] });
+    expect((await renderBillPdf(c, bill.id)).buffer.subarray(0, 4).toString()).toBe("%PDF");
   });
   it("needs challans or items", async () => {
     const c = await fresh();

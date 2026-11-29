@@ -150,6 +150,9 @@ export const previewBillBody = billOptions
   })
   .refine((b) => b.challanIds?.length || b.items?.length, "Pick challans or add item lines");
 
+/** A draft rendered as the real PDF (the on-screen preview). `number` is the bill being edited, if any. */
+export const previewPdfBody = previewBillBody.and(z.object({ number: z.string().max(40).optional() }));
+
 // ── payments ────────────────────────────────────────────────────────────────
 export const createPaymentBody = z.object({
   customerId: z.string().min(1),

@@ -17,6 +17,8 @@ import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
 import { Chip } from "@/ui/primitives/chip";
 import { Field, Input } from "@/ui/primitives/input";
+import { Sheet } from "@/ui/primitives/sheet";
+import { PdfPreview } from "@/features/billing/pdf-preview";
 
 const GST = ["0", "5", "12", "18", "28"];
 const money = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && set(e.target.value);
@@ -65,11 +67,13 @@ function EditForm({ bill }: { bill: BillFull }) {
   const p = preview.data;
   const setLine = (i: number, patch: Partial<EditLine>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
-  const save = useBillingMutation(() => api.patch(`/api/v1/bills/${bill.id}`, {
-    number: number.trim() || undefined, date, dueDate, mergeItems: merge, notes: notes.trim() || null, terms: terms.trim() || null,
+  const fields = {
+    date, dueDate, mergeItems: merge, notes: notes.trim() || null, terms: terms.trim() || null,
     ...(gst ? { poNo: poNo.trim() || null, vehicleNo: vehicle.trim() || null, ewayBillNo: eway.trim() || null, reverseCharge: reverse, shipTo: shipToPayload(ship) } : {}),
     ...pricing,
-  }));
+  };
+  const save = useBillingMutation(() => api.patch(`/api/v1/bills/${bill.id}`, { number: number.trim() || undefined, ...fields }));
+  const [previewing, setPreviewing] = useState(false);
 
   return (
     <>
@@ -203,11 +207,15 @@ function EditForm({ bill }: { bill: BillFull }) {
             <p className="text-xs text-muted">{p.amountInWords}</p>
           </div>
         ) : <p className="text-center text-sm text-muted">{valid ? "Working out totals…" : "Add at least one item with a rate"}</p>}
+        <Button full variant="outline" disabled={!valid || !p} onClick={() => setPreviewing(true)}>Preview bill</Button>
         <Button full size="lg" disabled={!valid || !p || save.isPending || !number.trim() || !!shipProblem}
           onClick={() => save.mutate(undefined as never, { onSuccess: () => { toast("Bill saved"); router.replace(`/billing/bills/${bill.id}`); }, onError: (e) => toast(e instanceof ApiError ? (e.fields ? Object.values(e.fields)[0]! : e.message) : "Could not save", { tone: "error" }) })}>
           Save changes
         </Button>
       </div>
+      <Sheet open={previewing} onClose={() => setPreviewing(false)} title="Preview">
+        {previewing && <PdfPreview url="/api/v1/bills/preview-pdf" body={{ customerId: bill.customerId, type: bill.type, number: number.trim() || undefined, templateKey: bill.templateKey, accentColor: bill.accentColor, ...fields }} debounceMs={0} />}
+      </Sheet>
     </>
   );
 }

@@ -13,7 +13,8 @@ import { Badge, ListSkeleton, Row, Section } from "@/ui/mobile/list";
 import { Amount } from "@/ui/mobile/money";
 import { toast } from "@/ui/mobile/toast";
 import { BillActions } from "@/features/billing/mobile/bill-actions";
-import { BillPreview, type PreviewBill } from "@/features/billing/mobile/bill-preview";
+import { type PreviewBill } from "@/features/billing/mobile/bill-preview";
+import { PdfPreview } from "@/features/billing/pdf-preview";
 import { Button } from "@/ui/primitives/button";
 import { Field, Input } from "@/ui/primitives/input";
 import { Sheet } from "@/ui/primitives/sheet";
@@ -68,7 +69,7 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
               </div>
             </div>
           </Section>
-          <BillPreview bill={b} />
+          <div className="px-4"><PdfPreview url={`/api/v1/bills/${id}/pdf?copy=none&k=${b.templateKey}${b.accentColor}${b.total}${b.payment?.outstanding ?? ""}${b.status}`} /></div>
           <Section title="Items">
             {b.items.map((i) => <Row key={i.id} chevron={false} title={i.description} subtitle={<>{i.qty} {i.unit} × <Amount paise={i.rate} /></>} trailing={<Amount paise={i.amount} className="font-semibold" />} />)}
           </Section>

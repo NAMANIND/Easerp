@@ -4,7 +4,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HandCoins, Pencil } from "lucide-react";
-import { BillPaper, type PaperData } from "@/features/billing/desktop/bill-paper";
+import { PdfPreview } from "@/features/billing/pdf-preview";
 import { BillStatusPill, DesktopBillActions } from "@/features/billing/desktop/common";
 import { PaymentDialog } from "@/features/billing/desktop/payment-dialog";
 import { useBillingMutation } from "@/features/billing/hooks";
@@ -37,14 +37,6 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
 
   if (isLoading || !b) return <p className="py-24 text-center text-sm text-muted">Loading…</p>;
   const gst = b.type === "GST_INVOICE";
-  const paper: PaperData = {
-    type: b.type, number: b.number, date: b.date, dueDate: b.dueDate, templateKey: b.templateKey, accentColor: b.accentColor,
-    supplier: b.supplierSnapshot, buyer: b.buyerSnapshot, shipTo: (b as unknown as { shipToSnapshot?: PaperData["shipTo"] }).shipToSnapshot ?? null,
-    lines: b.items.map((i) => ({ description: i.description, hsn: i.hsn ?? "", qty: String(Number(i.qty)), unit: i.unit, rate: Number(i.rate) / 100, discountPct: i.discountPct ? Number(i.discountPct) : 0, gstRate: i.gstRate != null ? Number(i.gstRate) : null })),
-    extras: (b.extraCharges ?? []).map((x) => ({ label: x.label, amount: Number(x.amount) / 100 })),
-    totals: { taxMode: b.taxMode, discountAmt: b.discountAmt, taxableValue: b.taxableValue, cgst: b.cgst, sgst: b.sgst, igst: b.igst, roundOff: b.roundOff, total: b.total, amountInWords: b.amountInWords },
-    notes: b.notes ?? "", terms: b.terms ?? "", placeOfSupply: b.placeOfSupply, poNo: b.poNo ?? "", vehicleNo: b.vehicleNo ?? "", ewayBillNo: b.ewayBillNo ?? "",
-  };
   const owing = b.payment && BigInt(b.payment.outstanding) > 0n;
 
   return (
@@ -55,7 +47,7 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
           <Can p="billing:payment">{b.status === "ACTIVE" && owing && <Button size="sm" onClick={() => setPaying(true)}><HandCoins size={15} />Record payment</Button>}</Can>
         </>} />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className={b.status === "VOID" ? "opacity-60" : ""}><BillPaper d={paper} /></div>
+        <div className={b.status === "VOID" ? "opacity-60" : ""}><PdfPreview url={`/api/v1/bills/${id}/pdf?copy=none&k=${b.templateKey}${b.accentColor}${b.total}${b.payment?.outstanding ?? ""}${b.status}`} /></div>
         <aside className="space-y-5">
           <Panel title="Status">
             <div className="space-y-3 p-5 text-sm">

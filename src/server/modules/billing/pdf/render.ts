@@ -2,7 +2,9 @@ import { createElement } from "react";
 import { renderToBuffer } from "@react-pdf/renderer";
 import type { TenantCtx } from "../../../auth/context";
 import { loadImageForPdf } from "../../attachments/service";
-import { getBill } from "../bills";
+import { draftBill, getBill } from "../bills";
+import type { previewBillBody } from "../schemas";
+import type { z } from "zod";
 import { qrPng, upiAmount, upiPayUrl } from "./upi";
 import { BillDocument, type CopyLabel, type PdfBill, type TemplateKey } from "./bill-document";
 
@@ -14,7 +16,16 @@ const LABELS: Record<Exclude<CopyChoice, "none" | "all">, CopyLabel> = {
 /** Render a bill to a PDF buffer. `copy` prints one labelled copy, all three, or an unlabelled page. */
 export async function renderBillPdf(ctx: TenantCtx, id: string, copy: CopyChoice = "none") {
   const [b, settings] = await Promise.all([getBill(ctx, id), ctx.db.orgSettings.findFirst({})]);
-  const bill = b as unknown as Record<string, any>;
+  return renderPdf(ctx, b as unknown as Record<string, any>, settings, copy);
+}
+
+/** The same PDF for a bill that is still being written, so the on-screen preview is exactly what will print. */
+export async function renderDraftBillPdf(ctx: TenantCtx, input: z.infer<typeof previewBillBody> & { number?: string }, copy: CopyChoice = "none") {
+  const [b, settings] = await Promise.all([draftBill(ctx, input), ctx.db.orgSettings.findFirst({})]);
+  return renderPdf(ctx, b as unknown as Record<string, any>, settings, copy);
+}
+
+async function renderPdf(ctx: TenantCtx, bill: Record<string, any>, settings: { upiId: string | null; showUpiQr: boolean; billTerms: string | null; billFooter: string | null; billDeclaration: string | null } | null, copy: CopyChoice) {
   // The logo and signature come from the bill's own frozen supplier block, so an old bill keeps its look.
   const [logo, signature] = await Promise.all([loadImageForPdf(ctx, bill.supplierSnapshot?.logoId), loadImageForPdf(ctx, bill.supplierSnapshot?.signatureId)]);
   // Pay-by-UPI QR for what is still unpaid (the full total when nothing has been paid yet). None once the bill is paid.

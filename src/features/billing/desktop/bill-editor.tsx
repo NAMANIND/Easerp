@@ -17,7 +17,7 @@ import { Button } from "@/ui/primitives/button";
 import { useBillingMutation, useCatalog, useChallans, useLastRates } from "../hooks";
 import { blankLine, isValidLine, paiseToRupees, pricingBody, type DiscountMode, type EditExtra, type EditLine } from "../mobile/edit-helpers";
 import type { BillFull, BillPreviewResult } from "../types";
-import { BillPaper, type PaperData } from "./bill-paper";
+import { PdfPreview } from "../pdf-preview";
 import { CustomerPicker, useCustomerInfo, useDebounced } from "./common";
 
 const GST = ["", "0", "5", "12", "18", "28"];
@@ -120,17 +120,6 @@ export function BillEditor({ bill, presetCustomer, presetMode }: Props) {
     onSuccess: (b) => { if (editing) toast("Bill saved"); router.replace(`/billing/bills/${(b as { id: string }).id}`); },
     onError: (e) => toast(e instanceof ApiError ? (e.fields ? Object.values(e.fields)[0]! : e.message) : "Could not save", { tone: "error" }),
   });
-
-  const paper: PaperData = {
-    type, number: number || (editing ? bill!.number : "New bill"), date, dueDate: dueDate || undefined, templateKey: template, accentColor: accent,
-    supplier: { name: settings?.legalName || me?.org.name || "Your business", address: settings?.address, gstin: settings?.gstin },
-    buyer: customer ? { name: cDetail?.name ?? customer.name, address: cDetail?.address, gstin: cDetail?.gstin } : null,
-    shipTo: gst ? shipToPayload(ship) : null,
-    lines: lines.filter((l) => l.description || l.rate).map((l) => ({ description: l.description, hsn: l.hsn, qty: l.qty || "0", unit: l.unit.trim() || "pcs", rate: Number(l.rate || 0), discountPct: Number(l.discountPct || 0), gstRate: l.gstRate === "" ? null : Number(l.gstRate) })),
-    extras: extras.filter((x) => x.label && Number(x.amount) > 0).map((x) => ({ label: x.label, amount: Number(x.amount) })),
-    totals: p ? { taxMode: p.taxMode, discountAmt: p.discountAmt, taxableValue: p.taxableValue, cgst: p.cgst, sgst: p.sgst, igst: p.igst, roundOff: p.roundOff, total: p.total, amountInWords: p.amountInWords } : null,
-    notes, terms, placeOfSupply: place ? STATE_CODES[place] : undefined, poNo, vehicleNo: vehicle, ewayBillNo: eway,
-  };
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_460px]">
@@ -249,7 +238,9 @@ export function BillEditor({ bill, presetCustomer, presetMode }: Props) {
           <div className="inline-flex rounded-lg bg-surface p-0.5 text-sm font-medium">{TEMPLATES.map(([v, l]) => <button key={v} onClick={() => setTemplate(v)} className={`rounded-md px-3 py-1.5 ${template === v ? "bg-bg shadow-sm" : "text-muted"}`}>{l}</button>)}</div>
           <div className="flex gap-1.5" role="radiogroup" aria-label="Accent colour">{ACCENTS.map((c) => <button key={c} role="radio" aria-checked={accent === c} aria-label={c} onClick={() => setAccent(c)} className={`size-6 rounded-full ring-offset-2 ${accent === c ? "ring-2 ring-ink" : ""}`} style={{ background: c }} />)}</div>
         </div>
-        <BillPaper d={paper} />
+        {valid && customer?.id
+          ? <PdfPreview url="/api/v1/bills/preview-pdf" body={{ customerId: customer.id, type, ...(editing ? { number: number.trim() || undefined } : {}), ...body }} />
+          : <div className="grid aspect-[1/1.414] place-items-center rounded border border-dashed border-border bg-surface px-8 text-center text-sm text-muted">Choose a customer and add an item to see the bill exactly as it will print.</div>}
         {gst && p && <p className="rounded-lg bg-brand-soft px-3 py-2 text-xs font-medium text-brand">{p.rule}</p>}
         <div className="flex items-center justify-between rounded-xl border border-border bg-bg p-4">
           <div><p className="text-xs text-muted">Total</p><p className="text-2xl font-bold tabular-nums">{p ? `₹${(Number(p.total) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}` : "—"}</p></div>

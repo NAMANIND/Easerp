@@ -273,6 +273,41 @@ export async function previewBill(ctx: TenantCtx, input: z.infer<typeof previewB
   });
 }
 
+/**
+ * A not-yet-saved bill shaped like a saved one, so the PDF renderer can draw it. Same pricing as create/update; nothing is
+ * written. The number is the one being edited, or "Draft" for a new bill (the real number is only taken on save).
+ */
+export async function draftBill(ctx: TenantCtx, input: z.infer<typeof previewBillBody> & { number?: string }) {
+  return ctx.db.$transaction(async (tx) => {
+    const customer = await tx.customer.findFirst({ where: { id: input.customerId } });
+    if (!customer) throw notFound("Customer");
+    let lines = input.items;
+    if (!lines) {
+      const ids = [...new Set(input.challanIds ?? [])];
+      const challans = await tx.challan.findMany({ where: { id: { in: ids }, customerId: customer.id }, include: { items: { orderBy: { position: "asc" } } }, orderBy: { date: "asc" } });
+      if (challans.length !== ids.length) throw notFound("Challan");
+      lines = linesFromChallans(challans, input.mergeItems ?? true);
+    }
+    const settings = await tx.orgSettings.findFirstOrThrow({ select: { defaultCreditDays: true, defaultTemplate: true, accentColor: true } });
+    const date = input.date ?? utcToday();
+    const dueDate = input.dueDate ?? new Date(+date + (customer.creditDays ?? settings.defaultCreditDays) * DAY);
+    const p = await price(tx, ctx, {
+      type: input.type, customer, lines, placeOfSupply: input.placeOfSupply, discountPct: input.discountPct, discountAmt: input.discountAmt,
+      extraCharges: input.extraCharges, autoRoundOff: input.roundOff ?? true,
+    });
+    const c = p.computed;
+    return {
+      number: input.number ?? "Draft", type: input.type, date, createdAt: null, dueDate, status: "ACTIVE", payment: null,
+      taxMode: c.taxMode, templateKey: input.templateKey ?? settings.defaultTemplate, accentColor: input.accentColor ?? settings.accentColor,
+      placeOfSupply: p.placeOfSupply, reverseCharge: input.reverseCharge ?? false, poNo: input.poNo ?? null, vehicleNo: input.vehicleNo ?? null, ewayBillNo: input.ewayBillNo ?? null,
+      supplierSnapshot: p.supplierSnapshot, buyerSnapshot: p.buyerSnapshot, shipToSnapshot: input.shipTo ?? null,
+      items: itemRows("draft", p).map((r) => ({ description: r.description, hsn: r.hsn, qty: r.qty, unit: r.unit, rate: r.rate, discountPct: r.discountPct, taxable: r.taxable, gstRate: r.gstRate, tax: r.tax, amount: r.amount })),
+      hsnSummary: c.hsnSummary, subtotal: c.subtotal, discountAmt: c.discountAmt, cgst: c.cgst, sgst: c.sgst, igst: c.igst, roundOff: c.roundOff, total: c.total,
+      extraCharges: input.extraCharges?.length ? extrasToJson(input.extraCharges) : null, amountInWords: amountInWords(c.total), notes: input.notes ?? null, terms: input.terms ?? null,
+    };
+  });
+}
+
 // ── update ──────────────────────────────────────────────────────────────────
 const PRICING_KEYS = ["items", "discountPct", "discountAmt", "extraCharges", "roundOff", "placeOfSupply"] as const;
 
