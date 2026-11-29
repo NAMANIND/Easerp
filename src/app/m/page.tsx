@@ -16,7 +16,7 @@ const MODULES = [
   { key: "BILLING", href: "/billing", label: "Billing", hint: "Challans, bills, payments", icon: FileText },
 ] as const;
 
-/** Mobile Home: module tiles first (entering data is the main job). Roles that may see reports also get a short dashboard. */
+/** Mobile Home: big module rows first (entering data is the main job). Roles that may see reports also get a short dashboard below. */
 export default function MobileHome() {
   const { data: me, isLoading, can } = useMe();
   const tiles = MODULES.filter((m) => me?.modules.includes(m.key) && canOpen(m.href, can));
@@ -33,19 +33,7 @@ export default function MobileHome() {
           </div>
         )}
         {isLoading && [0, 1, 2].map((i) => <Skeleton key={i} className="h-20 w-full rounded-card" />)}
-        {showDashboard ? (
-          <>
-            <div className="grid grid-cols-3 gap-2.5">
-              {tiles.map(({ href, label, icon: Icon }) => (
-                <Link key={href} href={href} className="flex flex-col items-center gap-2 rounded-card border border-border bg-bg px-2 py-3.5 text-center transition active:scale-[0.97] active:bg-surface">
-                  <span className="grid size-11 place-items-center rounded-2xl bg-brand-soft text-brand"><Icon size={24} /></span>
-                  <span className="text-sm font-semibold">{label}</span>
-                </Link>
-              ))}
-            </div>
-            <HomeDashboard />
-          </>
-        ) : tiles.map(({ href, label, hint, icon: Icon }) => (
+        {tiles.map(({ href, label, hint, icon: Icon }) => (
           <Link key={href} href={href} className="flex items-center gap-4 rounded-card border border-border bg-bg p-4 transition active:scale-[0.99] active:bg-surface">
             <span className="grid size-14 place-items-center rounded-2xl bg-brand-soft text-brand"><Icon size={28} /></span>
             <span className="flex-1">
@@ -55,6 +43,7 @@ export default function MobileHome() {
             <ChevronRight className="text-muted/60" />
           </Link>
         ))}
+        {showDashboard && <HomeDashboard />}
       </main>
     </>
   );
