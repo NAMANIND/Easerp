@@ -2,8 +2,8 @@ import { createElement } from "react";
 import { renderToBuffer } from "@react-pdf/renderer";
 import type { TenantCtx } from "../../../auth/context";
 import { loadImageForPdf } from "../../attachments/service";
-import { draftBill, getBill } from "../bills";
-import type { previewBillBody } from "../schemas";
+import { draftBill, getBill, sampleBill } from "../bills";
+import type { previewBillBody, sampleBillBody } from "../schemas";
 import type { z } from "zod";
 import { qrPng, upiAmount, upiPayUrl } from "./upi";
 import { BillDocument, type CopyLabel, type PdfBill, type TemplateKey } from "./bill-document";
@@ -23,6 +23,22 @@ export async function renderBillPdf(ctx: TenantCtx, id: string, copy: CopyChoice
 export async function renderDraftBillPdf(ctx: TenantCtx, input: z.infer<typeof previewBillBody> & { number?: string }, copy: CopyChoice = "none") {
   const [b, settings] = await Promise.all([draftBill(ctx, input), ctx.db.orgSettings.findFirst({})]);
   return renderPdf(ctx, b as unknown as Record<string, any>, settings, copy);
+}
+
+/** A sample bill in the business's own details, drawn with the settings form's current choices (not necessarily saved yet). */
+export async function renderSampleBillPdf(ctx: TenantCtx, input: z.infer<typeof sampleBillBody>) {
+  const [b, settings] = await Promise.all([sampleBill(ctx, { templateKey: input.templateKey, accentColor: input.accentColor, terms: input.terms }), ctx.db.orgSettings.findFirst({})]);
+  const bill = b as unknown as Record<string, any>;
+  const upiId = input.upiId === undefined ? settings?.upiId ?? null : input.upiId;
+  // The form may hold a logo or signature that is uploaded but not saved yet; undefined keeps the saved one.
+  bill.supplierSnapshot = {
+    ...bill.supplierSnapshot, upiId,
+    ...(input.logoId !== undefined ? { logoId: input.logoId } : {}), ...(input.signatureId !== undefined ? { signatureId: input.signatureId } : {}),
+  };
+  return renderPdf(ctx, bill, {
+    upiId, showUpiQr: input.showUpiQr ?? settings?.showUpiQr ?? true,
+    billTerms: input.terms ?? settings?.billTerms ?? null, billFooter: input.footer ?? settings?.billFooter ?? null, billDeclaration: input.declaration ?? settings?.billDeclaration ?? null,
+  }, "none");
 }
 
 async function renderPdf(ctx: TenantCtx, bill: Record<string, any>, settings: { upiId: string | null; showUpiQr: boolean; billTerms: string | null; billFooter: string | null; billDeclaration: string | null } | null, copy: CopyChoice) {

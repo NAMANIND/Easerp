@@ -10,6 +10,11 @@ describe("matchQuickLinks", () => {
     expect(matchQuickLinks("invoice", all, yes).map((l) => l.href)).toContain("/billing/bills");
     expect(matchQuickLinks("gst", all, yes).map((l) => l.href)).toContain("/settings/items");
   });
+  it("finds the bill settings by what is in them, such as signature, logo or UPI QR", () => {
+    for (const word of ["signature", "sign", "logo", "upi", "qr", "template", "colour", "terms", "stamp"]) {
+      expect(matchQuickLinks(word, all, yes, 10).map((l) => l.href), word).toContain("/settings/billing");
+    }
+  });
   it("one letter already narrows the list", () => {
     expect(matchQuickLinks("t", all, yes, 50).every((l) => `${l.label} ${l.words}`.toLowerCase().includes("t"))).toBe(true);
   });

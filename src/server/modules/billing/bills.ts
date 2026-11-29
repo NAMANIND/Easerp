@@ -273,6 +273,46 @@ export async function previewBill(ctx: TenantCtx, input: z.infer<typeof previewB
   });
 }
 
+/** A priced bill shaped like a saved one, so the PDF renderer can draw it before (or without) saving. */
+function draftRecord(p: Priced, o: {
+  number: string; type: "GST_INVOICE" | "SIMPLE"; date: Date; dueDate: Date; templateKey: string; accentColor: string; reverseCharge: boolean;
+  poNo: string | null; vehicleNo: string | null; ewayBillNo: string | null; shipTo: object | null; extraCharges?: Extra[]; notes: string | null; terms: string | null;
+}) {
+  const c = p.computed;
+  return {
+    number: o.number, type: o.type, date: o.date, createdAt: null, dueDate: o.dueDate, status: "ACTIVE", payment: null,
+    taxMode: c.taxMode, templateKey: o.templateKey, accentColor: o.accentColor,
+    placeOfSupply: p.placeOfSupply, reverseCharge: o.reverseCharge, poNo: o.poNo, vehicleNo: o.vehicleNo, ewayBillNo: o.ewayBillNo,
+    supplierSnapshot: p.supplierSnapshot, buyerSnapshot: p.buyerSnapshot, shipToSnapshot: o.shipTo,
+    items: itemRows("draft", p).map((r) => ({ description: r.description, hsn: r.hsn, qty: r.qty, unit: r.unit, rate: r.rate, discountPct: r.discountPct, taxable: r.taxable, gstRate: r.gstRate, tax: r.tax, amount: r.amount })),
+    hsnSummary: c.hsnSummary, subtotal: c.subtotal, discountAmt: c.discountAmt, cgst: c.cgst, sgst: c.sgst, igst: c.igst, roundOff: c.roundOff, total: c.total,
+    extraCharges: o.extraCharges?.length ? extrasToJson(o.extraCharges) : null, amountInWords: amountInWords(c.total), notes: o.notes, terms: o.terms,
+  };
+}
+
+/**
+ * A made-up bill in the business's own details (name, address, GSTIN, logo, signature, UPI), for the settings preview.
+ * It is a GST invoice when the company GSTIN is valid, otherwise a simple bill. Nothing is saved.
+ */
+export async function sampleBill(ctx: TenantCtx, o: { templateKey: string; accentColor: string; terms?: string | null }) {
+  return ctx.db.$transaction(async (tx) => {
+    const { snapshot } = await loadSupplier(tx, ctx);
+    const type = snapshot.gstin && checkGstin(snapshot.gstin).valid ? "GST_INVOICE" as const : "SIMPLE" as const;
+    const customer = { name: "Sample Customer", address: "12 Main Road, Your City", gstin: null, stateCode: snapshot.stateCode, pan: null, phone: "98765 43210" };
+    const lines = [
+      { description: "Cement 50 kg bag", hsn: "2523", qty: "100", unit: "bag", rate: 42000n, gstRate: 18 },
+      { description: "River sand", hsn: "2505", qty: "12", unit: "ton", rate: 150000n, gstRate: 5 },
+      { description: "Steel bar 12 mm", hsn: "7214", qty: "2.5", unit: "ton", rate: 6200000n, gstRate: 18 },
+    ];
+    const p = await price(tx, ctx, { type, customer, lines, autoRoundOff: true });
+    const date = utcToday();
+    return draftRecord(p, {
+      number: "SAMPLE-0001", type, date, dueDate: new Date(+date + 15 * DAY), templateKey: o.templateKey, accentColor: o.accentColor,
+      reverseCharge: false, poNo: null, vehicleNo: null, ewayBillNo: null, shipTo: null, notes: null, terms: o.terms ?? null,
+    });
+  });
+}
+
 /**
  * A not-yet-saved bill shaped like a saved one, so the PDF renderer can draw it. Same pricing as create/update; nothing is
  * written. The number is the one being edited, or "Draft" for a new bill (the real number is only taken on save).
@@ -295,16 +335,11 @@ export async function draftBill(ctx: TenantCtx, input: z.infer<typeof previewBil
       type: input.type, customer, lines, placeOfSupply: input.placeOfSupply, discountPct: input.discountPct, discountAmt: input.discountAmt,
       extraCharges: input.extraCharges, autoRoundOff: input.roundOff ?? true,
     });
-    const c = p.computed;
-    return {
-      number: input.number ?? "Draft", type: input.type, date, createdAt: null, dueDate, status: "ACTIVE", payment: null,
-      taxMode: c.taxMode, templateKey: input.templateKey ?? settings.defaultTemplate, accentColor: input.accentColor ?? settings.accentColor,
-      placeOfSupply: p.placeOfSupply, reverseCharge: input.reverseCharge ?? false, poNo: input.poNo ?? null, vehicleNo: input.vehicleNo ?? null, ewayBillNo: input.ewayBillNo ?? null,
-      supplierSnapshot: p.supplierSnapshot, buyerSnapshot: p.buyerSnapshot, shipToSnapshot: input.shipTo ?? null,
-      items: itemRows("draft", p).map((r) => ({ description: r.description, hsn: r.hsn, qty: r.qty, unit: r.unit, rate: r.rate, discountPct: r.discountPct, taxable: r.taxable, gstRate: r.gstRate, tax: r.tax, amount: r.amount })),
-      hsnSummary: c.hsnSummary, subtotal: c.subtotal, discountAmt: c.discountAmt, cgst: c.cgst, sgst: c.sgst, igst: c.igst, roundOff: c.roundOff, total: c.total,
-      extraCharges: input.extraCharges?.length ? extrasToJson(input.extraCharges) : null, amountInWords: amountInWords(c.total), notes: input.notes ?? null, terms: input.terms ?? null,
-    };
+    return draftRecord(p, {
+      number: input.number ?? "Draft", type: input.type, date, dueDate, templateKey: input.templateKey ?? settings.defaultTemplate, accentColor: input.accentColor ?? settings.accentColor,
+      reverseCharge: input.reverseCharge ?? false, poNo: input.poNo ?? null, vehicleNo: input.vehicleNo ?? null, ewayBillNo: input.ewayBillNo ?? null,
+      shipTo: input.shipTo ?? null, extraCharges: input.extraCharges, notes: input.notes ?? null, terms: input.terms ?? null,
+    });
   });
 }
 

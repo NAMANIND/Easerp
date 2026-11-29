@@ -4,7 +4,7 @@ import { db } from "@/server/db/client";
 import { gstinChecksumChar } from "@/shared/gst";
 import { createBill, getBill, previewBill, voidBill } from "@/server/modules/billing/bills";
 import { createCustomer } from "@/server/modules/billing/customers";
-import { renderBillPdf, renderDraftBillPdf } from "@/server/modules/billing/pdf/render";
+import { renderBillPdf, renderDraftBillPdf, renderSampleBillPdf } from "@/server/modules/billing/pdf/render";
 import { createBillBody, createCustomerBody, previewBillBody } from "@/server/modules/billing/schemas";
 import { errorOf, newAdmin, newOrg, parse } from "./kit";
 import { addBill, addChallan, addCustomer } from "./world";
@@ -164,6 +164,17 @@ describe("bill preview (nothing saved)", () => {
     // the saved bill renders through the same path
     const bill = await addBill(c, cust.id, { type: "SIMPLE", items: [{ description: "Sand", qty: "2", rate: "50000" }] });
     expect((await renderBillPdf(c, bill.id)).buffer.subarray(0, 4).toString()).toBe("%PDF");
+  });
+  it("draws the settings sample from the form's choices, with or without a company GSTIN, saving nothing", async () => {
+    const c = await fresh();
+    for (const templateKey of ["classic", "modern", "compact"] as const) {
+      const { buffer } = await renderSampleBillPdf(c, { templateKey, accentColor: "#1d4ed8", showUpiQr: true, upiId: "shop@okhdfcbank", terms: "Pay in 15 days" });
+      expect(buffer.subarray(0, 4).toString()).toBe("%PDF");
+    }
+    await db.orgSettings.updateMany({ where: { orgId: c.orgId }, data: { gstin: GUJARAT_GSTIN, stateCode: "24" } });
+    const { buffer } = await renderSampleBillPdf(c, { templateKey: "classic", accentColor: "#0f766e" });
+    expect(buffer.subarray(0, 4).toString()).toBe("%PDF");
+    expect(await db.bill.count({ where: { orgId: c.orgId } })).toBe(0);
   });
   it("needs challans or items", async () => {
     const c = await fresh();

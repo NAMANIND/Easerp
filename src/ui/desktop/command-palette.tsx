@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CornerDownLeft, Plus } from "lucide-react";
 import { useGlobalSearch } from "@/features/search/hooks";
+import { matchQuickLinks } from "@/features/search/quick-links";
 import { openEntry } from "@/features/money/entry-store";
 import { useMe } from "@/shared/use-me";
 import { cn } from "../cn";
@@ -12,7 +13,7 @@ import { NAV } from "./nav";
 /** ⌘K: jump to any page or start a New entry. */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const router = useRouter();
-  const { hasModule } = useMe();
+  const { hasModule, can } = useMe();
   const [q, setQ] = useState("");
   const [i, setI] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -24,7 +25,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
     return rows;
   }, [hasModule, router]);
-  const pages = all.filter((r) => r.label.toLowerCase().includes(q.toLowerCase())).slice(0, 6);
+  const byName = all.filter((r) => r.label.toLowerCase().includes(q.toLowerCase())).slice(0, 6);
+  // Settings are also found by what is inside them ("signature", "logo", "upi qr"), not just by page name.
+  const byKeyword = q.trim() ? matchQuickLinks(q, can, hasModule, 8).filter((l) => l.href.startsWith("/settings/") && !byName.some((r) => r.hint === l.href && r.label.toLowerCase().includes(l.label.toLowerCase())))
+    .map((l) => ({ label: l.label, hint: l.hint, run: () => router.push(l.href) })) : [];
+  const pages = [...byName, ...byKeyword].slice(0, 8);
   const found = useGlobalSearch(q);
   // Desktop has no payable page of its own; it opens the list.
   const data = (found.groups ?? []).flatMap((g) => g.hits.map((h) => ({ label: h.title, hint: h.subtitle, group: g.label, run: () => router.push(h.kind === "payable" ? "/money/payables" : h.href) })));

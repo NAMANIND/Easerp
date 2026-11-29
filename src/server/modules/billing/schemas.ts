@@ -153,6 +153,19 @@ export const previewBillBody = billOptions
 /** A draft rendered as the real PDF (the on-screen preview). `number` is the bill being edited, if any. */
 export const previewPdfBody = previewBillBody.and(z.object({ number: z.string().max(40).optional() }));
 
+/** The settings preview: a sample bill drawn with the look and wording the form currently holds (saved or not). */
+export const sampleBillBody = z.object({
+  templateKey: z.enum(["classic", "modern", "compact"]),
+  accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  showUpiQr: z.boolean().optional(),
+  logoId: z.string().min(1).max(64).nullish(),
+  signatureId: z.string().min(1).max(64).nullish(),
+  upiId: z.string().max(100).nullish(),
+  terms: z.string().max(2000).nullish(),
+  footer: z.string().max(500).nullish(),
+  declaration: z.string().max(500).nullish(),
+});
+
 // ── payments ────────────────────────────────────────────────────────────────
 export const createPaymentBody = z.object({
   customerId: z.string().min(1),
