@@ -77,7 +77,8 @@ export async function loadTenantCtx(): Promise<TenantCtx> {
     if (!hit && membership && found) cacheSet(key, { membership, found });
     if (!membership || membership.status !== "ACTIVE") throw forbidden("No access to this organization");
     roleName = membership.role.name;
-    permissions = membership.role.permissions.filter((p): p is Permission =>
+    // A role is a template. A person on custom access has exactly their own list instead of the role's.
+    permissions = (membership.customAccess ? membership.customPermissions : membership.role.permissions).filter((p): p is Permission =>
       (PERMISSIONS as readonly string[]).includes(p),
     );
     org = found;

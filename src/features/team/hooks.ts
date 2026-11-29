@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api-client";
 
 export interface Role { id: string; name: string; permissions: string[]; isSystem: boolean; _count?: { memberships: number } }
-export interface Member { id: string; status: "INVITED" | "ACTIVE" | "DISABLED"; /** Also a member of another business (so an owner here cannot reset their password). */ inOtherBusiness?: boolean; user: { id: string; name: string; email: string | null; phone: string | null }; role: { id: string; name: string } }
+export interface Member { id: string; status: "INVITED" | "ACTIVE" | "DISABLED"; /** Also a member of another business (so an owner here cannot reset their password). */ inOtherBusiness?: boolean; user: { id: string; name: string; email: string | null; phone: string | null }; role: { id: string; name: string }; /** true = this person has their own permission list instead of the role's template. */ customAccess?: boolean; customPermissions?: string[] }
 export interface PendingInvite { id: string; email: string | null; phone: string | null; expiresAt: string; role: { name: string } }
 
 export const useRoles = () => useQuery({ queryKey: ["roles"], queryFn: () => api.get<Role[]>("/api/v1/roles") });

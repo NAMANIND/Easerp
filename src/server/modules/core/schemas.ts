@@ -17,6 +17,9 @@ export const updateMemberBody = z.object({
   roleId: z.string().optional(),
   status: z.enum(["ACTIVE", "DISABLED"]).optional(),
   siteIds: z.array(z.string()).optional(),
+  /** true = this person gets exactly `customPermissions` instead of the role's template; false = back to the role. */
+  customAccess: z.boolean().optional(),
+  customPermissions: z.array(z.enum(PERMISSIONS)).optional(),
 });
 
 export const createInviteBody = z

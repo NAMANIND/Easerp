@@ -385,6 +385,9 @@ model Membership {
   roleId    String
   role      Role             @relation(fields: [roleId], references: [id])
   status    MembershipStatus @default(ACTIVE)
+  /// false = follows the role (a template). true = this person has exactly `customPermissions`, added to or removed from the template.
+  customAccess      Boolean  @default(false)
+  customPermissions String[] @default([])
   createdAt DateTime         @default(now())
 
   siteScope MembershipSite[] // empty = all sites

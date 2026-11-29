@@ -4,7 +4,7 @@ import { audit } from "../../audit";
 import type { TenantCtx } from "../../auth/context";
 import { hashPassword } from "../../auth/password";
 import { db } from "../../db/client";
-import { conflict, forbidden, invalidState, notFound } from "../../http/errors";
+import { AppError, conflict, forbidden, invalidState, notFound } from "../../http/errors";
 import { pageArgs, paginate } from "../../http/pagination";
 import { normEmail, normPhone } from "@/shared/identity";
 import { hashToken } from "../auth/service";
@@ -121,6 +121,23 @@ export async function updateMember(ctx: TenantCtx, id: string, input: z.infer<ty
     // Owners are made on purpose, from Settings → Firms or by Easerp support, not by a role dropdown.
     if (role.name === "Owner" && m.role.name !== "Owner") throw invalidState("The Owner role is given from Settings → Firms or by Easerp support");
   }
+  if (input.customAccess !== undefined || input.customPermissions) {
+    if (m.userId === ctx.user.id) throw invalidState("You cannot change your own access");
+    if (m.role.name === "Owner") throw invalidState("An Owner always has every permission");
+    if (input.customAccess === false) {
+      input = { ...input, customPermissions: [] }; // back to the role's template
+    } else {
+      const chosen = [...new Set(input.customPermissions ?? [])];
+      if (chosen.length === 0) throw new AppError("VALIDATION", "Pick at least one permission", { customPermissions: "Pick at least one" });
+      // Nobody can hand out access they do not have themselves (keeping what the person already has is fine).
+      const had = new Set(m.customAccess ? m.customPermissions : m.role.permissions);
+      if (chosen.some((p) => !had.has(p) && !ctx.permissions.has(p))) throw forbidden("You can only give access you have yourself");
+      input = { ...input, customAccess: true, customPermissions: chosen };
+    }
+  } else if (input.roleId && input.roleId !== m.roleId) {
+    // A new role is a new template: it replaces any custom set.
+    input = { ...input, customAccess: false, customPermissions: [] };
+  }
   const { siteIds, ...rest } = input;
   await db.$transaction(async (tx) => {
     if (Object.keys(rest).length) await tx.membership.update({ where: { id }, data: rest });
@@ -130,7 +147,7 @@ export async function updateMember(ctx: TenantCtx, id: string, input: z.infer<ty
       await tx.membershipSite.deleteMany({ where: { membershipId: id } });
       await tx.membershipSite.createMany({ data: siteIds.map((siteId) => ({ membershipId: id, siteId })) });
     }
-    await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "member.update", entityType: "membership", entityId: id, before: { roleId: m.roleId, status: m.status }, after: input }, tx);
+    await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "member.update", entityType: "membership", entityId: id, before: { customAccess: m.customAccess, customPermissions: m.customPermissions, roleId: m.roleId, status: m.status }, after: input }, tx);
   });
   if (input.status === "DISABLED") await db.session.deleteMany({ where: { kind: "TENANT", userId: m.userId, activeOrgId: ctx.orgId } });
   return ctx.db.membership.findFirstOrThrow({ where: { id } });

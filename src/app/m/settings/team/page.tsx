@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Plus } from "lucide-react";
+import { CustomAccess } from "@/features/team/custom-access";
 import { ResetPasswordSheet } from "@/features/team/reset-password";
 import { useDeleteInvite, useMembers, useRoles, useTeamMutation, type Member } from "@/features/team/hooks";
 import { api, ApiError } from "@/shared/api-client";
@@ -92,11 +93,16 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
+function CustomAccessSheet({ member, onClose }: { member: Member; onClose: () => void }) {
+  return <Sheet open onClose={onClose} title={`Access: ${member.user.name}`}><CustomAccess member={member} onDone={onClose} /></Sheet>;
+}
+
 function MemberSheet({ member, onClose }: { member: Member; onClose: () => void }) {
   const { data: roles } = useRoles();
   const [roleId, setRoleId] = useState(member.role.id);
   const disabled = member.status === "DISABLED";
   const [resetting, setResetting] = useState(false);
+  const [access, setAccess] = useState(false);
   const m = useTeamMutation((patch: { roleId?: string; status?: "ACTIVE" | "DISABLED" }) => api.patch(`/api/v1/members/${member.id}`, patch));
   const go = (patch: { roleId?: string; status?: "ACTIVE" | "DISABLED" }, msg: string) => m.mutate(patch, { onSuccess: () => { toast(msg); onClose(); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) });
   return (
@@ -105,12 +111,14 @@ function MemberSheet({ member, onClose }: { member: Member; onClose: () => void 
       <div className="space-y-5">
         <div><p className="mb-2 text-sm font-medium text-muted">Role</p><div className="flex flex-wrap gap-2">{roles?.filter((r) => r.name !== "Owner" || member.role.name === "Owner").map((r) => <Chip key={r.id} active={roleId === r.id} onClick={() => setRoleId(r.id)}>{r.name}</Chip>)}</div></div>
         <Button full size="lg" disabled={roleId === member.role.id || m.isPending} onClick={() => go({ roleId }, "Role changed")}>Save role</Button>
+        {member.role.name !== "Owner" && <Button full variant="outline" onClick={() => setAccess(true)}>{member.customAccess ? "Access: custom" : "Access"}</Button>}
         {member.inOtherBusiness
           ? <p className="rounded-xl bg-surface px-4 py-3 text-sm text-muted">{member.user.name} also uses Easerp in another business, so only they or Easerp support can change their password.</p>
           : <Button full variant="outline" onClick={() => setResetting(true)}>Reset password</Button>}
         <Button full variant={disabled ? "soft" : "outline"} disabled={m.isPending} onClick={() => go({ status: disabled ? "ACTIVE" : "DISABLED" }, disabled ? "Access restored" : "Access turned off")}>{disabled ? "Turn access back on" : "Turn off access"}</Button>
       </div>
     </Sheet>
+    {access && <CustomAccessSheet member={member} onClose={() => setAccess(false)} />}
     {resetting && <ResetPasswordSheet name={member.user.name} onClose={() => setResetting(false)} run={(password) => api.post(`/api/v1/members/${member.id}/password`, { password })} />}
     </>
   );

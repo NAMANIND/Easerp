@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Copy, UserPlus } from "lucide-react";
+import { CustomAccess } from "@/features/team/custom-access";
 import { ResetPasswordDialog } from "@/features/team/reset-password";
 import { useDeleteInvite, useMembers, useRoles, useTeamMutation, type Member } from "@/features/team/hooks";
 import { api, errText } from "@/features/settings/desktop/kit";
@@ -21,6 +22,7 @@ export default function TeamSettings() {
   const del = useDeleteInvite();
   const denied = error instanceof ApiError && error.status === 403;
   const update = useTeamMutation((v: { id: string; roleId?: string; status?: "ACTIVE" | "DISABLED" }) => api.patch(`/api/v1/members/${v.id}`, { roleId: v.roleId, status: v.status }));
+  const [access, setAccess] = useState<Member | null>(null);
   const go = (v: { id: string; roleId?: string; status?: "ACTIVE" | "DISABLED" }, msg: string) => update.mutate(v, { onSuccess: () => toast(msg), onError: (e) => toast(errText(e), { tone: "error" }) });
 
   if (denied) return (<><PageHeader title="Team" /><p className="rounded-lg border border-border bg-surface px-4 py-3 text-sm text-muted">Only the business owner can manage the team.</p></>);
@@ -36,7 +38,7 @@ export default function TeamSettings() {
               : <DSelect className="h-9 w-44" value={m.role.id} disabled={update.isPending} onChange={(e) => go({ id: m.id, roleId: e.target.value }, "Role changed")} aria-label={`Role for ${m.user.name}`}>{roles?.filter((r) => r.name !== "Owner").map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</DSelect> },
             { key: "s", header: "Access", cell: (m: Member) => <StatusPill status={m.status === "DISABLED" ? "DISABLED" : "ACTIVE"} /> },
             { key: "a", header: "", align: "right", cell: (m: Member) => m.user.id === me?.user.id ? null : (
-              <div className="flex items-center justify-end gap-2">{m.inOtherBusiness ? <span className="max-w-40 text-right text-xs text-muted" title="Only they or Easerp support can change their password">Also in another business</span> : <Button size="sm" variant="outline" onClick={() => setResetting(m)}>Reset password</Button>}<Button size="sm" variant="outline" disabled={update.isPending} onClick={() => go({ id: m.id, status: m.status === "DISABLED" ? "ACTIVE" : "DISABLED" }, m.status === "DISABLED" ? "Access restored" : "Access turned off")}>{m.status === "DISABLED" ? "Turn on" : "Turn off"}</Button></div>) },
+              <div className="flex items-center justify-end gap-2">{m.role.name !== "Owner" && <Button size="sm" variant="outline" onClick={() => setAccess(m)}>{m.customAccess ? "Access: custom" : "Access"}</Button>}{m.inOtherBusiness ? <span className="max-w-40 text-right text-xs text-muted" title="Only they or Easerp support can change their password">Also in another business</span> : <Button size="sm" variant="outline" onClick={() => setResetting(m)}>Reset password</Button> }<Button size="sm" variant="outline" disabled={update.isPending} onClick={() => go({ id: m.id, status: m.status === "DISABLED" ? "ACTIVE" : "DISABLED" }, m.status === "DISABLED" ? "Access restored" : "Access turned off")}>{m.status === "DISABLED" ? "Turn on" : "Turn off"}</Button></div>) },
           ]} />
       </Panel>
       {!!data?.pendingInvites.length && (
@@ -50,6 +52,7 @@ export default function TeamSettings() {
         </Panel>
       )}
       {inviting && <InviteDialog onClose={() => setInviting(false)} />}
+      {access && <Modal open onClose={() => setAccess(null)} title={`Access: ${access.user.name}`} width="max-w-lg"><CustomAccess member={access} onDone={() => setAccess(null)} /></Modal>}
       {resetting && <ResetPasswordDialog name={resetting.user.name} onClose={() => setResetting(null)} run={(password) => api.post(`/api/v1/members/${resetting.id}/password`, { password })} />}
     </>
   );
