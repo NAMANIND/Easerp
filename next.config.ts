@@ -36,7 +36,6 @@ const nextConfig: NextConfig = {
   // Files read at run time by path are invisible to Next's tracing, so list them for the routes that render PDFs.
   outputFileTracingIncludes: {
     "/api/v1/bills/[id]/pdf": ["./assets/fonts/**/*"],
-    "/api/public/bills/[token]/pdf": ["./assets/fonts/**/*"],
   },
   serverExternalPackages: ["@prisma/client", "@node-rs/argon2"],
   async headers() {
