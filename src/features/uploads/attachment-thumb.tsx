@@ -21,8 +21,8 @@ function Lightbox({ id, alt, onClose }: { id: string; alt: string; onClose: () =
 }
 
 /**
- * A stored file shown as a small picture. Tapping it opens the full image. A PDF (which the browser cannot show as
- * a picture) falls back to a "PDF" tile that opens the file in a new tab.
+ * A stored file shown as a small picture. Tapping it opens the full image. A PDF or Word file (which the browser cannot show as
+ * a picture) falls back to a "Open file" tile that opens the file in a new tab.
  */
 export function AttachmentThumb({ id, alt = "Attached photo", className }: { id: string; alt?: string; className?: string }) {
   const [open, setOpen] = useState(false);
@@ -31,7 +31,7 @@ export function AttachmentThumb({ id, alt = "Attached photo", className }: { id:
   if (notImage) {
     return (
       <a href={attachmentUrl(id)} target="_blank" rel="noreferrer" className={cn("flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-brand", className)}>
-        <FileText size={18} />PDF<ExternalLink size={14} className="text-muted" />
+        <FileText size={18} />Open file<ExternalLink size={14} className="text-muted" />
       </a>
     );
   }

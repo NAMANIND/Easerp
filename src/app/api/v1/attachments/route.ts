@@ -6,7 +6,7 @@ import { ATTACHMENT_PURPOSES, MAX_UPLOAD_BYTES, uploadAttachment } from "@/serve
 const purposeSchema = z.enum(ATTACHMENT_PURPOSES).default("other");
 
 /**
- * POST /api/v1/attachments (multipart/form-data: file, purpose?) — upload a JPG/PNG/WebP/PDF up to 8 MB.
+ * POST /api/v1/attachments (multipart/form-data: file, purpose?) — upload an image, PDF or Word file up to 5 MB.
  * purpose = logo | signature | challan | expense | other decides who may upload it.
  */
 export const POST = route({
@@ -14,7 +14,7 @@ export const POST = route({
   handler: async ({ ctx, req }) => {
     // Refuse oversized bodies before reading them into memory.
     const length = Number(req.headers.get("content-length") ?? 0);
-    if (length > MAX_UPLOAD_BYTES + 512 * 1024) throw new AppError("VALIDATION", "That file is too big. The limit is 8 MB", { file: "Too big" });
+    if (length > MAX_UPLOAD_BYTES + 512 * 1024) throw new AppError("VALIDATION", "That file is too big. The limit is 5 MB", { file: "Too big" });
 
     const form = await req.formData().catch(() => {
       throw new AppError("VALIDATION", "Send the file as multipart form data", { file: "No file" });

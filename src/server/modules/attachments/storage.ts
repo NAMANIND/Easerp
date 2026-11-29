@@ -1,13 +1,12 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 /**
  * Where uploaded bytes live. Attachment rows (in Postgres) hold only the metadata and a `storageKey`.
  *
- * Today there is one implementation, LocalDiskStorage (fine for development and a single server).
- * SEAM FOR PRODUCTION: add an S3-compatible provider (R2 / S3 / MinIO) implementing this same interface, and
- * select it with STORAGE_DRIVER=s3 in `getStorage()` below. Nothing else in the app needs to change, because every
- * caller goes through `getStorage()`.
+ * Two implementations: LocalDiskStorage (development, single server) and S3Storage (Cloudflare R2, AWS S3, MinIO),
+ * chosen with STORAGE_DRIVER=local|s3. Every caller goes through `getStorage()`.
  */
 export interface StorageProvider {
   put(key: string, data: Buffer): Promise<void>;
@@ -18,7 +17,7 @@ export interface StorageProvider {
 
 const SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** Writes to <root>/<orgId>/<attachmentId>. Keys are validated so a key can never escape the root folder. */
+/** Writes to <root>/<key>, where the key is <clientId>/<firmId>/<purpose>/<attachmentId>. Keys are validated so a key can never escape the root folder. */
 export class LocalDiskStorage implements StorageProvider {
   private readonly root: string;
   constructor(root: string) {
@@ -27,7 +26,7 @@ export class LocalDiskStorage implements StorageProvider {
 
   private resolve(key: string) {
     const segments = key.split("/");
-    if (segments.length !== 2 || !segments.every((s) => SEGMENT.test(s))) throw new Error("Invalid storage key");
+    if (segments.length < 2 || segments.length > 6 || !segments.every((s) => SEGMENT.test(s))) throw new Error("Invalid storage key");
     const full = path.resolve(this.root, ...segments);
     if (!full.startsWith(this.root + path.sep)) throw new Error("Invalid storage key");
     return full;
@@ -53,6 +52,41 @@ export class LocalDiskStorage implements StorageProvider {
   }
 }
 
+/** Any S3-compatible bucket. Files stay private: they are only ever served through the permission-checked route. */
+export class S3Storage implements StorageProvider {
+  private readonly client: S3Client;
+  constructor(private readonly bucket: string, opts: { endpoint: string; accessKeyId: string; secretAccessKey: string; region?: string }) {
+    this.client = new S3Client({ region: opts.region ?? "auto", endpoint: opts.endpoint, credentials: { accessKeyId: opts.accessKeyId, secretAccessKey: opts.secretAccessKey } });
+  }
+
+  private check(key: string) {
+    const segments = key.split("/");
+    if (segments.length < 2 || segments.length > 6 || !segments.every((s) => SEGMENT.test(s))) throw new Error("Invalid storage key");
+  }
+
+  async put(key: string, data: Buffer) {
+    this.check(key);
+    await this.client.send(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: data }));
+  }
+
+  async get(key: string) {
+    this.check(key);
+    try {
+      const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+      return res.Body ? Buffer.from(await res.Body.transformToByteArray()) : null;
+    } catch (e) {
+      const name = (e as { name?: string }).name;
+      if (name === "NoSuchKey" || (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404) return null;
+      throw e;
+    }
+  }
+
+  async delete(key: string) {
+    this.check(key);
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+}
+
 let provider: StorageProvider | null = null;
 
 /** The configured storage. UPLOAD_DIR (default ".uploads" in the project) is used by the local driver. */
@@ -63,6 +97,19 @@ export function getStorage(): StorageProvider {
     provider = new LocalDiskStorage(process.env.UPLOAD_DIR ?? path.join(process.cwd(), ".uploads"));
     return provider;
   }
-  // if (driver === "s3") { provider = new S3Storage({ endpoint, bucket, credentials from env }); return provider; }
-  throw new Error(`Unsupported STORAGE_DRIVER "${driver}". Only "local" is implemented; see storage.ts for the S3 seam.`);
+  if (driver === "s3") {
+    const need = (name: string) => {
+      const v = process.env[name];
+      if (!v) throw new Error(`STORAGE_DRIVER=s3 needs ${name} to be set`);
+      return v;
+    };
+    provider = new S3Storage(need("S3_BUCKET"), {
+      endpoint: need("S3_ENDPOINT"),
+      accessKeyId: need("S3_ACCESS_KEY_ID"),
+      secretAccessKey: need("S3_SECRET_ACCESS_KEY"),
+      region: process.env.S3_REGION,
+    });
+    return provider;
+  }
+  throw new Error(`Unsupported STORAGE_DRIVER "${driver}". Use "local" or "s3".`);
 }

@@ -8,7 +8,7 @@ import { getStorage } from "./storage";
 export const ATTACHMENT_PURPOSES = ["logo", "signature", "challan", "expense", "other"] as const;
 export type AttachmentPurpose = (typeof ATTACHMENT_PURPOSES)[number];
 
-export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 /** Who may upload what. `null` = any signed-in member. */
 const PERMISSION: Record<AttachmentPurpose, Permission | null> = {
@@ -33,15 +33,16 @@ export async function uploadAttachment(ctx: TenantCtx, file: File, purpose: Atta
   if (needed) ctx.require(needed);
 
   if (file.size === 0) throw bad("That file is empty");
-  if (file.size > MAX_UPLOAD_BYTES) throw bad("That file is too big. The limit is 8 MB");
+  if (file.size > MAX_UPLOAD_BYTES) throw bad("That file is too big. The limit is 5 MB");
 
   const bytes = Buffer.from(await file.arrayBuffer());
   const type = detectFileType(bytes);
-  if (!type) throw bad("Use a JPG, PNG, WebP or PDF file");
+  if (!type) throw bad("Use an image, PDF or Word file");
   if (PDF_SAFE_ONLY.has(purpose) && type.mime !== "image/jpeg" && type.mime !== "image/png") throw bad("Use a JPG or PNG image for this");
 
   const id = randomUUID();
-  const storageKey = `${ctx.orgId}/${id}`;
+  // Folder layout in the bucket: client / firm / kind of file / file. Ids, not names, so renaming never moves files.
+  const storageKey = `${ctx.clientId}/${ctx.orgId}/${purpose}/${id}`;
   const storage = getStorage();
   await storage.put(storageKey, bytes);
   try {

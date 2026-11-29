@@ -20,6 +20,22 @@ describe("detectFileType", () => {
   });
 });
 
+describe("documents and extra images", () => {
+  it("accepts HEIC, AVIF, docx and doc", () => {
+    expect(detectFileType(Uint8Array.from([0, 0, 0, 24, ...ascii("ftypheic")]))?.ext).toBe("heic");
+    expect(detectFileType(Uint8Array.from([0, 0, 0, 24, ...ascii("ftypavif")]))?.ext).toBe("avif");
+    expect(detectFileType(Uint8Array.from([0x50, 0x4b, 3, 4, ...ascii("....word/document.xml....")]))?.ext).toBe("docx");
+    expect(detectFileType(Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, ...Buffer.from("WordDocument", "utf16le")]))?.ext).toBe("doc");
+  });
+  it("rejects GIF, video, SVG, plain zip and other Office files", () => {
+    expect(detectFileType(ascii("GIF89a......"))).toBeNull();
+    expect(detectFileType(Uint8Array.from([0, 0, 0, 24, ...ascii("ftypmp42")]))).toBeNull();
+    expect(detectFileType(Uint8Array.from([0, 0, 0, 24, ...ascii("ftypisom")]))).toBeNull();
+    expect(detectFileType(ascii('<svg xmlns="http://www.w3.org/2000/svg"></svg>'))).toBeNull();
+    expect(detectFileType(Uint8Array.from([0x50, 0x4b, 3, 4, ...ascii("....xl/workbook.xml")]))).toBeNull();
+  });
+});
+
 describe("sanitizeFilename", () => {
   it("keeps a normal name and forces the detected extension", () => {
     expect(sanitizeFilename("Bill photo.jpeg", "jpg")).toBe("Bill photo.jpg");

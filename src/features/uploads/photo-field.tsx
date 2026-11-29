@@ -4,7 +4,7 @@ import { Camera, ImagePlus, Loader2, Trash2, Upload } from "lucide-react";
 import { cn } from "@/ui/cn";
 import { Button } from "@/ui/primitives/button";
 import { AttachmentThumb } from "./attachment-thumb";
-import { useUpload, type UploadPurpose } from "./upload";
+import { FILE_ACCEPT, useUpload, type UploadPurpose } from "./upload";
 
 interface Props {
   /** The saved attachment id, or null when nothing is attached. */
@@ -19,11 +19,14 @@ interface Props {
 }
 
 /**
- * Bill and challan photos are switched off until files go to cloud storage: today uploads are written to the server's
- * own disk, which a real deployment wipes. Set to true when that is in place. Logo and signature stay on.
+ * Bill and challan photos need cloud storage (STORAGE_DRIVER=s3, e.g. Cloudflare R2), because a deployed server's own
+ * disk is wiped. Set NEXT_PUBLIC_PHOTOS=off to hide them again, e.g. on a deployment that has no bucket yet.
+ *
+ * The company logo upload is hidden for now (a logo already saved still prints on bills). Remove "logo" from
+ * photosHidden below to bring the button back.
  */
-export const BILL_PHOTOS_ENABLED = false;
-export const photosHidden = (purpose: UploadPurpose) => !BILL_PHOTOS_ENABLED && (purpose === "expense" || purpose === "challan");
+export const BILL_PHOTOS_ENABLED = process.env.NEXT_PUBLIC_PHOTOS !== "off";
+export const photosHidden = (purpose: UploadPurpose) => purpose === "logo" || (!BILL_PHOTOS_ENABLED && (purpose === "expense" || purpose === "challan"));
 
 /** Add, replace or remove one attached photo. Uploads at once and hands back the attachment id. */
 export function PhotoField(props: Props) {
@@ -35,8 +38,8 @@ function PhotoFieldInner({ value, onChange, purpose, label, hint, variant = "pho
   const picker = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
-  // Logo and signature are drawn on the PDF, which only embeds JPG and PNG. Bill photos may also be a PDF or WebP.
-  const accept = purpose === "logo" || purpose === "signature" ? "image/png,image/jpeg" : "image/*,application/pdf";
+  // Logo and signature are drawn on the PDF, which only embeds JPG and PNG. Bill files may also be any image, a PDF or a Word file.
+  const accept = purpose === "logo" || purpose === "signature" ? "image/png,image/jpeg" : FILE_ACCEPT;
 
   async function take(file: File | undefined) {
     if (!file) return;
