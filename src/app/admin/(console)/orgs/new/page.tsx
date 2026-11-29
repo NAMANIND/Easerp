@@ -69,7 +69,7 @@ function NewOrgForm() {
         <div className="space-y-5 p-6">
           <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-full bg-brand-soft text-brand"><Check size={20} strokeWidth={3} /></span><div><p className="font-semibold">{created.name} is ready</p><p className="text-sm text-muted">{created.addedTo ? `Added as another firm of ${created.addedTo}. ` : ""}Roles, categories, a cash account and bill numbering were set up for it.</p></div></div>
           {created.invite
-            ? <InviteLink url={created.invite.url} expiresInDays={created.invite.expiresInDays} who={f.ownerName} />
+            ? <InviteLink url={created.invite.url} expiresInDays={created.invite.expiresInDays} who={f.ownerName} existing={created.invite.existing} />
             : <div className="rounded-lg border border-border bg-surface/60 p-4 text-sm"><p className="font-semibold">{f.ownerName}&apos;s login is ready</p><p className="mt-1 text-muted">{created.login?.existing ? `${f.ownerContact} already had a login, so they were added to this business with their existing password.` : `They can sign in at the normal sign-in page with ${f.ownerContact} and the password you set. Tell them the password yourself; it is not shown again.`}</p></div>}
           <div className="flex gap-3">
             <Link href={`/admin/orgs/${created.id}`}><Button size="sm">Open organization</Button></Link>
@@ -144,7 +144,7 @@ function NewOrgForm() {
           <Panel title="First Owner"><div className="space-y-4 p-5">
             <DField label="Owner name" error={errors["owner.name"]}><DInput value={f.ownerName} onChange={set("ownerName")} required /></DField>
             <div role="radiogroup" aria-label="How the owner gets in" className="grid gap-2 sm:grid-cols-2">
-              {([["link", "Send an invite link", "You copy a one-time link. They choose their own password."], ["login", "Create the login here", "You set the password now and tell them."]] as const).map(([v, t, h]) => (
+              {([["link", "Send an invite link", "You copy a one-time link. They choose their own password."], ["login", "Create the login here", "You set the password now and tell them. If the owner already has an Easerp login, you get an invite link instead and no password is set."]] as const).map(([v, t, h]) => (
                 <button key={v} type="button" role="radio" aria-checked={ownerMode === v} onClick={() => setOwnerMode(v)} className={cn("rounded-lg border p-3 text-left transition", ownerMode === v ? "border-brand bg-brand-soft/50" : "border-border hover:bg-surface")}>
                   <span className="block text-sm font-semibold">{t}</span><span className="block text-xs text-muted">{h}</span>
                 </button>

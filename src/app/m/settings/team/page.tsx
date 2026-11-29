@@ -52,6 +52,7 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
   const [contact, setContact] = useState("");
   const [roleId, setRoleId] = useState("");
   const [link, setLink] = useState<string | null>(null);
+  const [linkExisting, setLinkExisting] = useState(false);
   const [mode, setMode] = useState<"link" | "login">("link");
   const [name, setName] = useState("");
   const [pw, setPw] = useState("");
@@ -70,6 +71,7 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
       ) : link ? (
         <div className="space-y-4">
           <p className="text-sm text-muted">Send this link to {contact}. It works once and expires in 7 days. It is shown only now.</p>
+          {linkExisting && <p className="rounded-xl bg-brand-soft px-3 py-2 text-sm text-brand">They already have an Easerp login, so no password is set here. They open the link and sign in with the password they already have.</p>}
           <p className="break-all rounded-xl bg-surface p-3 text-sm">{full}</p>
           <Button full size="lg" onClick={async () => { if (navigator.share) { try { await navigator.share({ url: full, title: "Join on Easerp" }); } catch { /* cancelled */ } } else { await navigator.clipboard.writeText(full); toast("Link copied"); } }}>Share link</Button>
           <button className="w-full py-2 text-sm font-semibold text-muted" onClick={onClose}>Done</button>
@@ -77,13 +79,13 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
       ) : (
         <div className="space-y-5">
           <div className="flex gap-2"><Chip active={mode === "link"} onClick={() => setMode("link")}>Send a link</Chip><Chip active={mode === "login"} onClick={() => setMode("login")}>Create login now</Chip></div>
-          <p className="-mt-2 text-xs text-muted">{mode === "link" ? "You get a one-time link to send. They choose their own password." : "You set their name and password here. They can sign in straight away."}</p>
+          <p className="-mt-2 text-xs text-muted">{mode === "link" ? "You get a one-time link to send. They choose their own password." : "You set their name and password here. They can sign in straight away. If they already have an Easerp login, you get a link instead and no password is set."}</p>
           {mode === "login" && <Field label="Their name"><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></Field>}
           <Field label="Email or phone"><Input value={contact} onChange={(e) => setContact(e.target.value)} autoFocus inputMode="email" /></Field>
           {mode === "login" && <Field label="Password (at least 8 characters)"><Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></Field>}
           <div><p className="mb-2 text-sm font-medium text-muted">Role</p><div className="flex flex-wrap gap-2">{roles?.filter((r) => r.name !== "Owner").map((r) => <Chip key={r.id} active={roleId === r.id} onClick={() => setRoleId(r.id)}>{r.name}</Chip>)}</div></div>
           <Button full size="lg" disabled={contact.trim().length < 5 || !roleId || loginIncomplete || m.isPending}
-            onClick={() => m.mutate(undefined as never, { onSuccess: (r) => { const x = r as { created: boolean; existing: boolean; url: string }; if (x.created) setMade({ existing: x.existing }); else setLink(x.url); }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>{mode === "login" ? "Create login" : "Create invite"}</Button>
+            onClick={() => m.mutate(undefined as never, { onSuccess: (r) => { const x = r as { created: boolean; existing: boolean; url: string }; if (x.created) setMade({ existing: x.existing }); else { setLinkExisting(x.existing); setLink(x.url); } }, onError: (e) => toast(e instanceof ApiError ? e.message : "Failed", { tone: "error" }) })}>{mode === "login" ? "Create login" : "Create invite"}</Button>
         </div>
       )}
     </Sheet>
@@ -101,9 +103,11 @@ function MemberSheet({ member, onClose }: { member: Member; onClose: () => void 
     <>
     <Sheet open onClose={onClose} title={member.user.name}>
       <div className="space-y-5">
-        <div><p className="mb-2 text-sm font-medium text-muted">Role</p><div className="flex flex-wrap gap-2">{roles?.map((r) => <Chip key={r.id} active={roleId === r.id} onClick={() => setRoleId(r.id)}>{r.name}</Chip>)}</div></div>
+        <div><p className="mb-2 text-sm font-medium text-muted">Role</p><div className="flex flex-wrap gap-2">{roles?.filter((r) => r.name !== "Owner" || member.role.name === "Owner").map((r) => <Chip key={r.id} active={roleId === r.id} onClick={() => setRoleId(r.id)}>{r.name}</Chip>)}</div></div>
         <Button full size="lg" disabled={roleId === member.role.id || m.isPending} onClick={() => go({ roleId }, "Role changed")}>Save role</Button>
-        <Button full variant="outline" onClick={() => setResetting(true)}>Reset password</Button>
+        {member.inOtherBusiness
+          ? <p className="rounded-xl bg-surface px-4 py-3 text-sm text-muted">{member.user.name} also uses Easerp in another business, so only they or Easerp support can change their password.</p>
+          : <Button full variant="outline" onClick={() => setResetting(true)}>Reset password</Button>}
         <Button full variant={disabled ? "soft" : "outline"} disabled={m.isPending} onClick={() => go({ status: disabled ? "ACTIVE" : "DISABLED" }, disabled ? "Access restored" : "Access turned off")}>{disabled ? "Turn access back on" : "Turn off access"}</Button>
       </div>
     </Sheet>

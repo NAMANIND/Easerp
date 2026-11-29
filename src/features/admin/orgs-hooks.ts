@@ -20,7 +20,7 @@ export interface OrgMembers {
   members: { id: string; status: "INVITED" | "ACTIVE" | "DISABLED"; user: { id: string; name: string; email: string | null; phone: string | null; active: boolean }; role: { name: string } }[];
   pendingInvites: { id: string; email: string | null; phone: string | null; expiresAt: string; role: { name: string } }[];
 }
-export interface OwnerInvite { token: string; url: string; expiresInDays: number }
+export interface OwnerInvite { token: string; url: string; expiresInDays: number; /** The owner already has an Easerp login (no password is set; they sign in with it). */ existing?: boolean }
 
 export interface OrgFilters { q: string; status: string; planId: string }
 

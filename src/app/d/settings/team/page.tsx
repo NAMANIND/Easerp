@@ -36,7 +36,7 @@ export default function TeamSettings() {
               : <DSelect className="h-9 w-44" value={m.role.id} disabled={update.isPending} onChange={(e) => go({ id: m.id, roleId: e.target.value }, "Role changed")} aria-label={`Role for ${m.user.name}`}>{roles?.filter((r) => r.name !== "Owner").map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</DSelect> },
             { key: "s", header: "Access", cell: (m: Member) => <StatusPill status={m.status === "DISABLED" ? "DISABLED" : "ACTIVE"} /> },
             { key: "a", header: "", align: "right", cell: (m: Member) => m.user.id === me?.user.id ? null : (
-              <div className="flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => setResetting(m)}>Reset password</Button><Button size="sm" variant="outline" disabled={update.isPending} onClick={() => go({ id: m.id, status: m.status === "DISABLED" ? "ACTIVE" : "DISABLED" }, m.status === "DISABLED" ? "Access restored" : "Access turned off")}>{m.status === "DISABLED" ? "Turn on" : "Turn off"}</Button></div>) },
+              <div className="flex items-center justify-end gap-2">{m.inOtherBusiness ? <span className="max-w-40 text-right text-xs text-muted" title="Only they or Easerp support can change their password">Also in another business</span> : <Button size="sm" variant="outline" onClick={() => setResetting(m)}>Reset password</Button>}<Button size="sm" variant="outline" disabled={update.isPending} onClick={() => go({ id: m.id, status: m.status === "DISABLED" ? "ACTIVE" : "DISABLED" }, m.status === "DISABLED" ? "Access restored" : "Access turned off")}>{m.status === "DISABLED" ? "Turn on" : "Turn off"}</Button></div>) },
           ]} />
       </Panel>
       {!!data?.pendingInvites.length && (
@@ -60,6 +60,7 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
   const [contact, setContact] = useState("");
   const [roleId, setRoleId] = useState("");
   const [link, setLink] = useState<string | null>(null);
+  const [linkExisting, setLinkExisting] = useState(false);
   const [mode, setMode] = useState<"link" | "login">("link");
   const [name, setName] = useState("");
   const [pw, setPw] = useState("");
@@ -78,6 +79,7 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
       ) : link ? (
         <div className="space-y-4">
           <p className="text-sm text-muted">Send this link to {contact}. It works once and expires in 7 days. <b className="text-ink">It is shown only now.</b></p>
+          {linkExisting && <p className="rounded-lg bg-brand-soft px-3 py-2 text-sm text-brand">They already have an Easerp login, so no password is set here. They open the link and sign in with the password they already have.</p>}
           <div className="flex items-center gap-2"><input readOnly value={full} className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm" onFocus={(e) => e.currentTarget.select()} />
             <Button size="sm" onClick={async () => { await navigator.clipboard.writeText(full); toast("Link copied"); }}><Copy size={15} />Copy</Button></div>
           <div className="flex justify-end"><Button size="sm" variant="outline" onClick={onClose}>Done</Button></div>
@@ -85,7 +87,7 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
       ) : (
         <div className="space-y-4">
           <div role="radiogroup" aria-label="How to add them" className="grid grid-cols-2 gap-2">
-            {([["link", "Send a link", "They choose their own password."], ["login", "Create login now", "You set the password here."]] as const).map(([v, t, h]) => (
+            {([["link", "Send a link", "They choose their own password."], ["login", "Create login now", "You set the password here. If they already have an Easerp login, you get a link instead."]] as const).map(([v, t, h]) => (
               <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)} className={`rounded-lg border p-3 text-left transition ${mode === v ? "border-brand bg-brand-soft/50" : "border-border hover:bg-surface"}`}>
                 <span className="block text-sm font-semibold">{t}</span><span className="block text-xs text-muted">{h}</span>
               </button>
@@ -96,7 +98,7 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
           {mode === "login" && <DField label="Password" hint="At least 8 characters. Tell them yourself."><DInput type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></DField>}
           <DField label="Role"><DSelect value={roleId} onChange={(e) => setRoleId(e.target.value)}><option value="">Choose a role…</option>{roles?.filter((r) => r.name !== "Owner").map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</DSelect></DField>
           <div className="flex justify-end gap-2"><Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button size="sm" disabled={contact.trim().length < 5 || !roleId || loginIncomplete || m.isPending} onClick={() => m.mutate(undefined as never, { onSuccess: (r) => { const x = r as { created: boolean; existing: boolean; url: string }; if (x.created) setMade({ existing: x.existing }); else setLink(x.url); }, onError: (e) => toast(errText(e, "Failed"), { tone: "error" }) })}>{mode === "login" ? "Create login" : "Create invite"}</Button></div>
+            <Button size="sm" disabled={contact.trim().length < 5 || !roleId || loginIncomplete || m.isPending} onClick={() => m.mutate(undefined as never, { onSuccess: (r) => { const x = r as { created: boolean; existing: boolean; url: string }; if (x.created) setMade({ existing: x.existing }); else { setLinkExisting(x.existing); setLink(x.url); } }, onError: (e) => toast(errText(e, "Failed"), { tone: "error" }) })}>{mode === "login" ? "Create login" : "Create invite"}</Button></div>
         </div>
       )}
     </Modal>

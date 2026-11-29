@@ -105,14 +105,22 @@ export async function listMembers(ctx: TenantCtx) {
     }),
     ctx.db.invite.findMany({ where: { acceptedAt: null, expiresAt: { gt: new Date() } }, select: { id: true, email: true, phone: true, expiresAt: true, role: { select: { name: true } } } }),
   ]);
-  return { members, pendingInvites: invites };
+  // Anyone who also belongs to another business cannot have their password reset by an owner here (the UI hides the button).
+  const others = await db.membership.findMany({ where: { userId: { in: members.map((m) => m.userId) }, orgId: { not: ctx.orgId } }, select: { userId: true } });
+  const elsewhere = new Set(others.map((o) => o.userId));
+  return { members: members.map((m) => ({ ...m, inOtherBusiness: elsewhere.has(m.userId) })), pendingInvites: invites };
 }
 
 export async function updateMember(ctx: TenantCtx, id: string, input: z.infer<typeof updateMemberBody>) {
   const m = await ctx.db.membership.findFirst({ where: { id }, include: { role: true } });
   if (!m) throw notFound("Member");
   if (m.userId === ctx.user.id && (input.status === "DISABLED" || input.roleId)) throw invalidState("You cannot change your own role or disable yourself");
-  if (input.roleId && !(await ctx.db.role.findFirst({ where: { id: input.roleId } }))) throw notFound("Role");
+  if (input.roleId) {
+    const role = await ctx.db.role.findFirst({ where: { id: input.roleId } });
+    if (!role) throw notFound("Role");
+    // Owners are made on purpose, from Settings → Firms or by Easerp support, not by a role dropdown.
+    if (role.name === "Owner" && m.role.name !== "Owner") throw invalidState("The Owner role is given from Settings → Firms or by Easerp support");
+  }
   const { siteIds, ...rest } = input;
   await db.$transaction(async (tx) => {
     if (Object.keys(rest).length) await tx.membership.update({ where: { id }, data: rest });
@@ -139,20 +147,22 @@ export async function createInvite(ctx: TenantCtx, input: z.infer<typeof createI
   const email = normEmail(input.email);
   const phone = normPhone(input.phone);
   await assertNotAlreadyInvited(ctx.orgId, { email, phone });
-  if (input.password) {
-    // Create their login now (no link). A person who already has a login elsewhere is just added here, password unchanged.
-    const found = await db.user.findFirst({ where: { OR: identityMatch(email, phone) } });
-    const user = found ?? (await db.user.create({ data: { name: input.name!.trim(), email, phone, passwordHash: await hashPassword(input.password) } }));
+  // One person, one login, one password. If this email or phone already has a login, no password is set here: they get an
+  // invite link and join with the password they already have.
+  const found = await db.user.findFirst({ where: { OR: identityMatch(email, phone) }, select: { id: true } });
+  if (input.password && !found) {
+    // A new person: create their login now (no link).
+    const user = (await db.user.create({ data: { name: input.name!.trim(), email, phone, passwordHash: await hashPassword(input.password) } }));
     await ctx.db.membership.create({ data: { userId: user.id, roleId: input.roleId, status: "ACTIVE" } as never });
     await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "member.create", entityType: "user", entityId: user.id, after: { email, phone, roleId: input.roleId, loginCreated: !found } });
-    return { created: true as const, existing: !!found, url: null, token: null, expiresInDays: 0 };
+    return { created: true as const, existing: false, url: null, token: null, expiresInDays: 0 };
   }
   const raw = randomBytes(24).toString("base64url");
   await ctx.db.invite.create({
     data: { email, phone, roleId: input.roleId, token: hashToken(raw), expiresAt: new Date(Date.now() + 7 * 86_400_000), invitedById: ctx.user.id } as never,
   });
   await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "invite.create", entityType: "invite", after: { email: input.email, phone: input.phone, roleId: input.roleId } });
-  return { created: false as const, existing: false, token: raw, url: `/accept-invite?token=${raw}`, expiresInDays: 7 };
+  return { created: false as const, existing: !!found, token: raw, url: `/accept-invite?token=${raw}`, expiresInDays: 7 };
 }
 
 /** Delete an invite that has not been used yet; its link stops working at once. */

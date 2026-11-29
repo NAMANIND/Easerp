@@ -62,7 +62,9 @@ export async function createOrg(ctx: AdminCtx, input: z.infer<typeof createOrgBo
 
   const profile = input.profile ? normalizeSettingsPatch(input.profile) : undefined; // validates GSTIN, fills state and PAN
   const rawToken = randomBytes(24).toString("base64url");
-  let ownerExisting = false;
+  // One person, one login: if the owner already has one, no password is set here; they get an invite link instead.
+  const ownerFound = input.owner.password ? await db.user.findFirst({ where: { OR: identityMatch(normEmail(input.owner.email), normPhone(input.owner.phone)) }, select: { id: true } }) : null;
+  const createLogin = !!input.owner.password && !ownerFound;
 
   const org = await db.$transaction(async (tx) => {
     // Either a new client (this becomes its primary firm) or one more firm for an existing client (up to the cap).
@@ -81,13 +83,11 @@ export async function createOrg(ctx: AdminCtx, input: z.infer<typeof createOrgBo
     }
 
     const { org: created, ownerRoleId } = await createFirmRow(tx, { clientId, name: input.name, slug, isPrimary, planId, modules, profile: profile as Prisma.OrgSettingsUncheckedCreateInput | undefined });
-    if (input.owner.password) {
-      // Create the owner's login now. If that person already has one (an owner of another firm), just add them here.
+    if (createLogin) {
+      // A new person: create the owner's login now.
       const email = normEmail(input.owner.email);
       const phone = normPhone(input.owner.phone);
-      const found = await tx.user.findFirst({ where: { OR: identityMatch(email, phone) } });
-      ownerExisting = !!found;
-      const user = found ?? (await tx.user.create({ data: { name: input.owner.name, email, phone, passwordHash: await hashPassword(input.owner.password) } }));
+      const user = await tx.user.create({ data: { name: input.owner.name, email, phone, passwordHash: await hashPassword(input.owner.password!) } });
       await tx.membership.create({ data: { orgId: created.id, userId: user.id, roleId: ownerRoleId, status: "ACTIVE" } });
     } else {
       await tx.invite.create({
@@ -107,8 +107,8 @@ export async function createOrg(ctx: AdminCtx, input: z.infer<typeof createOrgBo
   });
 
   // Login created here: nothing to share but the sign-in. Otherwise the raw invite token is shown ONCE.
-  if (input.owner.password) return { ...org, ownerInvite: null, ownerLogin: { existing: ownerExisting } };
-  return { ...org, ownerLogin: null, ownerInvite: { token: rawToken, url: `/accept-invite?token=${rawToken}`, expiresInDays: INVITE_DAYS } };
+  if (createLogin) return { ...org, ownerInvite: null, ownerLogin: { existing: false } };
+  return { ...org, ownerLogin: null, ownerInvite: { token: rawToken, url: `/accept-invite?token=${rawToken}`, expiresInDays: INVITE_DAYS, existing: !!ownerFound } };
 }
 
 export async function updateOrg(ctx: AdminCtx, id: string, input: z.infer<typeof updateOrgBody>) {

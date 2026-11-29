@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/server/db/client";
 import { acceptInvite, inviteInfo, tenantLogin } from "@/server/modules/auth/service";
 import { createInviteBody } from "@/server/modules/core/schemas";
-import { createInvite, resetMemberPassword, revokeInvite } from "@/server/modules/core/service";
+import { createInvite, listMembers, resetMemberPassword, revokeInvite, updateMember } from "@/server/modules/core/service";
 import { resetOrgUserPassword } from "@/server/modules/orgs/service";
 import { PASSWORD, addMember, clearCookies, errorOf, newAdmin, newOrg, parse, uid } from "./kit";
 
@@ -103,5 +103,62 @@ describe("forgot password: set a new one for someone", () => {
     expect((await errorOf(() => resetMemberPassword(org.owner, mine.id, "Brand-New-Passw0rd!")))?.code).toBe("INVALID_STATE");
     const viewer = await addMember(org.id, "Viewer");
     expect(viewer.ctx.can("users:manage")).toBe(false);
+  });
+});
+
+describe("one login, one password: no password is set for someone who already has a login", () => {
+  it("creating a login for an existing email makes an invite link instead, and changes nothing", async () => {
+    const admin = await newAdmin();
+    const a = await newOrg(admin);
+    const b = await newOrg(admin);
+    const person = await addMember(b.id, "Viewer");
+    clearCookies();
+    const before = await db.user.findUniqueOrThrow({ where: { id: person.userId } });
+    const r = await createInvite(a.owner, parse(createInviteBody, { email: person.email, roleId: await roleId(a.id, "Accountant"), name: "Someone Else", password: "Owner-Typed-Passw0rd!" }));
+    expect(r).toMatchObject({ created: false, existing: true });
+    expect(r.url).toContain("/accept-invite");
+    const after = await db.user.findUniqueOrThrow({ where: { id: person.userId } });
+    expect(after.passwordHash).toBe(before.passwordHash); // the typed password was not used
+    expect(after.name).toBe(before.name); // nor the typed name
+    expect(await db.membership.count({ where: { orgId: a.id, userId: person.userId } })).toBe(0); // not added until they accept
+    await expect(tenantLogin(person.email, PASSWORD, ip())).resolves.toBeTruthy();
+  });
+
+  it("Super Admin creating a business for an owner who already has a login gets an invite link", async () => {
+    const admin = await newAdmin();
+    const b = await newOrg(admin);
+    const person = await addMember(b.id, "Viewer");
+    clearCookies();
+    const { createOrg } = await import("@/server/modules/orgs/service");
+    const created = await createOrg(admin, { name: `Second ${uid()}`, owner: { name: "Nobody", email: person.email, password: "Admin-Typed-Passw0rd!" } } as never);
+    expect(created.ownerLogin).toBeNull();
+    expect(created.ownerInvite).toMatchObject({ existing: true });
+    expect(await db.membership.count({ where: { orgId: created.id } })).toBe(0);
+    await acceptInvite({ token: created.ownerInvite!.token, password: PASSWORD }, ip());
+    expect(await db.membership.count({ where: { orgId: created.id, userId: person.userId } })).toBe(1);
+  });
+});
+
+describe("team screen details", () => {
+  it("flags people who also belong to another business, so the reset button can be hidden", async () => {
+    const admin = await newAdmin();
+    const a = await newOrg(admin);
+    const b = await newOrg(admin);
+    const shared = await addMember(b.id, "Viewer");
+    clearCookies();
+    await db.membership.create({ data: { orgId: a.id, userId: shared.userId, roleId: await roleId(a.id, "Viewer"), status: "ACTIVE" } });
+    const { members } = await listMembers(a.owner);
+    expect(members.find((m) => m.userId === shared.userId)?.inOtherBusiness).toBe(true);
+    expect(members.find((m) => m.userId === a.owner.user.id)?.inOtherBusiness).toBe(false);
+  });
+
+  it("the Owner role cannot be handed out from the team screen, but other role changes work", async () => {
+    const org = await newOrg(await newAdmin());
+    const member = await addMember(org.id, "Viewer");
+    clearCookies();
+    const m = await db.membership.findFirstOrThrow({ where: { orgId: org.id, userId: member.userId } });
+    const ownerRole = await roleId(org.id, "Owner");
+    expect((await errorOf(() => updateMember(org.owner, m.id, { roleId: ownerRole } as never)))?.code).toBe("INVALID_STATE");
+    await expect(updateMember(org.owner, m.id, { roleId: await roleId(org.id, "Accountant") } as never)).resolves.toBeTruthy();
   });
 });
