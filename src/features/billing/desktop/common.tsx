@@ -1,8 +1,8 @@
 "use client";
 import { CustomerPicker as MobileCustomerPicker } from "@/features/billing/mobile/customer-picker";
-import { shareBill } from "@/features/share/bill-share";
 import { openShare } from "@/features/share/store";
-import { Download, Printer, Share2 } from "lucide-react";
+import { Download, Loader2, Printer, Share2 } from "lucide-react";
+import { useBillPdf } from "../use-bill-pdf";
 import { addDays, isoDate } from "@/shared/dates";
 import { cn } from "@/ui/cn";
 import { Amount } from "@/ui/mobile/money";
@@ -92,17 +92,17 @@ export function DesktopBillActions({ billId, number, gst }: { billId: string; nu
   const copy = gst ? "original" : "none";
   const url = (download = false) => `/api/v1/bills/${billId}/pdf?copy=${copy}${download ? "&download=1" : ""}`;
   const blob = async () => { const r = await fetch(url()); if (!r.ok) throw new Error("pdf"); return r.blob(); };
+  const pdf = useBillPdf(billId, number, copy);
 
   async function run(kind: "print" | "download" | "share") {
     try {
       if (kind === "download") { window.location.assign(url(true)); return; }
-      const b = await blob();
       if (kind === "share") {
-        const file = new File([b], `${number}.pdf`, { type: "application/pdf" });
-        if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: `Bill ${number}` });
-        else { window.location.assign(url(true)); toast("Sharing isn't available here, downloading instead"); }
+        // The PDF file itself through the computer's share sheet. Browsers without file sharing save the PDF instead.
+        if (!(await pdf.share())) { window.location.assign(url(true)); toast("This browser can't share files. The PDF is saved, attach it to your message."); }
         return;
       }
+      const b = await blob();
       const frame = document.createElement("iframe");
       frame.style.cssText = "position:fixed;width:0;height:0;border:0;opacity:0";
       frame.src = URL.createObjectURL(b);
@@ -117,7 +117,7 @@ export function DesktopBillActions({ billId, number, gst }: { billId: string; nu
     <div className="flex flex-wrap items-center gap-2">
       <Button size="sm" variant="outline" onClick={() => run("download")}><Download size={15} />PDF</Button>
       <Button size="sm" variant="outline" onClick={() => run("print")}><Printer size={15} />Print</Button>
-      <Button size="sm" variant="outline" onClick={() => shareBill({ id: billId, number })}><Share2 size={15} />Share</Button>
+      <Button size="sm" variant="outline" disabled={pdf.waiting} onClick={() => run("share")}>{pdf.waiting ? <Loader2 size={15} className="animate-spin" /> : <Share2 size={15} />}{pdf.waiting ? `Preparing… ${pdf.seconds}s` : "Share PDF"}</Button>
     </div>
   );
 }
