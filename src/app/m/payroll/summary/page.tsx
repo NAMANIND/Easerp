@@ -8,6 +8,7 @@ import { periodRange, type PeriodKind } from "@/features/payroll/calendar";
 import { usePayrollSummary } from "@/features/payroll/hooks";
 import { useSettings } from "@/features/settings/hooks";
 import { isoDate, shortDate } from "@/shared/dates";
+import { ReportActions } from "@/features/export/report-actions";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { EmptyState, ListSkeleton, Row, Section } from "@/ui/mobile/list";
 import { Amount } from "@/ui/mobile/money";
@@ -32,6 +33,7 @@ export default function PayrollSummary() {
         <div className="no-print no-scrollbar flex gap-2 overflow-x-auto px-4">{PERIODS.map(([v, l]) => <Chip key={v} active={kind === v} onClick={() => setKind(v)}>{l}</Chip>)}<Chip active={kind === "custom"} onClick={() => setKind("custom")}><CalendarDays size={14} className="mr-1.5 inline" />Custom</Chip></div>
         {kind === "custom" && <div className="no-print mx-4"><DateRange from={custom.from} to={custom.to} max={isoDate()} onChange={setCustom} /></div>}
         <p className="px-5 text-sm text-muted">{shortDate(from)} – {shortDate(to)}</p>
+        <div className="no-print"><ReportActions type="payroll" from={from} to={to} /></div>
         {isLoading || !data ? <ListSkeleton /> : (
           <>
             <div className="mx-4 grid grid-cols-2 gap-3">

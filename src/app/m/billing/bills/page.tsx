@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { useBillsList } from "@/features/billing/hooks";
+import { billsCsv } from "@/features/billing/csv";
+import { CsvButton } from "@/features/export/csv-button";
 import { BillBadge } from "@/features/billing/mobile/bill-badge";
 import { shortDate, dateTime } from "@/shared/dates";
 import { AppBar } from "@/ui/mobile/app-bar";
@@ -18,7 +20,7 @@ export default function AllBillsPage() {
   const { data, isLoading } = useBillsList({ q, paymentStatus: f });
   return (
     <>
-      <AppBar back title="All bills" />
+      <AppBar back title="All bills" action={<CsvButton filename="bills.csv" load={() => billsCsv({ q, paymentStatus: f })} />} />
       <main className="space-y-4">
         <div className="relative mx-4">
           <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted" />

@@ -2,6 +2,9 @@
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal } from "lucide-react";
+import { CsvButton } from "@/features/export/csv-button";
+import { txnsToCsv } from "@/features/money/desktop/csv";
+import { fetchAllTxns } from "@/features/money/desktop/hooks";
 import { useTxns } from "@/features/money/hooks";
 import { countFilters, TxnFilterSheet } from "@/features/money/mobile/txn-filter-sheet";
 import { TxnSheet } from "@/features/money/mobile/txn-sheet";
@@ -31,11 +34,12 @@ function Txns() {
 
   return (
     <>
-      <AppBar back title="Transactions" action={
+      <AppBar back title="Transactions" action={<div className="flex">
+        <CsvButton filename={`transactions-${new Date().toISOString().slice(0, 10)}.csv`} load={async () => { const all = await fetchAllTxns({ q, ...extra, ...(f === "untraced" ? { chip: "untraced" } : f ? { direction: f } : {}) }); return { text: txnsToCsv(all), count: all.length }; }} />
         <button onClick={() => setFiltering(true)} aria-label="Filter" className="relative grid size-11 place-items-center rounded-full text-brand active:bg-surface">
           <SlidersHorizontal size={22} />
           {active > 0 && <span className="absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-brand text-[10px] font-bold text-brand-ink">{active}</span>}
-        </button>
+        </button></div>
       } />
       <main className="space-y-4">
         <div className="relative mx-4">

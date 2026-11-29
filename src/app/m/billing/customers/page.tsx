@@ -3,7 +3,9 @@ import { Can } from "@/ui/can";
 import { useState } from "react";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
+import { customersCsv } from "@/features/billing/csv";
 import { useCustomers } from "@/features/billing/hooks";
+import { CsvButton } from "@/features/export/csv-button";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Avatar, Badge, EmptyState, ListSkeleton, Row, Section } from "@/ui/mobile/list";
 import { Amount } from "@/ui/mobile/money";
@@ -17,7 +19,7 @@ export default function CustomersPage() {
   const { data, isLoading } = useCustomers({ q, filter: f });
   return (
     <>
-      <AppBar back title="Customers" action={<Can p="billing:challan"><Link href="/billing/customers/new" aria-label="Add customer" className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Plus size={26} /></Link></Can>} />
+      <AppBar back title="Customers" action={<div className="flex"><CsvButton filename="customers.csv" load={() => customersCsv({ q, filter: f })} /><Can p="billing:challan"><Link href="/billing/customers/new" aria-label="Add customer" className="grid size-11 place-items-center rounded-full text-brand active:bg-surface"><Plus size={26} /></Link></Can></div>} />
       <main className="space-y-4">
         <div className="relative mx-4">
           <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted" />

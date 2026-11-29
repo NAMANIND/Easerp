@@ -6,6 +6,7 @@ import { useMoneyReport } from "@/features/money/hooks";
 import { monthBounds } from "@/features/money/period";
 import { fundTypeLabel, type RankRow } from "@/features/money/types";
 import { isoDate, shortDate, dateTime } from "@/shared/dates";
+import { ReportActions } from "@/features/export/report-actions";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Badge, Row, Section, Skeleton } from "@/ui/mobile/list";
 import { Amount } from "@/ui/mobile/money";
@@ -47,6 +48,7 @@ export default function ReportPage() {
           <div className="mx-4"><DateRange from={custom.from} to={custom.to} max={isoDate()} onChange={setCustom} /></div>
         )}
         <p className="px-5 text-sm text-muted">{shortDate(from)} – {shortDate(to)}</p>
+        <ReportActions type="money" from={from} to={to} />
 
         {isLoading || !r ? <div className="space-y-3 px-4"><Skeleton className="h-24 w-full rounded-card" /><Skeleton className="h-40 w-full rounded-card" /></div> : (
           <>

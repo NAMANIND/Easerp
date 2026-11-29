@@ -1,7 +1,7 @@
 "use client";
 import { Can } from "@/ui/can";
 import Link from "next/link";
-import { BarChart3, FilePlus2, FileText, Receipt, Settings, Users } from "lucide-react";
+import { BarChart3, FilePlus2, FileText, HandCoins, Receipt, Settings, Users } from "lucide-react";
 import { useBills, useBillingSummary } from "@/features/billing/hooks";
 import { shortDate, dateTime } from "@/shared/dates";
 import { AppBar } from "@/ui/mobile/app-bar";
@@ -37,6 +37,8 @@ export default function BillingHome() {
           ))}
         </div>
         <Section>
+          <Row href="/billing/challans" leading={<FilePlus2 className="text-brand" />} title="All challans" subtitle="Open, billed and paper-only" />
+          <Row href="/billing/payments" leading={<HandCoins className="text-brand" />} title="All payments" subtitle="Everything received, by period" />
           <Row href="/billing/bills" leading={<Receipt className="text-brand" />} title="All bills" subtitle="Search and filter by paid, overdue, deleted" />
           <Row href="/billing/report" leading={<BarChart3 className="text-brand" />} title="Billing report" subtitle="Sales, GST, ageing, top customers" />
         </Section>
