@@ -3,6 +3,7 @@ import { db } from "../db/client";
 import { tenantDb, type TenantDb } from "../db/tenant";
 import { AppError, forbidden } from "../http/errors";
 import { AREA_MODULE, PERMISSIONS, type Permission } from "../permissions";
+import { cacheGet, cacheSet } from "./cache";
 import { readSession } from "./session";
 
 export interface AdminCtx {
@@ -38,7 +39,8 @@ export interface TenantCtx {
 export async function loadAdminCtx(): Promise<AdminCtx> {
   const session = await readSession("ADMIN");
   if (!session) throw new AppError("UNAUTHENTICATED", "Sign in required");
-  const admin = await db.platformAdmin.findUnique({ where: { userId: session.userId } });
+  const adminKey = `admin:${session.userId}`;
+  const admin = cacheGet<Awaited<ReturnType<typeof db.platformAdmin.findUnique>>>(adminKey) ?? cacheSet(adminKey, await db.platformAdmin.findUnique({ where: { userId: session.userId } }));
   if (!admin?.active) throw forbidden("Not a platform admin");
   return { kind: "admin", user: session.user, adminId: admin.id, session };
 }
@@ -55,6 +57,7 @@ export async function loadTenantCtx(): Promise<TenantCtx> {
 
   // Each database round trip costs the network latency to Postgres, so independent reads run together.
   const orgOf = (id: string) => db.organization.findUnique({ relationLoadStrategy: "join", where: { id }, include: { modules: true } });
+  const membershipOf = (o: string, userId: string) => db.membership.findUnique({ relationLoadStrategy: "join", where: { orgId_userId: { orgId: o, userId } }, include: { role: true } });
   let org: Awaited<ReturnType<typeof orgOf>>;
 
   if (session.impersonationId) {
@@ -67,10 +70,11 @@ export async function loadTenantCtx(): Promise<TenantCtx> {
     org = await orgOf(orgId);
   } else {
     if (!orgId) throw new AppError("UNAUTHENTICATED", "No active organization");
-    const [membership, found] = await Promise.all([
-      db.membership.findUnique({ relationLoadStrategy: "join", where: { orgId_userId: { orgId, userId: session.userId } }, include: { role: true } }),
-      orgOf(orgId),
-    ]);
+    // Role and organization are read together and cached for a minute; any write to either clears the cache.
+    const key = `tenant:${orgId}:${session.userId}`;
+    const hit = cacheGet<{ membership: Awaited<ReturnType<typeof membershipOf>>; found: Awaited<ReturnType<typeof orgOf>> }>(key);
+    const [membership, found] = hit ? [hit.membership, hit.found] : await Promise.all([membershipOf(orgId, session.userId), orgOf(orgId)]);
+    if (!hit && membership && found) cacheSet(key, { membership, found });
     if (!membership || membership.status !== "ACTIVE") throw forbidden("No access to this organization");
     roleName = membership.role.name;
     permissions = membership.role.permissions.filter((p): p is Permission =>

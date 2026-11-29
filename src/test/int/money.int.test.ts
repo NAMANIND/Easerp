@@ -6,7 +6,7 @@ import { customerStatement } from "@/server/modules/billing/customers";
 import { voidPayment } from "@/server/modules/billing/payments";
 import { createPaymentBody, statementQuery } from "@/server/modules/billing/schemas";
 import { createAccount, listAccounts } from "@/server/modules/money/accounts.service";
-import { listFunds } from "@/server/modules/money/funds.service";
+import { getFundStatement, listFunds } from "@/server/modules/money/funds.service";
 import { getPayable, payPayable, voidPayable } from "@/server/modules/money/payables.service";
 import { createAccountBody, createSplitTxnBody, createTransferBody, listAccountsQuery, listFundsQuery, payPayableBody } from "@/server/modules/money/schemas";
 import { createSplitTxn, createTransfer, voidTxnById } from "@/server/modules/money/txns.service";
@@ -34,6 +34,17 @@ describe("funds: spill, exhaustion, explicit splits, voiding", () => {
     const s = await fundState(c);
     expect(s.get(f1.id)).toEqual({ remaining: 0n, finished: true });
     expect(s.get(f2.id)).toEqual({ remaining: 40_000n, finished: false });
+  });
+
+  it("each fund's statement lists only its own share of a spend that was split across funds", async () => {
+    const c = await fresh();
+    const f1 = await addFund(c, 50_000, { date: "2026-11-01" });
+    const f2 = await addFund(c, 70_000, { date: "2026-11-05" });
+    await addExpense(c, 80_000, "auto");
+    const s1 = await getFundStatement(c, (await c.db.fund.findFirstOrThrow({ where: { txnId: f1.id } })).id);
+    const s2 = await getFundStatement(c, (await c.db.fund.findFirstOrThrow({ where: { txnId: f2.id } })).id);
+    expect(s1.expenses.map((e) => [big(e.amountFromFund!), big(e.amount)])).toEqual([[50_000n, 80_000n]]);
+    expect(s2.expenses.map((e) => [big(e.amountFromFund!), big(e.amount)])).toEqual([[30_000n, 80_000n]]);
   });
 
   it("money beyond all funds is saved as general funds (no error); 'none' never touches a fund", async () => {

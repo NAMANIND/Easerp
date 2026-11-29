@@ -12,7 +12,7 @@ export const GET = route({
 
 /** POST /api/v1/categories { name, parentId?, position? } */
 export const POST = route({
-  auth: "tenant",
+  auth: "tenant", idempotent: true,
   permission: "settings:edit",
   body: createCategoryBody,
   handler: async ({ ctx, body }) => new Created(await createCategory(ctx, body)),

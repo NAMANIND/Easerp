@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, ApiError } from "@/shared/api-client";
 import { checkGstin } from "@/shared/gst";
@@ -7,6 +8,7 @@ import { DField, DInput, DTextarea } from "@/ui/desktop/controls";
 import { Modal } from "@/ui/desktop/page";
 import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
+import { RecordActions } from "@/ui/record-actions";
 import { useBillingMutation } from "../hooks";
 import type { CustomerDetail } from "../types";
 
@@ -17,6 +19,7 @@ export function CustomerDialog({ customer, open, onClose, onSaved }: { customer?
     creditDays: customer?.creditDays == null ? "" : String(customer.creditDays), opening: customer ? String(Number(customer.openingBalance) / 100 || "") : "", notes: customer?.notes ?? "",
   });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((v) => ({ ...v, [k]: e.target.value }));
+  const router = useRouter();
   const g = f.gstin.trim() ? checkGstin(f.gstin.trim().toUpperCase()) : null;
   const m = useBillingMutation(() => {
     const body = {
@@ -27,6 +30,8 @@ export function CustomerDialog({ customer, open, onClose, onSaved }: { customer?
     };
     return customer ? api.patch<{ id: string }>(`/api/v1/customers/${customer.id}`, body) : api.post<{ id: string }>("/api/v1/customers", body);
   });
+  const archive = useBillingMutation((b: { active: boolean }) => api.patch(`/api/v1/customers/${customer!.id}`, b));
+  const remove = useBillingMutation(() => api.delete(`/api/v1/customers/${customer!.id}`));
   return (
     <Modal open={open} onClose={onClose} title={customer ? "Edit customer" : "Add customer"} width="max-w-xl">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -42,6 +47,15 @@ export function CustomerDialog({ customer, open, onClose, onSaved }: { customer?
         <DField label="Old dues before Easerp (₹)"><DInput value={f.opening} onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && set("opening")(e)} inputMode="decimal" /></DField>
         <DField label="Notes" className="sm:col-span-2"><DInput value={f.notes} onChange={set("notes")} /></DField>
       </div>
+      {customer && (
+        <div className="mt-5">
+          <RecordActions noun="customer" busy={m.isPending}
+            archiveLabel={customer.active === false ? "Restore" : "Archive"}
+            archiveHint={customer.active === false ? "Archived: hidden from new bills and challans. Their history is kept." : "Hides them from new bills and challans. Bills, payments and history stay."}
+            onArchive={async () => { await archive.mutateAsync({ active: customer.active === false }); onClose(); }}
+            onDelete={async () => { await remove.mutateAsync(undefined as never); onClose(); router.replace("/billing/customers"); }} />
+        </div>
+      )}
       <div className="mt-6 flex justify-end gap-2">
         <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
         <Button size="sm" disabled={!f.name.trim() || (!!g && !g.valid) || m.isPending}

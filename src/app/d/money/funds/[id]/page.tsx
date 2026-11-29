@@ -9,6 +9,7 @@ import { fundStatementText, shareText } from "@/features/money/share";
 import { fundTypeLabel } from "@/features/money/types";
 import { shortDate, dateTime } from "@/shared/dates";
 import { useMe } from "@/shared/use-me";
+import { formatINR } from "@/shared/money";
 import { Amount } from "@/ui/mobile/money";
 import { toast } from "@/ui/mobile/toast";
 import { Button } from "@/ui/primitives/button";
@@ -51,8 +52,8 @@ export default function FundPage({ params }: { params: Promise<{ id: string }> }
         <DataTable rows={s?.expenses} loading={isLoading} empty="Nothing has been spent from this fund yet."
           columns={[
             { key: "date", header: "Date", cell: (e) => <span className="text-muted">{dateTime(e.date, e.createdAt)}</span> },
-            { key: "what", header: "Spent on", cell: (e) => <div><p className="font-medium">{e.counterpartyName ?? e.category?.name ?? "Expense"}</p><p className="text-xs text-muted">{[e.counterpartyName ? e.category?.name : null, e.note].filter(Boolean).join(" · ")}</p></div> },
-            { key: "amt", header: "From this fund", align: "right", cell: (e) => <Amount paise={e.amount} tone="out" className="font-semibold" /> },
+            { key: "what", header: "Spent on", cell: (e) => <div><p className="font-medium">{e.counterpartyName ?? e.category?.name ?? "Expense"}</p><p className="text-xs text-muted">{[e.counterpartyName ? e.category?.name : null, e.amountFromFund && e.amountFromFund !== e.amount ? `part of ${formatINR(e.amount)}` : null, e.note].filter(Boolean).join(" · ")}</p></div> },
+            { key: "amt", header: "From this fund", align: "right", cell: (e) => <Amount paise={e.amountFromFund ?? e.amount} tone="out" className="font-semibold" /> },
           ]} />
       </Panel>
       {s && <FundEditModal key={`${s.fund.name}-${s.fund.contract?.id}`} open={editing} onClose={() => setEditing(false)} fundId={s.fund.id} name={s.fund.name} contractId={s.fund.contract?.id ?? null} />}

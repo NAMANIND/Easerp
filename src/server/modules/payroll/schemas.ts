@@ -30,7 +30,7 @@ export const listWorkersQuery = pageQuery.extend({
   siteId: z.string().optional(),
 });
 
-const siteAssignment = z.object({ siteId: z.string(), cycle: payCycle, ratePerDay: paise });
+const siteAssignment = z.object({ siteId: z.string(), cycle: payCycle, /** Optional: a worker paid a different amount each day has no fixed rate and is paid per day in attendance. */ ratePerDay: paise.optional() });
 
 export const createWorkerBody = z.object({
   name: z.string().min(1).max(100),
@@ -109,7 +109,8 @@ const money = {
   date: date.optional(),
   note: z.string().max(300).optional(),
 };
-const moneyOut = { ...money, accountId: z.string().optional(), funds: fundsChoice };
+/** `siteId` tags the money-out with the site the pay was for. Optional, and the worker need not be assigned to it. */
+const moneyOut = { ...money, accountId: z.string().optional(), siteId: z.string().optional(), funds: fundsChoice };
 
 export const ledgerQuery = z.object({
   from: date.optional(),
@@ -126,6 +127,7 @@ export const bonusBody = z.object({
   /** Only used with payNow. */
   payMode: payMode.optional(),
   accountId: z.string().optional(),
+  siteId: z.string().optional(),
   funds: fundsChoice,
   ...money,
 });

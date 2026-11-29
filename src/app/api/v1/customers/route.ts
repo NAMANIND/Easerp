@@ -15,7 +15,7 @@ export const GET = route({
 
 /** POST /api/v1/customers — GSTIN is validated; state and PAN are read from it. */
 export const POST = route({
-  auth: "tenant",
+  auth: "tenant", idempotent: true,
   permission: "billing:challan",
   body: createCustomerBody,
   handler: async ({ ctx, body }) => new Created(await createCustomer(ctx, body)),

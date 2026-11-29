@@ -14,6 +14,7 @@ import { Button } from "@/ui/primitives/button";
 import { Chip } from "@/ui/primitives/chip";
 import { DField, DInput, DTextarea, Toggle } from "@/ui/desktop/controls";
 import { Modal } from "@/ui/desktop/page";
+import { RecordActions } from "@/ui/record-actions";
 import { MarkSegment, RupeeInput, Stepper, type Mark } from "@/ui/desktop/payroll-bits";
 import { useLedger, usePayrollMutation } from "../hooks";
 import type { AttendanceStatus, Ledger, MonthDay, PayCycle, WorkerDetail } from "../types";
@@ -222,6 +223,8 @@ export function LeftDialog({ worker, open, onClose }: { worker: WorkerDetail; op
   const left = !!worker.leftOn;
   const balance = BigInt(worker.balance);
   const m = usePayrollMutation(() => api.patch(`/api/v1/workers/${worker.id}`, { left: !left }));
+  const remove = usePayrollMutation(() => api.delete(`/api/v1/workers/${worker.id}`));
+  const router = useRouter();
   return (
     <Modal open={open} onClose={onClose} title={left ? "Bring back" : "Mark as left"} width="max-w-md">
       <div className="space-y-4">
@@ -235,6 +238,7 @@ export function LeftDialog({ worker, open, onClose }: { worker: WorkerDetail; op
             )}
           </>
         )}
+        <RecordActions noun="worker" busy={m.isPending} onDelete={async () => { await remove.mutateAsync(undefined as never); onClose(); router.replace("/payroll/workers"); }} />
         <div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
           <Button size="sm" variant={left ? "primary" : "danger"} disabled={m.isPending} onClick={() => m.mutate(undefined as never, { onSuccess: () => { toast(left ? "Worker is back" : "Marked as left"); onClose(); }, onError: (e) => toast(errMsg(e), { tone: "error" }) })}>{left ? "Bring back" : "Mark as left"}</Button></div>
       </div>
@@ -258,13 +262,13 @@ export function SiteDialog({ workerId, siteId, current, open, onClose }: { worke
         {isNew && !siteId && <div><span className="mb-1.5 block text-sm font-medium">Site</span><SitePicker dense value={site} onChange={setSite} /></div>}
         <div><Label>Paid</Label><div className="flex gap-2">{CYCLES.map(([v, l]) => <Chip key={v} className="h-8 px-3 text-[13px]" active={cycle === v} onClick={() => setCycle(v)}>{l}</Chip>)}</div></div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <DField label="Rate per day"><RupeeInput value={rate} onChange={setRate} /></DField>
+          <DField label="Rate per day (optional)" hint="Leave empty if the pay is different each day. You enter it when marking attendance."><RupeeInput value={rate} onChange={setRate} /></DField>
           {!isNew && <DField label="New rate applies from"><DInput type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></DField>}
         </div>
         {!isNew && <p className="text-xs text-muted">Earlier days keep their old rate, so past pay never changes.</p>}
         <div className="flex items-center justify-between gap-2">
           {!isNew ? <button disabled={m.isPending} onClick={() => run(false, "Removed from site")} className="text-sm font-semibold text-danger">Remove from this site</button> : <span />}
-          <div className="flex gap-2"><Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button><Button size="sm" disabled={!site || (isNew && Number(rate) <= 0) || m.isPending} onClick={() => run(true, isNew ? "Site added" : "Saved")}>{isNew ? "Add site" : "Save"}</Button></div>
+          <div className="flex gap-2"><Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button><Button size="sm" disabled={!site || m.isPending} onClick={() => run(true, isNew ? "Site added" : "Saved")}>{isNew ? "Add site" : "Save"}</Button></div>
         </div>
       </div>
     </Modal>
@@ -279,8 +283,8 @@ export function AddWorkerDialog({ open, onClose }: { open: boolean; onClose: () 
   const [siteId, setSiteId] = useState("");
   const [cycle, setCycle] = useState<PayCycle>("DAILY");
   const [rate, setRate] = useState("");
-  const m = usePayrollMutation(() => api.post<{ id: string }>("/api/v1/workers", { name: name.trim(), phone: phone || undefined, sites: siteId && rate ? [{ siteId, cycle, ratePerDay: toPaise(rate).toString() }] : [] }));
-  const valid = name.trim().length > 0 && (!siteId || Number(rate) > 0);
+  const m = usePayrollMutation(() => api.post<{ id: string }>("/api/v1/workers", { name: name.trim(), phone: phone || undefined, sites: siteId ? [{ siteId, cycle, ...(Number(rate) > 0 ? { ratePerDay: toPaise(rate).toString() } : {}) }] : [] }));
+  const valid = name.trim().length > 0;
   return (
     <Modal open={open} onClose={onClose} title="Add worker">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (valid) m.mutate(undefined as never, { onSuccess: (w) => { toast("Worker added"); onClose(); router.push(`/payroll/workers/${(w as { id: string }).id}`); }, onError: (er) => toast(errMsg(er), { tone: "error" }) }); }}>
@@ -292,7 +296,7 @@ export function AddWorkerDialog({ open, onClose }: { open: boolean; onClose: () 
         {siteId && (
           <div className="grid gap-4 sm:grid-cols-2">
             <div><Label>Paid</Label><div className="flex gap-2">{CYCLES.map(([v, l]) => <Chip key={v} className="h-8 px-3 text-[13px]" active={cycle === v} onClick={() => setCycle(v)}>{l}</Chip>)}</div></div>
-            <DField label="Rate per day"><RupeeInput value={rate} onChange={setRate} /></DField>
+            <DField label="Rate per day (optional)" hint="Leave empty if the pay is different each day. You enter it when marking attendance."><RupeeInput value={rate} onChange={setRate} /></DField>
           </div>
         )}
         <div className="flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button><Button size="sm" disabled={!valid || m.isPending}>Save worker</Button></div>

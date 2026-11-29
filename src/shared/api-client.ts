@@ -18,16 +18,31 @@ function newIdempotencyKey(): string {
   return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<{ data: T; meta?: { nextCursor?: string | null } }> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["content-type"] = "application/json";
   if (method === "POST") headers["idempotency-key"] = newIdempotencyKey();
-  const res = await fetch(path, {
+  const send = () => fetch(path, {
     method,
     headers: Object.keys(headers).length ? headers : undefined,
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: "same-origin",
   });
+  // A dropped connection (stale keep-alive, brief network blip) used to show "could not save" and work on the second tap.
+  // Retry it quietly. The same Idempotency-Key is reused, so a write that did reach the server is never applied twice.
+  let res: Response;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await send();
+      if (method === "GET" && [502, 503, 504].includes(res.status) && attempt < 2) { await sleep(300 * (attempt + 1)); continue; }
+      break;
+    } catch (e) {
+      if (attempt >= 2) throw e;
+      await sleep(300 * (attempt + 1));
+    }
+  }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     const e = json.error ?? { code: "INTERNAL", message: "Something went wrong" };

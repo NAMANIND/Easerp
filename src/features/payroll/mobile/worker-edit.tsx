@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, ApiError } from "@/shared/api-client";
 import { shortDate } from "@/shared/dates";
@@ -9,6 +10,7 @@ import { Button } from "@/ui/primitives/button";
 import { SitePicker } from "@/features/money/mobile/pickers";
 import { Chip } from "@/ui/primitives/chip";
 import { Field, Input } from "@/ui/primitives/input";
+import { RecordActions } from "@/ui/record-actions";
 import { Sheet } from "@/ui/primitives/sheet";
 import { usePayrollMutation } from "../hooks";
 import type { PayCycle, WorkerDetail } from "../types";
@@ -44,6 +46,8 @@ export function LeftSheet({ worker, open, onClose }: { worker: WorkerDetail; ope
   const left = !!worker.leftOn;
   const balance = BigInt(worker.balance);
   const m = usePayrollMutation(() => api.patch(`/api/v1/workers/${worker.id}`, { left: !left }));
+  const remove = usePayrollMutation(() => api.delete(`/api/v1/workers/${worker.id}`));
+  const router = useRouter();
   return (
     <Sheet open={open} onClose={onClose} title={left ? "Bring back" : "Mark as left"}>
       <div className="space-y-5">
@@ -61,6 +65,7 @@ export function LeftSheet({ worker, open, onClose }: { worker: WorkerDetail; ope
           onClick={() => m.mutate(undefined as never, { onSuccess: () => { toast(left ? "Worker is back" : "Marked as left"); onClose(); }, onError: (e) => toast(errMsg(e), { tone: "error" }) })}>
           {left ? "Bring back" : "Mark as left"}
         </Button>
+        <RecordActions noun="worker" busy={m.isPending} onDelete={async () => { await remove.mutateAsync(undefined as never); onClose(); router.replace("/payroll/workers"); }} />
       </div>
     </Sheet>
   );
@@ -90,10 +95,10 @@ export function SiteAssignmentSheet({ workerId, siteId, current, open, onClose }
             <SitePicker value={site} onChange={setSite} /></div>
         )}
         <div><p className="mb-2 text-sm font-medium text-muted">Paid</p><div className="flex gap-2">{CYCLES.map(([v, l]) => <Chip key={v} active={cycle === v} onClick={() => setCycle(v)}>{l}</Chip>)}</div></div>
-        <Field label="Rate per day (₹)"><Input value={rate} inputMode="decimal" onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setRate(e.target.value)} /></Field>
+        <Field label="Rate per day (₹), optional"><Input value={rate} inputMode="decimal" onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setRate(e.target.value)} /></Field>
         {!isNew && <Field label="New rate applies from"><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>}
         {!isNew && <p className="-mt-2 text-xs text-muted">Earlier days keep their old rate, so past pay never changes.</p>}
-        <Button full size="lg" disabled={!site || (isNew && Number(rate) <= 0) || m.isPending} onClick={() => run(true, isNew ? "Site added" : "Saved")}>{isNew ? "Add site" : "Save"}</Button>
+        <Button full size="lg" disabled={!site || m.isPending} onClick={() => run(true, isNew ? "Site added" : "Saved")}>{isNew ? "Add site" : "Save"}</Button>
         {!isNew && <button disabled={m.isPending} onClick={() => run(false, "Removed from site")} className="w-full py-2 text-sm font-semibold text-danger">Remove from this site</button>}
       </div>
     </Sheet>

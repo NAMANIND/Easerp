@@ -95,7 +95,7 @@ export async function addBonus(ctx: TenantCtx, workerId: string, i: z.infer<type
     });
     const { txn, links } = await postMoneyOut(tx, ctx, {
       amount: i.amount, date, accountId, categoryId, source: "PAYROLL", sourceId: payout.id, note: i.note ?? `Bonus ${slipNo}`,
-      counterpartyName: worker.name, counterpartyType: "worker", counterpartyId: worker.id, funds: i.funds,
+      counterpartyName: worker.name, counterpartyType: "worker", counterpartyId: worker.id, siteId: await siteOf(ctx, i.siteId), funds: i.funds,
     });
     await tx.payout.update({ where: { id: payout.id }, data: { txnId: txn.id } });
     const paid = await tx.workerLedgerEntry.create({
@@ -114,6 +114,13 @@ export const addCashReturned = (ctx: TenantCtx, workerId: string, i: z.infer<typ
 export const addCorrection = (ctx: TenantCtx, workerId: string, i: z.infer<typeof correctionBody>) =>
   simpleEntry(ctx, workerId, { type: "CORRECTION", amount: i.amount, date: i.date, note: i.reason });
 
+/** The site a payment is tagged with. It must be one of this firm's sites; the worker need not be assigned to it. */
+async function siteOf(ctx: TenantCtx, siteId?: string) {
+  if (!siteId) return null;
+  if (!(await ctx.db.site.findFirst({ where: { id: siteId }, select: { id: true } }))) throw notFound("Site");
+  return siteId;
+}
+
 // ── advance ─────────────────────────────────────────────────────────────────
 export async function giveAdvance(ctx: TenantCtx, workerId: string, i: z.infer<typeof advanceBody>) {
   const worker = await requireWorker(ctx, workerId);
@@ -123,7 +130,7 @@ export async function giveAdvance(ctx: TenantCtx, workerId: string, i: z.infer<t
   return ctx.db.$transaction(async (tx) => {
     const { txn, links } = await postMoneyOut(tx, ctx, {
       amount: i.amount, date, accountId, categoryId, source: "PAYROLL", note: i.note ?? "Advance",
-      counterpartyName: worker.name, counterpartyType: "worker", counterpartyId: worker.id, funds: i.funds,
+      counterpartyName: worker.name, counterpartyType: "worker", counterpartyId: worker.id, siteId: await siteOf(ctx, i.siteId), funds: i.funds,
     });
     const entry = await tx.workerLedgerEntry.create({
       data: { workerId, type: "ADVANCE", amount: -i.amount, date, note: i.note ?? null, txnId: txn.id, createdById: ctx.user.id } as never,
@@ -164,7 +171,7 @@ export async function payOut(ctx: TenantCtx, workerId: string, i: z.infer<typeof
     });
     const { txn, links } = await postMoneyOut(tx, ctx, {
       amount, date, accountId, categoryId, source: "PAYROLL", sourceId: payout.id, note: i.note ?? `Wages ${slipNo}`,
-      counterpartyName: worker.name, counterpartyType: "worker", counterpartyId: worker.id, funds: i.funds,
+      counterpartyName: worker.name, counterpartyType: "worker", counterpartyId: worker.id, siteId: await siteOf(ctx, i.siteId), funds: i.funds,
     });
     await tx.payout.update({ where: { id: payout.id }, data: { txnId: txn.id } });
     const entry = await tx.workerLedgerEntry.create({

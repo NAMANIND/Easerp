@@ -10,8 +10,9 @@ interface FundTag { contractId?: string; newContract?: string; fundName?: string
 /** What the New entry form can record. Each kind maps to one API call; all rules live server-side. */
 export type EntryInput =
   | ({ kind: "EXPENSE"; amount: string; categoryId?: string; paidTo?: string; accountId: string; siteId?: string; payLater?: boolean; funds: Funds; /** Paid from one or more accounts, each traced to funds held in that account. Replaces accountId/funds. */ legs?: { accountId: string; amount: string; funds: Funds }[]; /** Photo of the bill (an attachment id). */ attachmentId?: string } & Common)
-  | ({ kind: "WORKER_ADVANCE"; workerId: string; amount: string; accountId: string; funds: Funds } & Common)
-  | ({ kind: "WORKER_WAGES"; workerId: string; amount: string; accountId: string; funds: Funds } & Common)
+  | ({ kind: "WORKER_ADVANCE"; workerId: string; amount: string; accountId: string; siteId?: string; funds: Funds } & Common)
+  | ({ kind: "WORKER_WAGES"; workerId: string; amount: string; accountId: string; siteId?: string; funds: Funds } & Common)
+  | ({ kind: "WORKER_BONUS"; workerId: string; amount: string; accountId: string; siteId?: string; funds: Funds; bonusKind: "FESTIVAL" | "PERFORMANCE" | "ATTENDANCE" | "OTHER" } & Common)
   | ({ kind: "MONEY_IN"; amount: string; fundType: string; from?: string; accountId: string; reference?: string; /** Photo or document for this money (an attachment id). */ attachmentId?: string } & FundTag & Common)
   | ({ kind: "CUSTOMER_PAYMENT"; customerId: string; amount: string; mode: "CASH" | "UPI" | "BANK" | "CHEQUE"; accountId: string; reference?: string } & Pick<FundTag, "contractId" | "newContract"> & Common);
 
@@ -35,10 +36,14 @@ export async function submitEntry(e: EntryInput): Promise<{ undoTxnId?: string }
       }
       return { undoTxnId: (await api.post<{ id: string }>("/api/v1/txns", { direction: "OUT", amount, date, accountId: e.accountId, categoryId: e.categoryId, siteId: e.siteId, counterpartyName: e.paidTo, note: e.note, funds: e.funds, attachmentId: e.attachmentId })).id };
     case "WORKER_ADVANCE":
-      await api.post(`/api/v1/workers/${e.workerId}/advances`, { amount, date, accountId: e.accountId, note: e.note, funds: e.funds });
+      await api.post(`/api/v1/workers/${e.workerId}/advances`, { amount, date, accountId: e.accountId, siteId: e.siteId, note: e.note, funds: e.funds });
       return {};
     case "WORKER_WAGES":
-      await api.post(`/api/v1/workers/${e.workerId}/payouts`, { mode: "custom", amount, accountId: e.accountId, funds: e.funds });
+      await api.post(`/api/v1/workers/${e.workerId}/payouts`, { mode: "custom", amount, accountId: e.accountId, siteId: e.siteId, funds: e.funds });
+      return {};
+    case "WORKER_BONUS":
+      // Handed over now: the bonus and its payout are one entry, so what the worker is owed is unchanged.
+      await api.post(`/api/v1/workers/${e.workerId}/bonuses`, { amount, bonusKind: e.bonusKind, payNow: true, date, accountId: e.accountId, siteId: e.siteId, note: e.note, funds: e.funds });
       return {};
     case "MONEY_IN": {
       const contractId = await contractFor(e);

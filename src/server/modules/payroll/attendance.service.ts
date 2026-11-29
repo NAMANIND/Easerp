@@ -105,7 +105,7 @@ export async function saveSiteDay(ctx: TenantCtx, input: z.infer<typeof saveAtte
         const borrowed = other.flatMap((o) => o.rates).sort((a, b) => +b.effectiveFrom - +a.effectiveFrom)[0]?.ratePerDay;
         const rate = e.ratePerDay ?? borrowed;
         const needsRate = e.status === "PRESENT" || e.status === "HALF";
-        if (!rate && needsRate) throw new AppError("VALIDATION", `Set a rate for ${worker.name} at this site`, { [`entries.${i}.ratePerDay`]: "Rate needed" });
+        if (!rate && needsRate) throw new AppError("VALIDATION", `${worker.name} has no rate here. Enter the pay for this day`, { [`entries.${i}.ratePerDay`]: "Rate needed" });
         const created = await tx.workerSite.create({
           data: { workerId: e.workerId, siteId: input.siteId, cycle: e.cycle ?? other[0]?.cycle ?? "DAILY", active: e.permanent ?? false } as never,
         });
@@ -120,7 +120,7 @@ export async function saveSiteDay(ctx: TenantCtx, input: z.infer<typeof saveAtte
       const existing = await tx.attendance.findFirst({ where: { workerId: e.workerId, siteId: input.siteId, date: input.date } });
       if (e.dayRate !== undefined && !ctx.can("payroll:rates")) throw forbidden("Changing the pay for a day needs the rates permission");
       const snapshot = e.dayRate ?? (existing && existing.rateSnapshot > 0n ? existing.rateSnapshot : rate);
-      if (!snapshot && needsRate) throw new AppError("VALIDATION", `No rate is set for ${worker.name} on this date`, { [`entries.${i}.workerId`]: "No rate" });
+      if (!snapshot && needsRate) throw new AppError("VALIDATION", `${worker.name} has no fixed rate. Enter the pay for this day`, { [`entries.${i}.workerId`]: "No rate" });
 
       const amount = dayEarning({ status: e.status, ratePerDay: snapshot ?? 0n, overtimeHours: e.overtimeHours, hoursPerDay: settings.hoursPerDay, overtimeMultiplier });
       const data = { status: e.status, overtimeHours: e.overtimeHours ?? 0, note: e.note ?? null, amount, rateSnapshot: snapshot ?? 0n };

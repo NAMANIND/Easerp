@@ -90,7 +90,7 @@ export async function createWorker(ctx: TenantCtx, input: z.infer<typeof createW
     const worker = await tx.worker.create({ data: { ...profile, joinedOn: profile.joinedOn ?? today } as never });
     for (const s of sites) {
       const ws = await tx.workerSite.create({ data: { workerId: worker.id, siteId: s.siteId, cycle: s.cycle } as never });
-      await tx.workerRate.create({ data: { workerSiteId: ws.id, ratePerDay: s.ratePerDay, effectiveFrom: profile.joinedOn ?? today } as never });
+      if (s.ratePerDay) await tx.workerRate.create({ data: { workerSiteId: ws.id, ratePerDay: s.ratePerDay, effectiveFrom: profile.joinedOn ?? today } as never });
     }
     await audit({ ...who(ctx), action: "worker.create", entityType: "worker", entityId: worker.id, after: { ...profile, sites } }, tx as never);
     return worker.id;
@@ -132,7 +132,6 @@ export async function setWorkerSites(ctx: TenantCtx, workerId: string, input: z.
       if (ws) {
         await tx.workerSite.update({ where: { id: ws.id }, data: { cycle: s.cycle, active: s.active } });
       } else {
-        if (!s.ratePerDay) throw invalidState("A rate is needed when adding a new site");
         const created = await tx.workerSite.create({ data: { workerId, siteId: s.siteId, cycle: s.cycle, active: s.active } as never });
         ws = { ...created, rates: [] };
       }
@@ -167,4 +166,24 @@ export async function addRate(ctx: TenantCtx, workerId: string, input: z.infer<t
     : await ctx.db.workerRate.create({ data: { workerSiteId: ws.id, ratePerDay: input.ratePerDay, effectiveFrom: input.effectiveFrom } as never });
   await audit({ ...who(ctx), action: "worker.rate.set", entityType: "worker", entityId: workerId, after: { ...input, ratePerDay: input.ratePerDay.toString() } });
   return rate;
+}
+
+/**
+ * Remove a worker added by mistake. Anyone with attendance, pay or advance history keeps it, so they cannot be erased:
+ * mark them as Left instead (history stays, they drop out of the working lists).
+ */
+export async function deleteWorker(ctx: TenantCtx, id: string) {
+  const w = await ctx.db.worker.findFirst({ where: { id } });
+  if (!w) throw notFound("Worker");
+  const [attendance, ledger, payouts] = await Promise.all([
+    ctx.db.attendance.count({ where: { workerId: id } }),
+    ctx.db.workerLedgerEntry.count({ where: { workerId: id } }),
+    ctx.db.payout.count({ where: { workerId: id } }),
+  ]);
+  if (attendance + ledger + payouts > 0) {
+    throw invalidState(`${w.name} has attendance or pay records, so they cannot be deleted. Mark them as Left instead. Their history stays.`);
+  }
+  await ctx.db.worker.delete({ where: { id } });
+  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "worker.delete", entityType: "worker", entityId: id, before: w });
+  return { done: true };
 }

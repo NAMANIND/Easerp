@@ -5,7 +5,10 @@ import type { BillFull, BillRow, BillingReport, BillingSummary, Challan, Custome
 
 export const useBillingSummary = () => useQuery({ queryKey: ["billing-summary"], queryFn: () => api.get<BillingSummary>("/api/v1/billing/summary") });
 export function useCustomers(p: { q: string; filter: string }) {
-  const qs = new URLSearchParams({ limit: "100", ...(p.q ? { q: p.q } : {}), ...(p.filter ? { filter: p.filter } : {}) });
+  // Pickers and the default list show working customers only. "all" shows everyone, "archived" only the archived ones.
+  const active = p.filter === "all" ? null : p.filter === "archived" ? "false" : "true";
+  const server = ["", "all", "active", "archived"].includes(p.filter) ? "" : p.filter;
+  const qs = new URLSearchParams({ limit: "100", ...(p.q ? { q: p.q } : {}), ...(server ? { filter: server } : {}), ...(active ? { active } : {}) });
   return useQuery({ queryKey: ["customers", p], queryFn: async () => (await api.list<CustomerRow>(`/api/v1/customers?${qs}`)).items, placeholderData: keepPreviousData, staleTime: 30_000 });
 }
 export const useStatement = (id: string) => useQuery({ queryKey: ["statement", id], queryFn: () => api.get<Statement>(`/api/v1/customers/${id}/statement`) });
@@ -21,7 +24,7 @@ export const useBill = (id: string) => useQuery({ queryKey: ["bill", id], queryF
 export const useCustomerDetail = (id: string) => useQuery({ queryKey: ["customer", id], queryFn: () => api.get<CustomerDetail>(`/api/v1/customers/${id}`) });
 export const usePayments = (customerId: string) => useQuery({ queryKey: ["payments", customerId], queryFn: async () => (await api.list<PaymentRow>(`/api/v1/payments?customerId=${customerId}&limit=100`)).items });
 export const useLastRates = (customerId: string | null) => useQuery({ queryKey: ["last-rates", customerId], enabled: !!customerId, queryFn: () => api.get<{ name: string; unit: string; rate: string }[]>(`/api/v1/customers/${customerId}/last-rates`) });
-export const useBillingReport = (from: string, to: string) => useQuery({ queryKey: ["billing-report", from, to], queryFn: () => api.get<BillingReport>(`/api/v1/billing/report?from=${from}&to=${to}`) });
+export const useBillingReport = (from: string, to: string) => useQuery({ queryKey: ["billing-report", from, to], placeholderData: keepPreviousData, queryFn: () => api.get<BillingReport>(`/api/v1/billing/report?from=${from}&to=${to}`) });
 export const useBills = () => useQuery({ queryKey: ["bills"], queryFn: async () => (await api.list<BillRow>("/api/v1/bills?status=ACTIVE&limit=20")).items });
 
 export function useBillingMutation<TBody, TOut = unknown>(run: (b: TBody) => Promise<TOut>) {

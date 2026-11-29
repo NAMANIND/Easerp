@@ -7,7 +7,7 @@ export const GET = route({ auth: "tenant", permission: "payroll:view", handler: 
 
 /** POST /api/v1/workers/:id/rates { siteId, ratePerDay, effectiveFrom } — past days keep their frozen rate. */
 export const POST = route({
-  auth: "tenant",
+  auth: "tenant", idempotent: true,
   permission: "payroll:rates",
   body: addRateBody,
   handler: async ({ ctx, params, body }) => new Created(await addRate(ctx, params.id!, body)),

@@ -9,12 +9,14 @@ export interface SearchGroup { kind: SearchKind; label: string; hits: SearchHit[
 
 /** Search every area the signed-in role can open. Waits for typing to pause; always asks the server so new records show up. */
 export function useGlobalSearch(text: string) {
-  const q = useDebounced(text.trim(), 250);
+  const q = useDebounced(text.trim(), 200);
   const ready = q.length >= 2;
   const query = useQuery({
     queryKey: ["search", q], enabled: ready, placeholderData: keepPreviousData, staleTime: 5_000,
     queryFn: () => api.get<SearchGroup[]>(`/api/v1/search?q=${encodeURIComponent(q)}`),
   });
-  const waiting = text.trim().length >= 2 && (q !== text.trim() || query.isFetching);
-  return { groups: ready ? query.data : undefined, loading: waiting && !query.data, ready };
+  const typed = text.trim();
+  // True from the first keystroke until the answer for THIS text has arrived, so the box never looks idle or blank.
+  const searching = typed.length >= 2 && (q !== typed || query.isFetching);
+  return { groups: typed.length >= 2 ? query.data : undefined, loading: searching && !query.data, searching, ready: typed.length >= 2 };
 }

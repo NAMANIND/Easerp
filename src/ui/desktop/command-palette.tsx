@@ -55,8 +55,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
               </button>
             </li>
           ))}
-          {found.loading && data.length === 0 && <li className="px-3 py-3 text-center text-sm text-muted">Searching…</li>}
-          {list.length === 0 && !found.loading && <li className="px-3 py-6 text-center text-sm text-muted">Nothing matches.</li>}
+          {found.searching && <li className="px-3 py-3 text-center text-sm text-muted">Searching…</li>}
+          {list.length === 0 && !found.searching && <li className="px-3 py-6 text-center text-sm text-muted">Nothing matches.</li>}
         </ul>
       </div>
     </div>

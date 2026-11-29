@@ -14,6 +14,7 @@ import { useAccounts, useContracts, useFunds } from "@/features/money/hooks";
 import { FUND_TYPES } from "@/features/money/types";
 import { useWorkers } from "@/features/payroll/hooks";
 import { PhotoField } from "@/features/uploads/photo-field";
+import { useSites } from "@/features/payroll/hooks";
 import { api, ApiError } from "@/shared/api-client";
 import { isoDate } from "@/shared/dates";
 import { toPaise } from "@/shared/money";
@@ -28,7 +29,8 @@ import { toast } from "./toast";
 
 type Tab = "out" | "in";
 type OutMode = "EXPENSE" | "WORKER";
-type WorkerAct = "ADVANCE" | "WAGES";
+type WorkerAct = "ADVANCE" | "WAGES" | "BONUS";
+const BONUS_KINDS = [["FESTIVAL", "Festival"], ["PERFORMANCE", "Performance"], ["ATTENDANCE", "Attendance"], ["OTHER", "Other"]] as const;
 
 const Label = ({ children }: { children: React.ReactNode }) => <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{children}</p>;
 
@@ -47,6 +49,7 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
   const outMode: OutMode = chosenOut ?? (ab.expense || !ab.workerPay ? "EXPENSE" : "WORKER");
   const [chosenAct, setAct] = useState<WorkerAct | null>(null);
   const act: WorkerAct = chosenAct ?? (ab.advance || !ab.wages ? "ADVANCE" : "WAGES");
+  const [bonusKind, setBonusKind] = useState<(typeof BONUS_KINDS)[number][0]>("OTHER");
   const [amount, setAmount] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [party, setParty] = useState("");
@@ -75,6 +78,18 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
   const { data: workers } = useWorkers({ q: outMode === "WORKER" ? q : "", filter: "all" });
   const account = accountId || accounts?.find((a) => a.kind === "CASH")?.id || accounts?.[0]?.id || "";
   const worker = workers?.find((w) => w.id === workerId);
+  const { data: allSites } = useSites();
+  const siteName = allSites?.find((s) => s.id === siteId)?.name;
+  const [addingToSite, setAddingToSite] = useState(false);
+  async function addToSite() {
+    if (!worker || !siteId) return;
+    setAddingToSite(true);
+    try {
+      await api.put(`/api/v1/workers/${worker.id}/sites`, { sites: [{ siteId, cycle: worker.sites[0]?.cycle ?? "DAILY", active: true }] });
+      await qc.invalidateQueries({ queryKey: ["workers"] });
+      toast(`${worker.name} added to ${siteName ?? "the site"}`);
+    } catch (e) { toast(e instanceof ApiError ? e.message : "Could not add to the site", { tone: "error" }); } finally { setAddingToSite(false); }
+  }
   const isCustomer = tab === "in" && fundType === "CUSTOMER_PAYMENT";
   const contractName = contracts?.find((c) => c.id === contractId)?.name;
   const nextInstalment = contractId ? `Instalment ${(activeFunds?.filter((f) => f.contract?.id === contractId).length ?? 0) + 1}` : "";
@@ -89,7 +104,7 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
     const common = { date, note: note || undefined };
     const tag = { contractId: contractId || undefined, newContract: newContract || undefined };
     if (tab === "out" && outMode === "EXPENSE") return { kind: "EXPENSE", amount, categoryId: categoryId || undefined, paidTo: party || undefined, accountId: account, siteId: siteId || undefined, payLater, funds: fundsParam(funds), legs: splitsAccounts ? legsParam(plan.legs) : undefined, attachmentId: billPhoto ?? undefined, ...common };
-    if (tab === "out") return workerId ? { kind: act === "ADVANCE" ? "WORKER_ADVANCE" : "WORKER_WAGES", workerId, amount, accountId: account, funds: fundsParam(funds), ...common } : null;
+    if (tab === "out") return workerId ? act === "BONUS" ? { kind: "WORKER_BONUS", bonusKind, workerId, amount, accountId: account, siteId: siteId || undefined, funds: fundsParam(funds), ...common } : { kind: act === "ADVANCE" ? "WORKER_ADVANCE" : "WORKER_WAGES", workerId, amount, accountId: account, siteId: siteId || undefined, funds: fundsParam(funds), ...common } : null;
     if (isCustomer) return customerId ? { kind: "CUSTOMER_PAYMENT", customerId, amount, mode: accounts?.find((a) => a.id === account)?.kind === "BANK" ? "BANK" : "CASH", accountId: account, reference: reference || undefined, ...tag, ...common } : null;
     return { kind: "MONEY_IN", amount, fundType, from: party || undefined, accountId: account, reference: reference || undefined, fundName: fundName || undefined, attachmentId: inPhoto ?? undefined, ...tag, ...common };
   }
@@ -148,8 +163,21 @@ export function EntryForm({ onDone, initialFundTxnId }: { onDone: () => void; in
             </>
           ) : (
             <>
-              <div className="flex gap-2">{ab.advance && <Chip active={act === "ADVANCE"} onClick={() => setAct("ADVANCE")}>Give advance</Chip>}{ab.wages && <Chip active={act === "WAGES"} onClick={() => setAct("WAGES")}>Pay wages</Chip>}</div>
+              <div className="flex flex-wrap gap-2">{ab.advance && <Chip active={act === "ADVANCE"} onClick={() => setAct("ADVANCE")}>Give advance</Chip>}{ab.wages && <Chip active={act === "WAGES"} onClick={() => setAct("WAGES")}>Pay wages</Chip>}{ab.wages && <Chip active={act === "BONUS"} onClick={() => setAct("BONUS")}>Pay bonus</Chip>}</div>
               <WorkerPicker value={workerId} onPick={(w) => { setWorkerId(w?.id ?? ""); if (w && act === "WAGES" && BigInt(w.toPayNow) > 0n) setAmount((Number(w.toPayNow) / 100).toString()); }} />
+              <div><Label>Site (optional)</Label><SitePicker value={siteId} onChange={setSiteId} /></div>
+              {siteId && worker && !worker.sites.some((s) => s.siteId === siteId) && can("payroll:rates") && (
+                <div className="space-y-2 rounded-xl bg-amber-50 px-4 py-3 text-sm">
+                  <p>{worker.name} is not on {siteName ?? "this site"} yet. Add them to it?</p>
+                  <Button size="sm" variant="outline" disabled={addingToSite} onClick={addToSite}>Add to this site</Button>
+                </div>
+              )}
+              {act === "BONUS" && (
+                <>
+                  <div className="flex flex-wrap gap-2">{BONUS_KINDS.map(([v, l]) => <Chip key={v} active={bonusKind === v} onClick={() => setBonusKind(v)}>{l}</Chip>)}</div>
+                  <p className="text-sm text-muted">Extra on top of wages, paid now. It is not limited by what the worker is owed, and it does not change their balance.</p>
+                </>
+              )}
               {act === "WAGES" && worker && <p className="text-sm text-muted">Wages can&apos;t be more than <Amount paise={worker.balance} className="font-semibold text-ink" />.</p>}
             </>
           )}

@@ -1,5 +1,5 @@
 "use client";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, keepPreviousData } from "@tanstack/react-query";
 import { api, type Paged } from "@/shared/api-client";
 import type { Payable, Txn, TxnFilters } from "../types";
 
@@ -30,4 +30,4 @@ export async function fetchAllTxns(f: DeskTxnFilters, cap = 5000): Promise<Txn[]
 }
 
 export const usePayablesBy = (status: "open" | "paid" | "all") =>
-  useQuery({ queryKey: ["payables", status], queryFn: async () => (await api.list<Payable>(`/api/v1/payables?status=${status}&limit=100`)).items });
+  useQuery({ queryKey: ["payables", status], placeholderData: keepPreviousData, queryFn: async () => (await api.list<Payable>(`/api/v1/payables?status=${status}&limit=100`)).items });

@@ -15,7 +15,7 @@ export const GET = route({
 
 /** POST /api/v1/contracts { name, customerId?, siteId? } */
 export const POST = route({
-  auth: "tenant",
+  auth: "tenant", idempotent: true,
   permission: "money:add",
   body: createContractBody,
   handler: async ({ ctx, body }) => new Created(await createContract(ctx, body)),

@@ -1,3 +1,4 @@
+import { cacheGet, cacheSet } from "./cache";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import type { SessionKind } from "@prisma/client";
@@ -44,17 +45,24 @@ export async function createSession(input: {
 }
 
 /** Look up the current session for a surface. Returns null when missing, unknown or expired. */
+type SessionWithUser = NonNullable<Awaited<ReturnType<typeof loadSession>>>;
+const loadSession = (tokenHash: string) => db.session.findUnique({ where: { tokenHash }, include: { user: true } });
+
 export async function readSession(kind: SessionKind) {
   const token = (await cookies()).get(COOKIE[kind])?.value;
   if (!token) return null;
-  const session = await db.session.findUnique({
+  const tokenHash = sha256(token);
+  // Cached for a minute and cleared on any session/user write (auth/cache.ts), so logout still bites at once.
+  const cached = cacheGet<SessionWithUser>(`session:${tokenHash}`);
+  const session = cached ?? await db.session.findUnique({
     relationLoadStrategy: "join", // one round trip instead of two
-    where: { tokenHash: sha256(token) },
+    where: { tokenHash },
     include: { user: true },
   });
   if (!session || session.kind !== kind || session.expiresAt < new Date() || !session.user.active) {
     return null;
   }
+  if (!cached) cacheSet(`session:${tokenHash}`, session);
   return session;
 }
 

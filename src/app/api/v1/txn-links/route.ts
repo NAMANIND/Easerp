@@ -12,7 +12,7 @@ export const GET = route({
 
 /** POST /api/v1/txn-links { parentTxnId, childTxnId, linkTypeId, amount?, note? } — link now or any time later. */
 export const POST = route({
-  auth: "tenant",
+  auth: "tenant", idempotent: true,
   permission: "money:link",
   body: createLinkBody,
   handler: async ({ ctx, body }) => new Created(await createLink(ctx, body)),

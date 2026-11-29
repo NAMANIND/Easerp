@@ -15,7 +15,7 @@ export const GET = route({
 
 /** POST /api/v1/workers { name, phone?, sites: [{ siteId, cycle, ratePerDay }] } */
 export const POST = route({
-  auth: "tenant",
+  auth: "tenant", idempotent: true,
   permission: "payroll:rates",
   body: createWorkerBody,
   handler: async ({ ctx, body }) => new Created(await createWorker(ctx, body)),

@@ -11,7 +11,7 @@ export async function billsCsv(p: { q?: string; paymentStatus?: string; customer
   return { header: ["Bill", "Customer", "Date", "Due", "Status", "Total", "Outstanding"], rows: all.map((b) => [b.number, b.customer.name, day(b.date), day(b.dueDate), b.status === "VOID" ? "Deleted" : b.payment?.status ?? "", rupees(b.total), b.payment && b.status === "ACTIVE" ? rupees(b.payment.outstanding) : "0.00"]) };
 }
 export async function customersCsv(p: { q: string; filter: string }) {
-  const all = await fetchAllPages<CustomerRow>((cursor) => `/api/v1/customers?${qs({ limit: "100", q: p.q, filter: p.filter, cursor })}`);
+  const all = await fetchAllPages<CustomerRow>((cursor) => `/api/v1/customers?${qs({ limit: "100", q: p.q, filter: ["", "all", "active", "archived"].includes(p.filter) ? "" : p.filter, active: p.filter === "all" ? "" : p.filter === "archived" ? "false" : "true", cursor })}`);
   return { header: ["Name", "Phone", "GSTIN", "Due", "Credit", "Overdue", "Unbilled"], rows: all.map((c) => [c.name, c.phone ?? "", c.gstin ?? "", rupees(c.balance), rupees(c.credit), rupees(c.overdueTotal), rupees(c.unbilledTotal)]) };
 }
 export async function paymentsCsv(p: { customerId?: string; from?: string; to?: string }) {

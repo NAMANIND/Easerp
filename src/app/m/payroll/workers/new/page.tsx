@@ -25,10 +25,10 @@ export default function NewWorker() {
   const m = usePayrollMutation(() =>
     api.post<{ id: string }>("/api/v1/workers", {
       name, phone: phone || undefined,
-      sites: siteId && rate ? [{ siteId, cycle, ratePerDay: toPaise(rate).toString() }] : [],
+      sites: siteId ? [{ siteId, cycle, ...(Number(rate) > 0 ? { ratePerDay: toPaise(rate).toString() } : {}) }] : [],
     }),
   );
-  const valid = name.trim().length > 0 && (!siteId || Number(rate) > 0);
+  const valid = name.trim().length > 0;
 
   return (
     <>
@@ -46,7 +46,7 @@ export default function NewWorker() {
               <p className="text-sm font-medium text-muted">Paid</p>
               <div className="flex gap-2">{CYCLES.map(([v, l]) => <Chip key={v} active={cycle === v} onClick={() => setCycle(v)}>{l}</Chip>)}</div>
             </div>
-            <Field label="Rate per day (₹)"><Input value={rate} onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setRate(e.target.value)} inputMode="decimal" /></Field>
+            <Field label="Rate per day (₹), optional"><Input value={rate} onChange={(e) => /^\d*(\.\d{0,2})?$/.test(e.target.value) && setRate(e.target.value)} inputMode="decimal" /></Field>
           </>
         )}
       </main>

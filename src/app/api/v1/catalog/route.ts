@@ -15,7 +15,7 @@ export const GET = route({
 
 /** POST /api/v1/catalog */
 export const POST = route({
-  auth: "tenant",
+  auth: "tenant", idempotent: true,
   permission: "billing:bill",
   body: createCatalogBody,
   handler: async ({ ctx, body }) => new Created(await createCatalogItem(ctx, body)),

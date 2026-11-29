@@ -19,7 +19,7 @@ export const useWorkerMonth = (id: string, month: string) => useQuery({ queryKey
 export const useOverview = (date: string) => useQuery({ queryKey: ["overview", date], queryFn: () => api.get<Overview>(`/api/v1/attendance/overview?date=${date}`) });
 export const useSheet = (siteId: string | null, month: string) => useQuery({ queryKey: ["sheet", siteId, month], enabled: !!siteId, queryFn: () => api.get<SheetData>(`/api/v1/attendance/sheet?siteId=${siteId}&month=${month}`) });
 export const useSlip = (id: string) => useQuery({ queryKey: ["slip", id], queryFn: () => api.get<Slip>(`/api/v1/payroll/payouts/${id}`) });
-export const usePayrollSummary = (from: string, to: string) => useQuery({ queryKey: ["payroll-summary", from, to], queryFn: () => api.get<SummaryReport>(`/api/v1/payroll/summary?from=${from}&to=${to}`) });
+export const usePayrollSummary = (from: string, to: string) => useQuery({ queryKey: ["payroll-summary", from, to], placeholderData: keepPreviousData, queryFn: () => api.get<SummaryReport>(`/api/v1/payroll/summary?from=${from}&to=${to}`) });
 export const useAttendanceDay = (siteId: string | null, date: string) =>
   useQuery({ queryKey: ["attendance", siteId, date], enabled: !!siteId, queryFn: () => api.get<AttendanceDay>(`/api/v1/attendance?siteId=${siteId}&date=${date}`) });
 

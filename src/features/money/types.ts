@@ -22,7 +22,7 @@ export interface Fund {
   contract: { id: string; name: string } | null;
   txn: { amount: string; date: string; createdAt: string; counterpartyName: string | null; account: { id: string; name: string } };
 }
-export interface FundStatement { fund: { id: string; name: string | null; type: string; contract: { id: string; name: string } | null }; source: Fund["txn"] & { id: string }; received: string; spent: string; remaining: string; spentPct: number; expenses: { id: string; amount: string; date: string; createdAt: string; counterpartyName: string | null; category: { name: string } | null; note: string | null }[]; untraced: { count: number; amount: string } }
+export interface FundStatement { fund: { id: string; name: string | null; type: string; contract: { id: string; name: string } | null }; source: Fund["txn"] & { id: string }; received: string; spent: string; remaining: string; spentPct: number; expenses: { id: string; amount: string; amountFromFund: string | null; date: string; createdAt: string; counterpartyName: string | null; category: { name: string } | null; note: string | null }[]; untraced: { count: number; amount: string } }
 export interface Payable { id: string; partyName: string; amount: string; billDate: string; dueDate: string | null; status: "OPEN" | "PARTIAL" | "PAID" | "VOID"; paid: string; remaining: string; ageDays: number; overdue: boolean; category: { name: string } | null }
 
 export const FUND_TYPES = [

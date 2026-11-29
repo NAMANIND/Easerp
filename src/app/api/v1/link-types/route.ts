@@ -7,7 +7,7 @@ export const GET = route({ auth: "tenant", permission: "money:view", handler: ({
 
 /** POST /api/v1/link-types { name, tracksAmount } */
 export const POST = route({
-  auth: "tenant",
+  auth: "tenant", idempotent: true,
   permission: "settings:edit",
   body: createLinkTypeBody,
   handler: async ({ ctx, body }) => new Created(await createLinkType(ctx, body)),

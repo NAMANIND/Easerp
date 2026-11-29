@@ -98,3 +98,24 @@ export async function lastRates(ctx: TenantCtx, customerId: string) {
   for (const r of rows) if (!seen.has(r.name.toLowerCase())) seen.set(r.name.toLowerCase(), r);
   return [...seen.values()];
 }
+
+/**
+ * Remove a customer that was only ever a mistake. A customer with ANY record (even deleted bills or payments) or an
+ * opening balance keeps its history, so it cannot be erased: archive it instead (hidden from pickers, history intact).
+ */
+export async function deleteCustomer(ctx: TenantCtx, id: string) {
+  const c = await ctx.db.customer.findFirst({ where: { id } });
+  if (!c) throw notFound("Customer");
+  const [bills, challans, payments, contracts] = await Promise.all([
+    ctx.db.bill.count({ where: { customerId: id } }),
+    ctx.db.challan.count({ where: { customerId: id } }),
+    ctx.db.payment.count({ where: { customerId: id } }),
+    ctx.db.contract.count({ where: { customerId: id } }),
+  ]);
+  if (bills + challans + payments + contracts > 0 || c.openingBalance !== 0n) {
+    throw new AppError("INVALID_STATE", `${c.name} has bills, payments or other records, so it cannot be deleted. Archive it instead. Its history stays and it is hidden from new bills.`);
+  }
+  await ctx.db.customer.delete({ where: { id } });
+  await audit({ orgId: ctx.orgId, actorUserId: ctx.user.id, actorIsAdmin: ctx.actingAdminId !== null, action: "customer.delete", entityType: "customer", entityId: id, before: c });
+  return { done: true };
+}

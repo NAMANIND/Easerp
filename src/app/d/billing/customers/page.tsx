@@ -11,12 +11,12 @@ import { LoadMore } from "@/ui/desktop/paging";
 import { Amount } from "@/ui/mobile/money";
 import { Button } from "@/ui/primitives/button";
 
-const FILTERS = [["", "All"], ["dues", "Has dues"], ["overdue", "Overdue"], ["unbilled", "Unbilled challans"]] as const;
+const FILTERS = [["all", "All"], ["", "Active"], ["archived", "Archived"], ["dues", "Has dues"], ["overdue", "Overdue"], ["unbilled", "Unbilled challans"]] as const;
 
 export default function CustomersPage() {
   const router = useRouter();
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("all");
   const [adding, setAdding] = useState(false);
   const { items: data, isLoading, hasMore, fetchingMore, loadMore } = useCustomerPages({ q: useDebounced(q), filter });
   const totalDue = (data ?? []).reduce((s, c) => s + BigInt(c.balance), 0n);
@@ -34,7 +34,7 @@ export default function CustomersPage() {
         </div>
         <DataTable rows={data} loading={isLoading} empty={q ? "No customers match." : "No customers yet."} onRowClick={(c) => router.push(`/billing/customers/${c.id}`)}
           columns={[
-            { key: "n", header: "Customer", cell: (c) => <div><p className="font-medium">{c.name}</p>{c.gstin && <p className="text-xs text-muted">{c.gstin}</p>}</div> },
+            { key: "n", header: "Customer", cell: (c) => <div><p className="font-medium">{c.name}</p>{c.active === false ? <p className="text-xs text-muted">Archived</p> : c.gstin && <p className="text-xs text-muted">{c.gstin}</p>}</div> },
             { key: "p", header: "Phone", cell: (c) => <span className="text-muted">{c.phone ?? "—"}</span> },
             { key: "b", header: "Due", align: "right", cell: (c) => BigInt(c.balance) > 0n ? <Amount paise={c.balance} className="font-semibold" /> : BigInt(c.credit) > 0n ? <span className="text-success"><Amount paise={c.credit} /> credit</span> : <span className="text-muted">—</span> },
             { key: "o", header: "Overdue", align: "right", cell: (c) => BigInt(c.overdueTotal) > 0n ? <Amount paise={c.overdueTotal} className="font-semibold text-danger" /> : <span className="text-muted">—</span> },

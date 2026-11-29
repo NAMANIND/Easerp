@@ -9,6 +9,7 @@ import { fundTypeLabel } from "@/features/money/types";
 import { shortDate, dateTime } from "@/shared/dates";
 import { AppBar } from "@/ui/mobile/app-bar";
 import { Badge, ListSkeleton, Row, Section } from "@/ui/mobile/list";
+import { formatINR } from "@/shared/money";
 import { Amount } from "@/ui/mobile/money";
 import { toast } from "@/ui/mobile/toast";
 import { useMe } from "@/shared/use-me";
@@ -42,7 +43,7 @@ export default function FundPage({ params }: { params: Promise<{ id: string }> }
           {s.untraced.count > 0 && <p className="mx-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-warning">{s.untraced.count} expense(s) not traced to any fund</p>}
           <Section title="Spent from this fund">
             {s.expenses.length === 0 ? <Row chevron={false} title="Nothing spent yet" /> : s.expenses.map((e) => (
-              <Row key={e.id} chevron={false} title={e.counterpartyName ?? e.category?.name ?? "Expense"} subtitle={`${dateTime(e.date, e.createdAt)}${e.category ? ` · ${e.category.name}` : ""}`} trailing={<Amount paise={e.amount} tone="out" className="font-semibold" />} />
+              <Row key={e.id} chevron={false} title={e.counterpartyName ?? e.category?.name ?? "Expense"} subtitle={`${dateTime(e.date, e.createdAt)}${e.category ? ` · ${e.category.name}` : ""}${e.amountFromFund && e.amountFromFund !== e.amount ? ` · part of ${formatINR(e.amount)}` : ""}`} trailing={<Amount paise={e.amountFromFund ?? e.amount} tone="out" className="font-semibold" />} />
             ))}
           </Section>
         </main>

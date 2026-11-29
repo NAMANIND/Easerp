@@ -16,9 +16,9 @@ export default function ContractsPage() {
   const router = useRouter();
   const { data, isLoading } = useAllContracts();
   const { can } = useMe();
-  const [tab, setTab] = useState<"ACTIVE" | "CLOSED">("ACTIVE");
+  const [tab, setTab] = useState<"ALL" | "ACTIVE" | "CLOSED">("ALL");
   const [creating, setCreating] = useState(false);
-  const rows = data?.filter((c) => (c.status ?? "ACTIVE") === tab);
+  const rows = data?.filter((c) => tab === "ALL" || (c.status ?? "ACTIVE") === tab);
   return (
     <>
       <PageHeader title="Contracts" description="Group the payments and spending of one job."
@@ -26,10 +26,10 @@ export default function ContractsPage() {
       <Panel>
         <div className="border-b border-border px-5 py-3">
           <div role="tablist" className="inline-flex rounded-lg bg-surface p-0.5 text-sm font-semibold">
-            {([["ACTIVE", "Active"], ["CLOSED", "Closed"]] as const).map(([v, l]) => <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={cn("rounded-md px-4 py-1.5", tab === v ? "bg-bg shadow-sm" : "text-muted")}>{l}</button>)}
+            {([["ALL", "All"], ["ACTIVE", "Active"], ["CLOSED", "Closed"]] as const).map(([v, l]) => <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={cn("rounded-md px-4 py-1.5", tab === v ? "bg-bg shadow-sm" : "text-muted")}>{l}</button>)}
           </div>
         </div>
-        <DataTable<Contract> rows={rows} loading={isLoading} empty={tab === "ACTIVE" ? "No contracts yet. Create one to group a job's payments." : "No closed contracts."} onRowClick={(c) => router.push(`/money/contracts/${c.id}`)}
+        <DataTable<Contract> rows={rows} loading={isLoading} empty={tab === "CLOSED" ? "No closed contracts." : "No contracts yet. Create one to group a job's payments."} onRowClick={(c) => router.push(`/money/contracts/${c.id}`)}
           columns={[
             { key: "name", header: "Contract", cell: (c) => <span className="font-medium">{c.name}</span> },
             { key: "status", header: "Status", cell: (c) => c.status === "CLOSED" ? <Tag>Closed</Tag> : <Tag tone="success">Active</Tag> },

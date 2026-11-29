@@ -11,11 +11,11 @@ import { Avatar, Badge, EmptyState, ListSkeleton, Row, Section } from "@/ui/mobi
 import { Amount } from "@/ui/mobile/money";
 import { Chip } from "@/ui/primitives/chip";
 
-const FILTERS = [["", "All"], ["dues", "Dues"], ["overdue", "Overdue"], ["unbilled", "Unbilled"]] as const;
+const FILTERS = [["all", "All"], ["", "Active"], ["archived", "Archived"], ["dues", "Dues"], ["overdue", "Overdue"], ["unbilled", "Unbilled"]] as const;
 
 export default function CustomersPage() {
   const [q, setQ] = useState("");
-  const [f, setF] = useState<string>("");
+  const [f, setF] = useState<string>("all");
   const { data, isLoading } = useCustomers({ q, filter: f });
   return (
     <>
@@ -30,7 +30,7 @@ export default function CustomersPage() {
           <Section>
             {data.map((c) => (
               <Row key={c.id} href={`/billing/customers/${c.id}`} leading={<Avatar name={c.name} />} title={c.name}
-                subtitle={BigInt(c.overdueTotal) > 0n ? <Badge tone="danger">Overdue</Badge> : c.unbilledCount ? `${c.unbilledCount} unbilled` : c.phone ?? undefined}
+                subtitle={c.active === false ? <Badge>Archived</Badge> : BigInt(c.overdueTotal) > 0n ? <Badge tone="danger">Overdue</Badge> : c.unbilledCount ? `${c.unbilledCount} unbilled` : c.phone ?? undefined}
                 trailing={BigInt(c.balance) > 0n ? <div><Amount paise={c.balance} className="font-semibold" /><p className="text-xs text-muted">due</p></div> : BigInt(c.credit) > 0n ? <div><Amount paise={c.credit} tone="in" className="font-semibold" /><p className="text-xs text-muted">credit</p></div> : null} />
             ))}
           </Section>

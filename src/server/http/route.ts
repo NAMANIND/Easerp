@@ -86,7 +86,7 @@ export function route<A extends Auth, B extends ZodType | undefined = undefined,
 
       let response: Response;
       try {
-        const result = await opts.handler({ ctx, body: body as Out<B>, query: query as Out<Q>, params, req });
+        const result = await retryTransient(() => opts.handler({ ctx, body: body as Out<B>, query: query as Out<Q>, params, req }));
         if (result instanceof Response) response = result; // raw responses (files) pass through untouched
         else if (result instanceof Page) response = ok(result.items, { meta: { nextCursor: result.nextCursor } });
         else if (result instanceof Created) response = ok(result.data, { status: 201 });
@@ -103,6 +103,21 @@ export function route<A extends Auth, B extends ZodType | undefined = undefined,
       return fail(toAppError(e));
     }
   };
+}
+
+/**
+ * Connection-level database failures (pool timeout, server closed the connection, a transaction that timed out and was
+ * rolled back). Nothing was committed, so running the handler once more is safe and hides a one-off blip from the user.
+ */
+const TRANSIENT = new Set(["P1001", "P1002", "P1008", "P1017", "P2024", "P2028"]);
+async function retryTransient<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (e) {
+    const code = (e instanceof Prisma.PrismaClientKnownRequestError || e instanceof Prisma.PrismaClientInitializationError) ? (e as { errorCode?: string; code?: string }).code ?? (e as { errorCode?: string }).errorCode : undefined;
+    if (code && TRANSIENT.has(code)) { console.warn(`retrying after transient database error ${code}`); return run(); }
+    throw e;
+  }
 }
 
 async function resolveCtx(auth: Auth) {

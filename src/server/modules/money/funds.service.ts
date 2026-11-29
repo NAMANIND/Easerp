@@ -18,6 +18,7 @@ export async function listFunds(ctx: TenantCtx, q: z.infer<typeof listFundsQuery
     ...(q.contractId && { contractId: q.contractId }),
     ...(q.status === "active" && { finishedAt: null, txn: { voidedAt: null } }),
     ...(q.status === "finished" && { finishedAt: { not: null }, txn: { voidedAt: null } }),
+    ...(q.status === "all" && { txn: { voidedAt: null } }),
   };
   const rows = await ctx.db.fund.findMany({
     where,

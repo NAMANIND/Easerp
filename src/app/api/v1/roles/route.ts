@@ -7,7 +7,7 @@ export const GET = route({ auth: "tenant", permission: "users:manage", handler: 
 
 /** POST /api/v1/roles */
 export const POST = route({
-  auth: "tenant",
+  auth: "tenant", idempotent: true,
   permission: "users:manage",
   body: createRoleBody,
   handler: async ({ ctx, body }) => new Created(await createRole(ctx, body)),

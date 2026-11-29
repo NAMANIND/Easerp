@@ -1,7 +1,7 @@
 /** Shapes returned by the Billing API. Money fields are paise strings. */
 export interface Aging { notDue: string; d1to15: string; d16to30: string; d30plus: string }
 export interface CustomerRow {
-  id: string; name: string; phone: string | null; gstin: string | null; balance: string; credit: string;
+  id: string; name: string; phone: string | null; gstin: string | null; active?: boolean; balance: string; credit: string;
   unbilledTotal: string; unbilledCount: number; overdueTotal: string; aging: Aging;
 }
 export interface StatementEntry { date: string; createdAt: string | null; kind: "opening" | "challan" | "bill" | "payment"; id: string | null; label: string; debit: string; credit: string; balance: string }
@@ -20,7 +20,7 @@ export interface PaymentRow {
 }
 export interface CustomerDetail {
   id: string; name: string; phone: string | null; address: string | null; gstin: string | null; stateCode: string | null; pan: string | null;
-  creditDays: number | null; openingBalance: string; notes: string | null;
+  creditDays: number | null; openingBalance: string; notes: string | null; active?: boolean;
 }
 export interface BillFull {
   id: string; customerId: string; number: string; type: "GST_INVOICE" | "SIMPLE"; date: string; createdAt: string; dueDate: string; status: "ACTIVE" | "VOID";

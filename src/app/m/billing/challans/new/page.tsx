@@ -31,7 +31,7 @@ function Flow() {
   const [bookNo, setBookNo] = useState("");
   const [billNo, setBillNo] = useState("");
   const [date, setDate] = useState(isoDate());
-  const [amountOnly, setAmountOnly] = useState(true);
+  const [amountOnly, setAmountOnly] = useState(false);
   const [amount, setAmount] = useState("");
   const [lines, setLines] = useState<Line[]>([{ name: "", qty: "1", rate: "" }]);
   const [done, setDone] = useState<{ bookNo: string; billNo: string } | null>(null);

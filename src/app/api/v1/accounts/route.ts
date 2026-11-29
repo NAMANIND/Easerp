@@ -12,7 +12,7 @@ export const GET = route({
 
 /** POST /api/v1/accounts { name, kind: CASH|BANK|WALLET, openingBalance? } */
 export const POST = route({
-  auth: "tenant",
+  auth: "tenant", idempotent: true,
   permission: "settings:edit",
   body: createAccountBody,
   handler: async ({ ctx, body }) => new Created(await createAccount(ctx, body)),

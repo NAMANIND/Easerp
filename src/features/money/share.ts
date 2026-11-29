@@ -14,7 +14,7 @@ export function fundStatementText(s: FundStatement): string {
   ];
   if (s.expenses.length) {
     lines.push("", "Where it went:");
-    for (const e of s.expenses) lines.push(`• ${dateTime(e.date, e.createdAt)}  ${e.counterpartyName ?? e.category?.name ?? "Expense"}  ${formatINR(e.amount)}`);
+    for (const e of s.expenses) lines.push(`• ${dateTime(e.date, e.createdAt)}  ${e.counterpartyName ?? e.category?.name ?? "Expense"}  ${formatINR(e.amountFromFund ?? e.amount)}${e.amountFromFund && e.amountFromFund !== e.amount ? ` (of ${formatINR(e.amount)} total)` : ""}`);
   }
   if (s.untraced.count > 0) lines.push("", `${s.untraced.count} expense(s) are not traced to any fund.`);
   return lines.join("\n");

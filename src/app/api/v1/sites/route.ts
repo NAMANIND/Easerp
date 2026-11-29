@@ -14,7 +14,7 @@ export const GET = route({
 
 /** POST /api/v1/sites */
 export const POST = route({
-  auth: "tenant",
+  auth: "tenant", idempotent: true,
   permission: "settings:edit",
   body: createSiteBody,
   handler: async ({ ctx, body }) => new Created(await createSite(ctx, body)),
