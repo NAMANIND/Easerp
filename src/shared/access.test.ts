@@ -60,9 +60,13 @@ describe("rules", () => {
     expect(canOpen("/payroll/attendance", has("payroll:view"))).toBe(false);
     expect(canOpen("/payroll/attendance", has("payroll:attendance"))).toBe(true);
   });
+  it("the dashboard page needs the reports permission, not just module access", () => {
+    expect(canOpen("/dashboard", has("money:view", "billing:view", "payroll:view"))).toBe(false);
+    expect(canOpen("/dashboard", has("reports:org"))).toBe(true);
+  });
   it("every permission named in the rules exists", async () => {
     const { PERMISSIONS } = await import("@/server/permissions");
-    for (const p of ["/payroll", "/payroll/mark", "/payroll/attendance", "/payroll/workers/new", "/billing/customers/new", "/billing/challans/new", "/billing/bills/new", "/billing/bills/x/edit", "/money/move", "/billing", "/money", "/summary", "/settings/team", "/settings/roles", "/settings/firms", "/settings/business"]) {
+    for (const p of ["/payroll", "/payroll/mark", "/payroll/attendance", "/payroll/workers/new", "/billing/customers/new", "/billing/challans/new", "/billing/bills/new", "/billing/bills/x/edit", "/money/move", "/billing", "/money", "/dashboard", "/settings/team", "/settings/roles", "/settings/firms", "/settings/business"]) {
       for (const need of permissionsFor(p)) expect(PERMISSIONS as readonly string[]).toContain(need);
     }
   });

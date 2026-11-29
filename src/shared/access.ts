@@ -15,7 +15,7 @@ const RULES: Array<[prefix: string, permissions: string[]]> = [
   ["/money/move", ["money:transfer"]],
   ["/billing", ["billing:view"]],
   ["/money", ["money:view"]],
-  ["/summary", ["reports:org"]],
+  ["/dashboard", ["reports:org"]],
   ["/settings/team", ["users:manage"]],
   ["/settings/roles", ["users:manage"]],
   ["/settings/firms", ["users:manage"]],

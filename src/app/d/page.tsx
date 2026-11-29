@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CalendarCheck, FileText, FilePlus2, Plus } from "lucide-react";
 import { useBillingSummary } from "@/features/billing/hooks";
+import { buildAttention } from "@/features/dashboard/attention";
 import { AreaTrend, BarTrend, Donut } from "@/features/dashboard/charts";
 import { compactINR, rupees } from "@/features/dashboard/format";
 import { useDashboardSeries, type RangeKey } from "@/features/dashboard/hooks";
@@ -58,13 +59,7 @@ export default function DesktopDashboard() {
   const net = s?.money ? rupees(BigInt(s.money.totals.in) - BigInt(s.money.totals.out)) : 0;
   const netPrev = s?.money ? rupees(BigInt(s.money.previous.in) - BigInt(s.money.previous.out)) : 0;
 
-  const attention: { label: string; value?: string; href: string; tone?: "warn" }[] = [];
-  if (m && m.untraced.count > 0) attention.push({ label: `${m.untraced.count} expense${m.untraced.count === 1 ? "" : "s"} not traced to a fund`, value: m.untraced.amount, href: "/money/txns", tone: "warn" });
-  if (m && m.payables.overdue > 0) attention.push({ label: `${m.payables.overdue} credit purchase${m.payables.overdue === 1 ? "" : "s"} overdue`, value: m.payables.outstanding, href: "/money/payables", tone: "warn" });
-  if (billing.data && BigInt(billing.data.overdue) > 0n) attention.push({ label: "Customers with overdue bills", value: billing.data.overdue, href: "/billing/customers", tone: "warn" });
-  if (billing.data && billing.data.unbilledChallans.count > 0) attention.push({ label: `${billing.data.unbilledChallans.count} challan${billing.data.unbilledChallans.count === 1 ? "" : "s"} not billed yet`, value: billing.data.unbilledChallans.total, href: "/billing/bills/new" });
-  const waiting = due.data?.workers.filter((w) => BigInt(w.toPayNow) > 0n).length ?? 0;
-  if (waiting > 0) attention.push({ label: `${waiting} worker${waiting === 1 ? "" : "s"} waiting to be paid`, value: due.data?.totalToPay, href: "/payroll" });
+  const attention = buildAttention(m, billing.data, due.data);
 
   return (
     <>
